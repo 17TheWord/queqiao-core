@@ -156,6 +156,7 @@ public final class PlatformStubs {
 
         private static final String DEFAULT_SERVER_TYPE = ServerTypeConstant.SPIGOT;
         private static final String DEFAULT_SERVER_VERSION = "1.20.1";
+        private static final String DEFAULT_ADDRESS = "10.0.0.1";
 
         private final List<String> broadcasts = Collections.synchronizedList(new ArrayList<>());
         private final List<String> actionBars = Collections.synchronizedList(new ArrayList<>());
@@ -231,6 +232,10 @@ public final class PlatformStubs {
             PlayerModel playerModel = new PlayerModel();
             playerModel.setNickname(player.getName());
             playerModel.setUuid(player.getUuid());
+            // 刻意填上敏感字段：用于验证"单查返回全量、列表返回精简"这条分界，
+            // 若列表改回复用 PlayerModel，测试会因 address 出现在列表里而失败。
+            playerModel.setAddress(DEFAULT_ADDRESS);
+            playerModel.setOp(false);
             return playerModel;
         }
 
@@ -290,6 +295,13 @@ public final class PlatformStubs {
          */
         public void addPlayer(String name, UUID uuid) {
             players.add(new TestPlayer(name, uuid));
+        }
+
+        /**
+         * 移除全部在线玩家（用于验证"空列表"等边界场景）
+         */
+        public void clearPlayers() {
+            players.clear();
         }
 
         /**

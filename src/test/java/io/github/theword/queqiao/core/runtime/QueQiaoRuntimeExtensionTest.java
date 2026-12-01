@@ -68,7 +68,9 @@ class QueQiaoRuntimeExtensionTest {
             ProtocolConstants.Api.SEND_PRIVATE_MSG,
             ProtocolConstants.Api.SEND_COMMAND,
             ProtocolConstants.Api.SEND_RCON_COMMAND,
-            ProtocolConstants.Api.GET_STATUS));
+            ProtocolConstants.Api.GET_STATUS,
+            ProtocolConstants.Api.GET_PLAYER,
+            ProtocolConstants.Api.GET_PLAYER_LIST));
 
     // ------------------------------------------------------------------
     // 核心链路：注册 → 进入最终集合 → 经既有协议栈 dispatch

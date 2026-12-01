@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>锁定两件事：
  * <ol>
- *     <li><b>默认集合不变</b>：7 个 api 的名称与别名集合与重构前一致；</li>
- *     <li><b>依赖划分不变</b>：4 个需要平台上下文（{@link PlatformApi}），
+ *     <li><b>默认集合不变</b>：9 个 api 的名称与别名集合与重构前一致；</li>
+ *     <li><b>依赖划分不变</b>：6 个需要平台上下文（{@link PlatformApi}），
  *         3 个不需要（{@link Api}）。</li>
  * </ol>
  *
@@ -49,13 +49,17 @@ class DefaultApisTest {
             "send_private_msg",
             "send_command",
             "send_rcon_command",
-            "get_status"));
+            "get_status",
+            "get_player",
+            "get_player_list"));
 
     private static final Set<String> EXPECTED_PLATFORM_API_NAMES = new HashSet<>(Arrays.asList(
             "broadcast",
             "send_title",
             "send_actionbar",
-            "send_private_msg"));
+            "send_private_msg",
+            "get_player",
+            "get_player_list"));
 
     private static List<Api<?, ?>> allApis() {
         return DefaultApis.all(
@@ -73,11 +77,11 @@ class DefaultApisTest {
     }
 
     @Test
-    @DisplayName("默认集合固定为 7 个 api，名称与别名均不变")
+    @DisplayName("默认集合固定为 9 个 api，名称与别名均不变")
     void defaultSetIsStable() {
         List<Api<?, ?>> apis = allApis();
 
-        assertEquals(7, apis.size(), "默认集合成员数量不应变化");
+        assertEquals(9, apis.size(), "默认集合成员数量不应变化");
 
         Set<String> names = apis.stream().map(Api::name).collect(Collectors.toSet());
         assertEquals(EXPECTED_NAMES, names, "默认集合的 api 名称不应变化");
@@ -94,7 +98,7 @@ class DefaultApisTest {
     }
 
     @Test
-    @DisplayName("按是否依赖平台能力划分：4 个 PlatformApi + 3 个普通 Api")
+    @DisplayName("按是否依赖平台能力划分：6 个 PlatformApi + 3 个普通 Api")
     void platformApisAreSplitCorrectly() {
         List<Api<?, ?>> apis = allApis();
 
