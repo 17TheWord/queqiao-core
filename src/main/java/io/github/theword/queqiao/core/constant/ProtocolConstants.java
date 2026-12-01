@@ -13,6 +13,8 @@ public final class ProtocolConstants {
         public static final String SEND_COMMAND = "send_command";
         public static final String SEND_RCON_COMMAND = "send_rcon_command";
         public static final String GET_STATUS = "get_status";
+        public static final String GET_PLAYER = "get_player";
+        public static final String GET_PLAYER_LIST = "get_player_list";
 
         private Api() {
         }
@@ -36,6 +38,13 @@ public final class ProtocolConstants {
         public static final String PARSE_DATA_FAILED = "解析请求数据失败";
         public static final String MISSING_API = "请求缺少 api 字段";
         public static final String RCON_COMMAND_EMPTY = "Rcon 命令不能为空";
+
+        /**
+         * 查询玩家时既没给昵称也没给 UUID
+         *
+         * <p>纯空白字符串按"未提供"处理，因此 {@code "   "} 也会命中该文案。
+         */
+        public static final String PLAYER_QUERY_EMPTY = "nickname 与 uuid 至少要提供一个";
 
         private Message() {
         }

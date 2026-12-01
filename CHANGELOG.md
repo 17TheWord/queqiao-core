@@ -197,6 +197,30 @@ public abstract class CommandExecutionContext<NCS> {
 
 ### 新增
 
+- **`get_player` 协议**：按 `nickname` 或 `uuid` 查询**在线**玩家的完整 `PlayerModel` 快照。
+  - 校验规则与 `send_private_msg` 一致：两者至少提供一个，`nickname` 做 `trim()` 后判空；
+    同时提供时以 UUID 为准，昵称不参与匹配。
+  - 参数缺失 → `400`；玩家不在线 → **`404`**。基类默认把 `PLAYER_NOT_FOUND` 归为 `500`，
+    本 Api 覆盖该映射，客户端据此可区分"查不到这个人"与"服务端出错"。
+  - **只查在线玩家**：数据源是 `getPlayers()`，离线玩家一律 404，不能用来判断"是否注册过"。
+  - 返回的是完整 `PlayerModel`（含 `address` / `is_op`），与事件推送的玩家快照同一套字段——
+    事件推送本来就在给同一批客户端下发这些字段，单查不新增暴露面。
+    列表协议（`get_player_list`）因此改用精简模型，**不要**复用到本接口的返回类型。
+  - 快照是弱一致的：`getPlayerModel` 读取实体当前状态，而本 Api 运行在 WebSocket 读线程上，
+    数值可能取自不同 tick。
+  - 配套新增 `AbstractPlatformContext#findPlayerModel(String, String)`（查找 + 取快照，返回
+    `PlatformResult`，避免 Api 层对通配玩家类型做两步调用）与 `ProtocolException.notFound(String)`。
+- **`get_player_list` 协议**：返回全部**在线**玩家的摘要数组，无负载（与 `get_status` 一样忽略 `data`）。
+  - 元素为新增的 `PlayerSummaryModel`，**只有 `nickname` 与 `uuid`**：
+    不含 `address`（玩家 IP）、`is_op`、坐标与血量。列表会把数据量乘以在线人数，
+    一次下发全部玩家的这些字段比单查与事件推送的风险高一个量级。
+  - 需要某个玩家的完整信息时，客户端应对其再调用 `get_player`（返回与事件推送一致的完整 `PlayerModel`）。
+  - **不要**用"复用 `PlayerModel` 并把敏感字段置 null"来实现精简列表：`GsonUtils` 开启了
+    `serializeNulls()`，置 null 仍会输出 `"address": null`，必须使用独立类型。
+  - 无分页：在线人数受槽位上限约束，元素本身很小。将来若需要分页，应作为新协议引入。
+  - 配套新增 `AbstractPlatformContext#getPlayerSummaries()`（只读昵称与 UUID，
+    不触发 `getPlayerModel` 的实体状态读取）。
+  - `DefaultApis` 默认批次由 7 个增至 9 个（6 个 `PlatformApi` + 3 个普通 `Api`）。
 - **`WebsocketManager#suspend()`**：临时停止所有 endpoint 但**保留**共享重连调度器，
   供 reload 在切换 RCON 期间暂停接入；幂等，且不设置永久销毁标记（那仍只属于 `stop()`）。
   停止是**有界**的：最多等待 selector 线程 1 秒，超时则中断该线程，绝不会无限等待；

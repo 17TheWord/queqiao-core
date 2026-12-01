@@ -2,7 +2,9 @@ package io.github.theword.queqiao.core.platform;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -13,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.ServerTypeConstant;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
+import io.github.theword.queqiao.core.event.model.PlayerSummaryModel;
 import io.github.theword.queqiao.core.event.model.TranslateModel;
 import io.github.theword.queqiao.core.translation.TranslationService;
 
@@ -400,5 +403,56 @@ public abstract class AbstractPlatformContext<S, C, P> {
         }
 
         return PlatformResult.success(new PlayerModel(getPlayerName(player), getPlayerUUID(player)));
+    }
+
+    /**
+     * 查找在线玩家并返回其 {@link PlayerModel} 快照。
+     *
+     * <p>查找规则完全委托给 {@link #findPlayer(String, String)}：同时提供名称与 UUID 时以 UUID 为准。
+     * 该能力服务于 {@code get_player} 协议——之所以放在平台层而不是 Api 层，
+     * 是因为玩家类型 {@code P} 只有平台侧认识，Api 无法对通配类型完成
+     * "先查找、再取模型"的两步调用。
+     *
+     * <p><b>只能查到在线玩家</b>：数据源是 {@link #getPlayers()}，离线玩家一律视为不存在。
+     *
+     * <p><b>线程安全</b>：{@link #getPlayerModel(Object)} 读取的是实体当前状态
+     * （血量、坐标等），若本方法在服务端主线程之外被调用（例如 WebSocket 读线程），
+     * 返回的快照是<b>弱一致</b>的——数值可能取自不同 tick。需要强一致时应由调用方
+     * 自行调度到主线程，本方法不做线程切换。
+     *
+     * @param name 玩家名称，可以为 {@code null} 或空字符串
+     * @param uuid 玩家 UUID 字符串，可以为 {@code null} 或空字符串
+     * @return 未找到时 {@link PlatformResultCode#PLAYER_NOT_FOUND}；
+     * 成功时 data 为玩家快照
+     */
+    public final PlatformResult<PlayerModel> findPlayerModel(String name, String uuid) {
+        P player = findPlayer(name, uuid);
+        if (player == null) {
+            return PlatformResult.failure(PlatformResultCode.PLAYER_NOT_FOUND, MESSAGE_PLAYER_NOT_FOUND);
+        }
+        return PlatformResult.success(getPlayerModel(player));
+    }
+
+    /**
+     * 返回全部在线玩家的摘要快照。
+     *
+     * <p>服务于 {@code get_player_list} 协议。每个元素只含昵称与 UUID，
+     * <b>不读取</b> {@link #getPlayerModel(Object)} 里的血量、坐标等实体状态——
+     * 一方面列表会把读取次数乘以在线人数，另一方面那些字段需要更强的线程一致性保证。
+     *
+     * <p>返回的是<b>调用瞬间</b>的副本：之后玩家增减不会影响已返回的列表，
+     * 但列表内部各元素仍可能来自不同时刻的遍历（{@link #getPlayers()} 本身的语义）。
+     *
+     * <p>列表顺序由 {@link #getPlayers()} 决定，Core 不排序、不去重。
+     *
+     * @return 在线玩家摘要列表；没有在线玩家时返回空列表，<b>不</b>返回 null
+     */
+    public final List<PlayerSummaryModel> getPlayerSummaries() {
+        Collection<P> players = getPlayers();
+        List<PlayerSummaryModel> summaries = new ArrayList<>(players.size());
+        for (P player : players) {
+            summaries.add(new PlayerSummaryModel(getPlayerName(player), getPlayerUUID(player)));
+        }
+        return summaries;
     }
 }
