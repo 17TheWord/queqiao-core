@@ -90,7 +90,15 @@ class WsClientStopDuringReconnectIntegrationTest {
 
             // 竞态结果：重连在 stop 之后仍然建立了第二条连接
             assertTrue(peer.awaitConnections(2, 5_000L), "竞态下重连确实建立了第二条连接");
-            assertTrue(peer.awaitCloseFrame(1, 5_000L), "已停止的客户端必须关闭这条新连接");
+            // 不变量是"这条连接不能被保留"，而不是"必须以优雅关闭的方式结束"：
+            // stop 的 close() 与 onOpen 里的兜底 close() 谁先落地决定关法——
+            //   * onOpen 先落地 → 连接已 OPEN，发出 close 帧（优雅关闭）
+            //   * stop 先落地   → 连接仍在握手，Java-WebSocket 走 ABNORMAL_CLOSE，
+            //                     直接关 socket，不会发 close 帧
+            // 只断言 close 帧会在慢速 CI 上偶发失败（v0.7.1 发布即栽在这里）。
+            assertTrue(
+                    peer.awaitCloseFrame(1, 5_000L) || peer.awaitDisconnected(1, 5_000L),
+                    "已停止的客户端必须关闭这条新连接（close 帧或直接断开均可）");
             assertTrue(awaitCondition(() -> !client.isOpen(), 5_000L), "客户端不应保留活动连接");
 
             assertEquals(1, handled.get(), "停止后不得再有消息进入协议处理");
