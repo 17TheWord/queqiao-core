@@ -56,7 +56,7 @@ public final class ConfigKeys {
                     .comment(
                             "访问令牌，用于连接时进行验证",
                             "安全提示：若把 websocket_server.host 改为非回环地址而此处留空，",
-                            "任何能访问该端口的人都可发送消息并执行 Rcon 命令。",
+                            "任何能访问该端口的人都可发送消息，并执行 Rcon 命令（开启 command.enable 时还包括 send_command）。",
                             "浏览器无法在 WebSocket 握手中设置自定义请求头，只能通过 URL query 传递；",
                             "而 URL 会进入反向代理日志，因此能用请求头的客户端请优先使用请求头。")
                     .build();
@@ -244,7 +244,7 @@ public final class ConfigKeys {
                         .defaultValue(false)
                         .comment(
                                 "是否允许通过 send_command 接口执行服务端控制台命令（默认关闭）",
-                                "使用 send_command 前必须设置非空 access_token；未设置时该接口会拒绝执行",
+                                "若 WebSocket Server 监听非回环地址，必须设置非空 access_token，否则该接口会拒绝执行；仅本机回环监听可留空",
                                 "send_command 只表示命令已提交且未抛出异常，不返回执行输出；需要输出或结果请使用 send_rcon_command")
                         .build();
     }

@@ -323,7 +323,8 @@ public abstract class CommandExecutionContext<NCS> {
   - QueQiao 只透传 token 与玩家快照，不校验 token 业务语义；绑定、TTL、一次性消费由对接端负责。
 - **`send_command` 控制台命令接口**：由占位实现（固定 503）改为真正可用，受新增配置项
   `command.enable` 控制，**默认关闭**；关闭时返回 503。
-  - 开启后还要求 `access_token` 非空（空 token 时返回 503），避免无鉴权配置下暴露控制台命令执行。
+  - 开启后，若 WebSocket Server 监听非回环地址且 `access_token` 为空则返回 503，避免无鉴权公网监听暴露控制台命令执行；
+    仅本机回环监听可留空 token。
   - 通过配置校验后先校验命令非空（400），再去除首尾空白与前导 `/`，交给
     `AbstractPlatformContext#executeConsoleCommand(String)`（默认 UNSUPPORTED → 503）。
   - 成功只表示“已提交执行且未抛出异常”，不返回命令输出，也不保证命令业务成功；

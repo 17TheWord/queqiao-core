@@ -82,11 +82,30 @@ class SendCommandApiTest {
     }
 
     @Test
-    @DisplayName("command.enable=true 但 access_token 为空 → 503 且不调用平台")
-    void enabledWithoutAccessTokenIsRejected() {
+    @DisplayName("默认配置（回环 127.0.0.1、无 token）开启 command.enable 后可直接使用")
+    void enabledOnLoopbackWithoutTokenIsAllowed() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         Config config = defaultConfig();
         config.set(ConfigKeys.Command.ENABLE, true);
+
+        assertEquals("127.0.0.1", config.get(ConfigKeys.WebSocket.HOST));
+        assertEquals("", config.get(ConfigKeys.ACCESS_TOKEN));
+        Response response = dispatch(
+                platform,
+                config,
+                "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}");
+
+        assertEquals(ProtocolConstants.Status.SUCCESS, response.getCode().intValue());
+        assertEquals(Collections.singletonList("say hi"), platform.getExecutedCommands());
+    }
+
+    @Test
+    @DisplayName("非回环监听 + 空 access_token → 503 且不调用平台")
+    void exposedWithoutAccessTokenIsRejected() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        Config config = defaultConfig();
+        config.set(ConfigKeys.Command.ENABLE, true);
+        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
 
         Response response = dispatch(
                 platform,
@@ -96,6 +115,24 @@ class SendCommandApiTest {
         assertEquals(ProtocolConstants.Status.SERVICE_UNAVAILABLE, response.getCode().intValue());
         assertEquals(ProtocolConstants.Message.SEND_COMMAND_REQUIRES_TOKEN, response.getMessage());
         assertTrue(platform.getExecutedCommands().isEmpty(), "缺少 token 时不得触碰平台");
+    }
+
+    @Test
+    @DisplayName("仅反向连接（websocket_server.enable=false）且无 token 时允许执行")
+    void reverseOnlyWithoutTokenIsAllowed() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        Config config = defaultConfig();
+        config.set(ConfigKeys.Command.ENABLE, true);
+        config.set(ConfigKeys.WebSocket.ENABLE, false);
+        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
+
+        Response response = dispatch(
+                platform,
+                config,
+                "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}");
+
+        assertEquals(ProtocolConstants.Status.SUCCESS, response.getCode().intValue());
+        assertEquals(Collections.singletonList("say hi"), platform.getExecutedCommands());
     }
 
     @Test
@@ -182,6 +219,7 @@ class SendCommandApiTest {
     void configIsReadPerRequest() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         Config config = defaultConfig();
+        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
         HandleProtocolMessage dispatcher = newDispatcher(platform, config);
         String body = "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}";
 

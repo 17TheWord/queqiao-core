@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.api;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -18,9 +20,11 @@ import org.slf4j.Logger;
  * <p>协议名：{@code send_command}。
  *
  * <p>该 Api 依赖平台上下文执行控制台命令，受配置项 {@code command.enable} 控制，
- * <b>默认关闭</b>：关闭时统一返回 503。开启后还要求 {@code access_token} 非空：
- * 控制台命令属于高权限能力，即使 WebSocket 监听在回环地址也不允许在无鉴权配置下执行，
- * 否则缺省配置叠加公网监听会直接变成未认证的远程命令执行。开启且 token 为空时返回 503。
+ * <b>默认关闭</b>：关闭时统一返回 503。开启后，如果 WebSocket Server 实际监听在
+ * <b>非回环地址</b>且 {@code access_token} 为空，则拒绝执行并返回 503：
+ * 否则缺省的空 token 叠加公网监听会变成未认证的远程命令执行。
+ * 仅本机回环监听（如默认 {@code 127.0.0.1}）无需设置 token；关闭 WebSocket Server
+ * （只使用反向连接）时也不受此前向监听限制。
  *
  * <p>通过校验后：
  * <ul>
@@ -100,9 +104,8 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
             throw ProtocolException.serviceUnavailable(ProtocolConstants.Message.SEND_COMMAND_DISABLED, null);
         }
 
-        String accessToken = config.get(ConfigKeys.ACCESS_TOKEN);
-        if (accessToken == null || accessToken.isEmpty()) {
-            logger.warn("send_command 已启用但 access_token 为空，已拒绝");
+        if (isExposedWithoutToken(config)) {
+            logger.warn("send_command 已启用，但 WebSocket Server 监听非回环地址且 access_token 为空，已拒绝");
             throw ProtocolException.serviceUnavailable(
                     ProtocolConstants.Message.SEND_COMMAND_REQUIRES_TOKEN, null);
         }
@@ -121,6 +124,37 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
             logger.debug("控制台命令内容（可能含敏感信息，仅 debug 级别输出）：{}", command);
         }
         return null;
+    }
+
+    /**
+     * 判断当前配置是否构成“非回环监听 + 空 token”的暴露组合
+     *
+     * <p>判定只针对前向 WebSocket Server（{@code websocket_server.enable=true}）；
+     * 监听地址解析失败、通配地址（{@code 0.0.0.0} / {@code ::}）与非回环地址均按暴露处理。
+     * 仅回环地址（{@code 127.0.0.1} / {@code ::1} / 解析到回环的 {@code localhost}）视为本地安全。
+     *
+     * @param config 当前配置
+     * @return 是否处于“公网/非回环监听且无 token”的状态
+     */
+    private static boolean isExposedWithoutToken(Config config) {
+        if (!Boolean.TRUE.equals(config.get(ConfigKeys.WebSocket.ENABLE))) {
+            return false;
+        }
+        String accessToken = config.get(ConfigKeys.ACCESS_TOKEN);
+        if (accessToken != null && !accessToken.isEmpty()) {
+            return false;
+        }
+        String host = config.get(ConfigKeys.WebSocket.HOST);
+        if (host == null || host.trim().isEmpty()) {
+            return true;
+        }
+        Integer port = config.get(ConfigKeys.WebSocket.PORT);
+        InetSocketAddress address = new InetSocketAddress(host.trim(), port == null ? 0 : port);
+        if (address.isUnresolved()) {
+            return true;
+        }
+        InetAddress resolved = address.getAddress();
+        return resolved == null || !resolved.isLoopbackAddress();
     }
 
     private static String normalizeCommand(String rawCommand) {
