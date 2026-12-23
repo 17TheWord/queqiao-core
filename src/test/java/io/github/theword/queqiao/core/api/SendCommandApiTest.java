@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * {@code send_command} 协议测试
  *
- * <p>锁定：默认关闭 → 503；开启但 access_token 为空 → 503；开启且配置 token 后规范化命令并委托平台；
+ * <p>锁定：默认关闭 → 503；开启后规范化命令并委托平台，不额外做 token/监听地址拦截；
  * 空命令 400；平台 UNSUPPORTED → 503 / FAILED → 500；成功不返回执行输出；配置实时生效与替换生效。
  */
 class SendCommandApiTest {
@@ -44,7 +44,6 @@ class SendCommandApiTest {
     private static Config enabledConfig() {
         Config config = defaultConfig();
         config.set(ConfigKeys.Command.ENABLE, true);
-        config.set(ConfigKeys.ACCESS_TOKEN, "test-token");
         return config;
     }
 
@@ -82,13 +81,13 @@ class SendCommandApiTest {
     }
 
     @Test
-    @DisplayName("默认配置（回环 127.0.0.1、无 token）开启 command.enable 后可直接使用")
-    void enabledOnLoopbackWithoutTokenIsAllowed() {
+    @DisplayName("只受 command.enable 控制：非回环监听且无 token 时也执行（由使用者自行负责暴露风险）")
+    void doesNotEnforceAccessTokenOrBindAddress() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         Config config = defaultConfig();
         config.set(ConfigKeys.Command.ENABLE, true);
+        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
 
-        assertEquals("127.0.0.1", config.get(ConfigKeys.WebSocket.HOST));
         assertEquals("", config.get(ConfigKeys.ACCESS_TOKEN));
         Response response = dispatch(
                 platform,
@@ -100,43 +99,7 @@ class SendCommandApiTest {
     }
 
     @Test
-    @DisplayName("非回环监听 + 空 access_token → 503 且不调用平台")
-    void exposedWithoutAccessTokenIsRejected() {
-        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
-        Config config = defaultConfig();
-        config.set(ConfigKeys.Command.ENABLE, true);
-        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
-
-        Response response = dispatch(
-                platform,
-                config,
-                "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}");
-
-        assertEquals(ProtocolConstants.Status.SERVICE_UNAVAILABLE, response.getCode().intValue());
-        assertEquals(ProtocolConstants.Message.SEND_COMMAND_REQUIRES_TOKEN, response.getMessage());
-        assertTrue(platform.getExecutedCommands().isEmpty(), "缺少 token 时不得触碰平台");
-    }
-
-    @Test
-    @DisplayName("仅反向连接（websocket_server.enable=false）且无 token 时允许执行")
-    void reverseOnlyWithoutTokenIsAllowed() {
-        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
-        Config config = defaultConfig();
-        config.set(ConfigKeys.Command.ENABLE, true);
-        config.set(ConfigKeys.WebSocket.ENABLE, false);
-        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
-
-        Response response = dispatch(
-                platform,
-                config,
-                "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}");
-
-        assertEquals(ProtocolConstants.Status.SUCCESS, response.getCode().intValue());
-        assertEquals(Collections.singletonList("say hi"), platform.getExecutedCommands());
-    }
-
-    @Test
-    @DisplayName("开启且配置 token 后执行命令成功 → 200；命令去空白与前导 /，响应不返回输出")
+    @DisplayName("开启后执行命令成功 → 200；命令去空白与前导 /，响应不返回输出")
     void enabledCommandIsNormalizedAndSubmitted() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
 
@@ -219,7 +182,6 @@ class SendCommandApiTest {
     void configIsReadPerRequest() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         Config config = defaultConfig();
-        config.set(ConfigKeys.WebSocket.HOST, "0.0.0.0");
         HandleProtocolMessage dispatcher = newDispatcher(platform, config);
         String body = "{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}";
 
@@ -228,17 +190,10 @@ class SendCommandApiTest {
                 dispatch(dispatcher, body).getCode().intValue());
 
         config.set(ConfigKeys.Command.ENABLE, true);
-        config.set(ConfigKeys.ACCESS_TOKEN, "test-token");
         assertEquals(
                 ProtocolConstants.Status.SUCCESS,
                 dispatch(dispatcher, body).getCode().intValue());
 
-        config.set(ConfigKeys.ACCESS_TOKEN, "");
-        assertEquals(
-                ProtocolConstants.Status.SERVICE_UNAVAILABLE,
-                dispatch(dispatcher, body).getCode().intValue());
-
-        config.set(ConfigKeys.ACCESS_TOKEN, "test-token");
         config.set(ConfigKeys.Command.ENABLE, false);
         assertEquals(
                 ProtocolConstants.Status.SERVICE_UNAVAILABLE,

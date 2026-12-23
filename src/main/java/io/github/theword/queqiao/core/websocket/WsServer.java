@@ -162,7 +162,8 @@ public class WsServer extends WebSocketServer {
     /**
      * 当监听地址为非回环地址且未配置访问令牌时输出告警
      *
-     * <p>该组合意味着<b>任何能访问该端口的人都可以调用 {@code send_rcon_command}</b>，
+     * <p>该组合意味着<b>任何能访问该端口的人都可以调用 {@code send_rcon_command}
+     * （以及开启 {@code command.enable} 后的 {@code send_command}）</b>，
      * 等价于在 MC 服务器上执行任意命令。这里只告警不拒绝，
      * 因为"服务端置于反向代理 / 私有网络之后、由外层负责鉴权"是合法部署，直接拒绝会误伤。
      *
@@ -174,7 +175,7 @@ public class WsServer extends WebSocketServer {
         }
         this.logger.warn(
                 "WebSocket Server 绑定在非回环地址 {} 且未配置 access_token："
-                        + "任何能访问该端口的人都可发送消息并执行 Rcon 命令。"
+                        + "任何能访问该端口的人都可发送消息，并执行 Rcon 命令（以及开启 command.enable 后的 send_command）。"
                         + "请设置 access_token，或将 websocket_server.host 改回 127.0.0.1。",
                 address);
     }
