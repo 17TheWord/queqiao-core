@@ -71,7 +71,12 @@ class DeferredCommandTreeTest {
         assertTrue(tree.isRoot());
         assertTrue(tree.isFrozen(), "工厂返回的树应已冻结");
 
-        assertEquals(Arrays.asList("help", "reload", "server", "client"), childNames(tree));
+        assertEquals(Arrays.asList("help", "reload", "server", "client", "callback"), childNames(tree));
+        CommandNode<Object> callback = find(tree, "callback");
+        assertTrue(!callback.isListed(), "callback 应为隐藏命令");
+        assertTrue(callback.isSilent(), "callback 应为静默命令");
+        assertTrue(!callback.requiresPermission(), "callback 应对所有玩家开放");
+        assertEquals("/queqiao callback <token>", callback.getUsage());
         assertEquals(Collections.singletonList("info"), childNames(find(tree, "server")));
         assertEquals(Arrays.asList("list", "reconnect"), childNames(find(tree, "client")));
         assertEquals(Collections.singletonList("all"),
@@ -101,8 +106,8 @@ class DeferredCommandTreeTest {
                 new RootCommand<>(LOGGER, configSupplier, websocketSupplier, reloadSupplier);
 
         List<CommandNode<Object>> nodes = flatten(tree);
-        assertEquals(9, nodes.size(),
-                "应为 根 + help/reload/server/info/client/list/reconnect/all");
+        assertEquals(10, nodes.size(),
+                "应为 根 + help/reload/server/info/client/list/reconnect/all/callback");
         for (CommandNode<Object> node : nodes) {
             assertTrue(node.getName() != null && !node.getName().isEmpty(), "节点名应可读取");
             assertTrue(node.getDescription() != null && !node.getDescription().isEmpty());
@@ -118,7 +123,7 @@ class DeferredCommandTreeTest {
                 LOGGER,
                 () -> { throw new AssertionError("构造期不得读取 Runtime"); });
 
-        assertEquals(4, tree.getChildren().size());
+        assertEquals(5, tree.getChildren().size());
         assertTrue(tree.isFrozen());
     }
 
@@ -172,6 +177,8 @@ class DeferredCommandTreeTest {
                 execute(tree, help, Collections.singletonList("help"));
                 assertTrue(help.hasReplyContaining("/queqiao client reconnect all"),
                         "help 应打印整棵树，实际=" + help.getReplies());
+                assertTrue(help.getReplies().stream().noneMatch(r -> r.contains("callback")),
+                        "help 不应展示隐藏的 callback 命令，实际=" + help.getReplies());
             } finally {
                 runtime.shutdown();
             }

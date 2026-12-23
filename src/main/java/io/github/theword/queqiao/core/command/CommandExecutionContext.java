@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.event.model.PlayerModel;
+
 import java.util.Objects;
 
 /**
@@ -94,4 +96,20 @@ public abstract class CommandExecutionContext<NCS> {
      * @return 是否具备该权限
      */
     public abstract boolean hasPermission(String permission);
+
+    /**
+     * 获取本次命令调用者的玩家快照
+     *
+     * <p>命令来源可能是控制台、命令方块或其它非玩家来源；此时没有玩家快照，返回 {@code null}。
+     * 平台适配层只需在真实玩家来源时覆盖并返回 {@code getPlayerModel(player)} 风格的快照，
+     * 默认实现始终返回 {@code null}。
+     *
+     * <p>核心内部命令（例如隐藏的 {@code callback} 命令）用它附带触发事件的玩家身份；
+     * 该快照只描述本次 invocation，不得跨调用缓存。
+     *
+     * @return 玩家快照；非玩家来源或平台未提供时返回 {@code null}
+     */
+    public PlayerModel getPlayerModel() {
+        return null;
+    }
 }

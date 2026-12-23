@@ -2,6 +2,7 @@ package io.github.theword.queqiao.core.command;
 
 
 import io.github.theword.queqiao.core.config.Config;
+import io.github.theword.queqiao.core.event.base.BaseEvent;
 import io.github.theword.queqiao.core.runtime.ReloadResult;
 import io.github.theword.queqiao.core.utils.WebsocketManager;
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -45,7 +47,7 @@ public class CommandRouter<NCS> {
     private final RootCommand<NCS> rootCommand;
 
     /**
-     * 构造命令路由
+     * 构造命令路由（使用空事件发布器，callback 命令不会发布事件）
      *
      * <p>依赖在本构造器内被包装成供应商交给命令节点 —— 节点只在执行时取值，
      * 因此这里的 {@code config} / {@code websocketManager} 必须已经就绪（本路径要求
@@ -62,11 +64,31 @@ public class CommandRouter<NCS> {
             Config config,
             WebsocketManager websocketManager,
             Supplier<ReloadResult> reloadAction) {
+        this(logger, config, websocketManager, reloadAction, event -> {
+        });
+    }
+
+    /**
+     * 构造带事件发布器的命令路由
+     *
+     * @param logger           日志实现，不得为 null
+     * @param config           配置运行时状态，不得为 null
+     * @param websocketManager WebSocket 管理器（须在 Runtime.start() 之后获取），不得为 null
+     * @param reloadAction     触发 Runtime 重载的动作，返回重载结果，不得为 null
+     * @param eventPublisher   事件发布器，不得为 null；供隐藏 callback 命令发布回调事件
+     */
+    public CommandRouter(
+            Logger logger,
+            Config config,
+            WebsocketManager websocketManager,
+            Supplier<ReloadResult> reloadAction,
+            Consumer<BaseEvent> eventPublisher) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(
                 websocketManager, "websocketManager 不能为 null：本构造器要求 Runtime 已启动");
+        Objects.requireNonNull(eventPublisher, "eventPublisher");
         this.rootCommand = new RootCommand<>(
-                logger, () -> config, () -> websocketManager, reloadAction);
+                logger, () -> config, () -> websocketManager, reloadAction, eventPublisher);
     }
 
     /**
