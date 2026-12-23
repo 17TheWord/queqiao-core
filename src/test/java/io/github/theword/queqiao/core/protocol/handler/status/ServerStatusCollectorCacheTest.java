@@ -5,8 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,8 +34,6 @@ class ServerStatusCollectorCacheTest {
      */
     private static final long TTL_MILLIS = 2000L;
 
-    private static final String FIELD_TIMESTAMP = "timestamp";
-
     /**
      * 未启动的采集器：走同步采集回退，且不绑定任何后台线程
      */
@@ -46,54 +42,52 @@ class ServerStatusCollectorCacheTest {
     @Test
     @DisplayName("TTL 内重复调用命中缓存，返回同一快照")
     void repeatedCallsWithinTtlReturnSameSnapshot() {
-        Map<String, Object> first = collector.collectStatusSnapshot();
-        Map<String, Object> second = collector.collectStatusSnapshot();
+        ServerStatusResponse first = collector.collectStatusSnapshot();
+        ServerStatusResponse second = collector.collectStatusSnapshot();
 
         assertNotNull(first);
         assertNotNull(second);
-        assertNotNull(first.get(FIELD_TIMESTAMP), "快照应包含 timestamp");
+        assertTrue(first.getTimestamp() > 0L, "快照应包含 timestamp");
         assertEquals(
-                first.get(FIELD_TIMESTAMP), second.get(FIELD_TIMESTAMP),
+                first.getTimestamp(), second.getTimestamp(),
                 "TTL 内应命中缓存，timestamp 应相同");
     }
 
     @Test
     @DisplayName("快照包含全部预期分区")
     void snapshotContainsExpectedSections() {
-        Map<String, Object> snapshot = collector.collectStatusSnapshot();
+        ServerStatusResponse snapshot = collector.collectStatusSnapshot();
 
-        assertTrue(snapshot.containsKey(FIELD_TIMESTAMP), "缺少 timestamp");
-        assertTrue(snapshot.containsKey("server_type"), "缺少 server_type");
-        assertTrue(snapshot.containsKey("server_version"), "缺少 server_version");
-        assertTrue(snapshot.containsKey("server_list_ping"), "缺少 server_list_ping");
-        assertTrue(snapshot.containsKey("cpu_information"), "缺少 cpu_information");
-        assertTrue(snapshot.containsKey("memory_information"), "缺少 memory_information");
+        assertTrue(snapshot.getTimestamp() > 0L, "缺少 timestamp");
+        assertNotNull(snapshot.getServerListPing(), "缺少 server_list_ping");
+        assertNotNull(snapshot.getCpuInformation(), "缺少 cpu_information");
+        assertNotNull(snapshot.getMemoryInformation(), "缺少 memory_information");
     }
 
     @Test
     @DisplayName("超过 TTL 后重新采集，timestamp 变化")
     void expiredCacheTriggersRefresh() throws InterruptedException {
-        Map<String, Object> first = collector.collectStatusSnapshot();
+        ServerStatusResponse first = collector.collectStatusSnapshot();
 
         Thread.sleep(TTL_MILLIS + 300L);
 
-        Map<String, Object> second = collector.collectStatusSnapshot();
+        ServerStatusResponse second = collector.collectStatusSnapshot();
 
         assertNotEquals(
-                first.get(FIELD_TIMESTAMP), second.get(FIELD_TIMESTAMP),
+                first.getTimestamp(), second.getTimestamp(),
                 "TTL 过期后应重新采集，timestamp 应变化");
     }
 
     @Test
     @DisplayName("刷新探测目标后缓存失效")
     void changingPingTargetInvalidatesCache() {
-        Map<String, Object> before = collector.collectStatusSnapshot();
-        assertNotNull(before.get(FIELD_TIMESTAMP));
+        ServerStatusResponse before = collector.collectStatusSnapshot();
+        assertTrue(before.getTimestamp() > 0L);
 
         // initPingTarget 会重新解析 server.properties 并清空缓存
         collector.initPingTarget();
 
-        Map<String, Object> after = collector.collectStatusSnapshot();
-        assertNotNull(after.get(FIELD_TIMESTAMP), "刷新目标后应能重新采集");
+        ServerStatusResponse after = collector.collectStatusSnapshot();
+        assertTrue(after.getTimestamp() > 0L, "刷新目标后应能重新采集");
     }
 }

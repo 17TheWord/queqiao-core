@@ -110,7 +110,7 @@ class QueQiaoRuntimeIsolationTest {
 
             // B 仍然独立可用（走同步回退分支），与 A 的启停无关
             assertTrue(
-                    collectorB.collectStatusSnapshot().containsKey("timestamp"),
+                    collectorB.collectStatusSnapshot().getTimestamp() > 0L,
                     "B 的采集器应独立可用");
         } finally {
             // Runtime 未 start（状态 NEW），shutdown() 是 no-op；

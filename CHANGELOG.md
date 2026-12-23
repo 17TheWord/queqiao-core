@@ -347,9 +347,22 @@ public abstract class CommandExecutionContext<NCS> {
   - 新增可选平台原语 `AbstractPlatformContext#getWorlds()`，默认 UNSUPPORTED → 503；
     支持多世界的平台覆盖即可，无世界概念的代理端保持默认实现。
   - `DefaultApis` 默认批次由 9 个增至 11 个（9 个 `PlatformApi` + 2 个普通 `Api`）。
+- **`get_status` 响应类型化**：返回数据由 `Map<String, Object>` 改为实体模型，
+  协议 JSON 字段名与嵌套结构保持不变。
+  - 新增 `ServerStatusResponse`（`timestamp` / `server_type` / `server_version` /
+    `server_list_ping` / `cpu_information` / `memory_information`）。
+  - 新增 `CpuInformation` 与 `MemoryInformation`（含 `PhysicalMemory` / `JvmMemory`，
+    物理内存不输出 `max` 字段，保持原有 JSON 形状）。
+  - `ServerListPingResult` 改为带固定字段访问器的模型，并通过自定义 Gson 序列化器
+    把 `available / host / port / reason / error` 与动态 ping 响应字段扁平合并，形状不变。
+  - `ServerStatusCollector#collectStatusSnapshot()` 与 `GetStatusApi` 的返回类型同步改为
+    `ServerStatusResponse`。
 
 ### 变更
 
+- **`get_status` Java 返回类型变化**：`GetStatusApi` 与 `ServerStatusCollector#collectStatusSnapshot()`
+  的返回类型由 `Map<String, Object>` 改为 `ServerStatusResponse`；协议 JSON 形状不变。
+  直接调用这些 Java API 的代码需要改用实体 getter（`getTimestamp()` / `getCpuInformation()` 等）。
 - **`SendCommandApi` 构造函数变化**：占位实现时期的单参构造 `SendCommandApi(Logger)` 已移除，
   改为 `(Logger, AbstractPlatformContext, Config)` 与 `(Logger, AbstractPlatformContext, Supplier<Config>)`。
 - **RCON 的"启用状态"与"客户端"改为原子切换**：`sendRconCommand()` 只读取一次不可变状态快照，
