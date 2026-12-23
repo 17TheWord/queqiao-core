@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.utils.Tool;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -23,6 +24,9 @@ import java.util.Objects;
  *     <li>{@link #getName()} —— 节点名（同层唯一，忽略大小写）；</li>
  *     <li>{@link #getDescription()} —— 描述；</li>
  *     <li>{@link #getUsage()} / {@link #getPermissionNode()} —— 可选覆盖；</li>
+ *     <li>{@link #isListed()} / {@link #isSilent()} / {@link #requiresPermission()} ——
+ *         可选覆盖的展示与权限元数据（默认：列出、带分隔线、需要权限）；</li>
+ *     <li>{@link #getArguments()} —— 可选覆盖的参数声明；</li>
  *     <li>{@link #onExecute} —— <b>实际命令业务扩展点</b>。</li>
  * </ul>
  * 其余方法均为 {@code final}：它们承担 Core 不变量（结构封装、注册校验、执行模板），
@@ -77,12 +81,73 @@ public abstract class CommandNode<NCS> {
     private volatile boolean frozen = false;
 
     /**
-     * 构造命令节点
+     * 参数声明列表（不可变，已校验顺序）
+     */
+    private final List<ArgumentSpec> arguments;
+
+    /**
+     * 构造无参数声明的命令节点
      *
      * @param logger 日志实现，不得为 null
      */
     protected CommandNode(Logger logger) {
+        this(logger, Collections.<ArgumentSpec>emptyList());
+    }
+
+    /**
+     * 构造带参数声明的命令节点
+     *
+     * <p>参数顺序会在构造期校验：必填参数必须在可选参数之前，
+     * {@link ArgumentType#GREEDY_STRING} 必须是最后一个参数；不合法时抛
+     * {@link IllegalArgumentException}，避免把错误的声明带给帮助或平台注册。
+     *
+     * @param logger    日志实现，不得为 null
+     * @param arguments 参数声明，按声明顺序；不得为 null 或包含 null 元素
+     */
+    protected CommandNode(Logger logger, ArgumentSpec... arguments) {
+        this(logger, arguments == null ? null : Arrays.asList(arguments));
+    }
+
+    /**
+     * 构造带参数声明的命令节点
+     *
+     * @param logger    日志实现，不得为 null
+     * @param arguments 参数声明列表，按声明顺序；不得为 null 或包含 null 元素
+     */
+    protected CommandNode(Logger logger, List<ArgumentSpec> arguments) {
         this.logger = Objects.requireNonNull(logger, "logger");
+        this.arguments = copyAndValidateArguments(arguments);
+    }
+
+    private static List<ArgumentSpec> copyAndValidateArguments(List<ArgumentSpec> arguments) {
+        if (arguments == null) {
+            throw new IllegalArgumentException("参数声明列表不能为 null");
+        }
+        if (arguments.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<ArgumentSpec> copy = new ArrayList<>(arguments.size());
+        boolean seenOptional = false;
+        for (int i = 0; i < arguments.size(); i++) {
+            ArgumentSpec argument = arguments.get(i);
+            if (argument == null) {
+                throw new IllegalArgumentException("参数声明不能包含 null");
+            }
+            if (argument.isRequired()) {
+                if (seenOptional) {
+                    throw new IllegalArgumentException(
+                            "必填参数不能出现在可选参数之后：" + argument.getName());
+                }
+            } else {
+                seenOptional = true;
+            }
+            if (argument.getType() == ArgumentType.GREEDY_STRING && i != arguments.size() - 1) {
+                throw new IllegalArgumentException(
+                        "贪婪参数必须是最后一个参数：" + argument.getName());
+            }
+            copy.add(argument);
+        }
+        return Collections.unmodifiableList(copy);
     }
 
     // ------------------------------------------------------------------
@@ -293,7 +358,16 @@ public abstract class CommandNode<NCS> {
      * @return 命令用法
      */
     public String getUsage() {
-        return getFullPath();
+        String usage = getFullPath();
+        List<ArgumentSpec> arguments = getArguments();
+        if (arguments == null || arguments.isEmpty()) {
+            return usage;
+        }
+        StringBuilder builder = new StringBuilder(usage);
+        for (ArgumentSpec argument : arguments) {
+            builder.append(' ').append(argument.formatForUsage());
+        }
+        return builder.toString();
     }
 
     /**
@@ -307,6 +381,57 @@ public abstract class CommandNode<NCS> {
         return getFullPermissionNode();
     }
 
+    /**
+     * 是否在帮助列表中展示，并参与 Core 的 Tab 补全
+     *
+     * <p>默认 {@code true}。返回 {@code false} 的节点仍可执行，只是不出现在
+     * {@link #sendCommandTree} 与 {@link CommandRouter#tabComplete} 的结果中；
+     * 其整棵子树同样隐藏。适用于不对玩家公开的内部命令（如事件回调）。
+     *
+     * @return 是否列出
+     */
+    public boolean isListed() {
+        return true;
+    }
+
+    /**
+     * 是否以静默模式执行
+     *
+     * <p>默认 {@code false}。静默模式跳过自动回执：无分隔线、无权限不足提示、无异常通用提示；
+     * 命令节点仍可通过 {@link CommandExecutionContext#reply(String)} 主动回复。
+     * 异常仍写入日志，并返回失败信号。
+     *
+     * @return 是否静默执行
+     */
+    public boolean isSilent() {
+        return false;
+    }
+
+    /**
+     * 执行前是否需要权限校验
+     *
+     * <p>默认 {@code true}，按 {@link #getPermissionNode()} 判定。
+     * 返回 {@code false} 表示公开命令：任何命令来源都可执行，且帮助与 Tab 补全不再按权限过滤该节点。
+     *
+     * @return 是否需要权限
+     */
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    /**
+     * 获取命令声明的参数列表
+     *
+     * <p>由构造器注入并校验，默认空列表；返回只读视图。
+     * 仅作为平台映射与帮助用法的元数据；Core 的 {@link CommandRouter} 不按它解析或校验参数，
+     * 具体取值校验仍由 {@link #onExecute} 完成。
+     *
+     * @return 只读的参数声明列表
+     */
+    public final List<ArgumentSpec> getArguments() {
+        return arguments;
+    }
+
     // ------------------------------------------------------------------
     // 执行（dispatch phase）
     // ------------------------------------------------------------------
@@ -316,6 +441,9 @@ public abstract class CommandNode<NCS> {
      *
      * <p><b>模板方法</b>：权限判定、分隔线、异常兜底都由本方法负责，
      * 子类不应覆盖（本方法为 {@code final}），业务逻辑写在 {@link #onExecute}。
+     *
+     * <p>展示与权限元数据由 {@link #requiresPermission()} 与 {@link #isSilent()} 控制：
+     * 公开节点跳过权限校验；静默节点不输出任何自动回执（权限不足、分隔线、异常提示）。
      *
      * <p><b>异常处理</b>：命令体的异常只回执一句通用提示，完整堆栈写入日志 ——
      * 不把第三方命令的异常信息（可能含文件路径、内部状态、token / URL）暴露给命令调用者。
@@ -330,18 +458,28 @@ public abstract class CommandNode<NCS> {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(args, "args");
 
+        boolean silent = false;
         try {
-            if (!context.hasPermission(getPermissionNode())) {
-                context.reply("您没有权限执行此命令。");
+            silent = isSilent();
+            if (requiresPermission() && !context.hasPermission(getPermissionNode())) {
+                if (!silent) {
+                    context.reply("您没有权限执行此命令。");
+                }
                 return CommandConstant.FAIL_SIGNAL;
             }
-            context.reply("============ 鹊桥 ===========");
+            if (!silent) {
+                context.reply("============ 鹊桥 ===========");
+            }
             onExecute(context, args);
-            context.reply("============================");
+            if (!silent) {
+                context.reply("============================");
+            }
             return CommandConstant.SUCCESS_SIGNAL;
         } catch (Exception e) {
-            context.reply("命令执行出错，请查看服务端日志。");
             logger.error("命令执行出错", e);
+            if (!silent) {
+                context.reply("命令执行出错，请查看服务端日志。");
+            }
             return CommandConstant.FAIL_SIGNAL;
         }
     }
@@ -362,6 +500,9 @@ public abstract class CommandNode<NCS> {
     /**
      * 递归发送指定命令以及所有子命令的树形结构
      *
+     * <p>给定节点自身总是输出；其后代按 {@link #isListed()} 与权限过滤——
+     * 未列出、或当前调用者无权执行的节点及其整棵子树都不会出现。
+     *
      * @param context 本次命令调用的执行上下文，不得为 null
      * @param command 当前命令节点，不得为 null
      * @throws NullPointerException context 或 command 为 null
@@ -370,11 +511,30 @@ public abstract class CommandNode<NCS> {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(command, "command");
 
-        String msg = Tool.format("{} - {}", command.getUsage(), command.getDescription());
-        context.reply(msg);
-
-        for (CommandNode<NCS> child : command.getChildren()) {
-            sendCommandTree(context, child);
+        // 根节点始终展示；非根起始节点也按 listed / 权限过滤，避免直接传入隐藏节点时泄漏。
+        if (!command.isRoot() && !isVisibleTo(context, command)) {
+            return;
         }
+        context.reply(Tool.format("{} - {}", command.getUsage(), command.getDescription()));
+        for (CommandNode<NCS> child : command.getChildren()) {
+            sendFilteredSubtree(context, child);
+        }
+    }
+
+    private void sendFilteredSubtree(CommandExecutionContext<NCS> context, CommandNode<NCS> node) {
+        if (!isVisibleTo(context, node)) {
+            return;
+        }
+        context.reply(Tool.format("{} - {}", node.getUsage(), node.getDescription()));
+        for (CommandNode<NCS> child : node.getChildren()) {
+            sendFilteredSubtree(context, child);
+        }
+    }
+
+    private boolean isVisibleTo(CommandExecutionContext<NCS> context, CommandNode<NCS> node) {
+        if (!node.isListed()) {
+            return false;
+        }
+        return !node.requiresPermission() || context.hasPermission(node.getPermissionNode());
     }
 }

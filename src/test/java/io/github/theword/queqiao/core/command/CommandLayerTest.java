@@ -414,6 +414,108 @@ class CommandLayerTest {
         }
     }
 
+    @Test
+    @DisplayName("tab 补全过滤未列出节点，并放行公开节点（requiresPermission=false）")
+    void tabCompletionFiltersListedAndPermission() throws Exception {
+        int serverPort = findFreePort();
+        int deadPort = findFreePort();
+
+        try (ConfigFixture ignored = new ConfigFixture(serverPort, deadPort)) {
+            startRuntime();
+
+            CommandRouter<Object> router = newRouter();
+            CommandNode<Object> hiddenParent = new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "hidden_probe";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "未列出探针";
+                }
+
+                @Override
+                public boolean isListed() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
+            };
+            hiddenParent.addChild(new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "leaked_child";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "隐藏节点的公开子节点";
+                }
+
+                @Override
+                public boolean requiresPermission() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
+            });
+            router.getRootCommand().addChild(hiddenParent);
+            router.getRootCommand().addChild(new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "public_probe";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "公开探针";
+                }
+
+                @Override
+                public boolean requiresPermission() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
+            });
+
+            FakeCommandExecutionContext<Object> context =
+                    new FakeCommandExecutionContext<>(NATIVE_SOURCE, false);
+            List<String> completions = router.tabComplete(context, new String[] {""});
+
+            assertTrue(
+                    completions.contains("public_probe"),
+                    "公开节点应出现在补全中，实际=" + completions);
+            assertFalse(
+                    completions.contains("hidden_probe"),
+                    "未列出节点不应出现在补全中，实际=" + completions);
+            assertFalse(
+                    completions.contains("help"),
+                    "无权限的普通节点不应出现在补全中，实际=" + completions);
+
+            List<String> hiddenSubtree = router.tabComplete(context, new String[] {"hidden_probe", ""});
+            assertTrue(
+                    hiddenSubtree.isEmpty(),
+                    "经过未列出节点时不应补全其子树，实际=" + hiddenSubtree);
+            List<String> hiddenDescendant = router.tabComplete(
+                    context, new String[] {"hidden_probe", "leaked_child"});
+            assertTrue(
+                    hiddenDescendant.isEmpty(),
+                    "未列出节点的后代入参也不应产生补全，实际=" + hiddenDescendant);
+            List<String> deniedSubtree = router.tabComplete(context, new String[] {"client", ""});
+            assertTrue(
+                    deniedSubtree.isEmpty(),
+                    "无权限的中间节点不应继续补全其子树，实际=" + deniedSubtree);
+        }
+    }
+
     // ------------------------------------------------------------------
     // 测试辅助
     // ------------------------------------------------------------------

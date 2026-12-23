@@ -300,6 +300,16 @@ public abstract class CommandExecutionContext<NCS> {
   - 扩展注册失败或 `extensions` 含 null 元素时，Runtime 构造**整体失败**，不会留下部分可用的 Runtime。
   - 原 `QueQiaoRuntime.create(configurer, platformContext, apiConfigurer)` 保持可用，
     等价于传入空扩展集合。
+- **命令节点展示与参数元数据**：`CommandNode` 新增可覆盖的 `isListed()` / `isSilent()` /
+  `requiresPermission()` / `getArguments()`。默认行为保持不变（列出、带分隔线、需要权限、无参数）。
+  - 新增 `ArgumentSpec` 与 `ArgumentType`（`WORD` / `STRING` / `GREEDY_STRING`），描述参数名、类型、
+    必填与静态补全候选；参数声明经 `CommandNode` 构造器注入并校验（必填不得位于可选之后、
+    贪婪参数必须最后、不得含 `null`），`getUsage()` 默认按声明拼出 `<token>` / `[reason]` 等用法片段。
+  - `HelpCommand` 输出的命令树跳过未列出节点及其子树，并按当前调用者的权限过滤（非根起始节点同样过滤）；
+    `CommandRouter#tabComplete` 过滤未列出节点、放行 `requiresPermission() == false` 的公开节点，
+    且在路径经过未列出或无权限的中间节点时直接返回空结果。
+  - `CommandNode#execute` 对公开节点跳过权限校验；对静默节点抑制所有自动回执
+    （权限不足、分隔线、异常通用提示），异常仍写日志并返回失败信号。
 
 ### 变更
 

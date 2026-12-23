@@ -164,6 +164,14 @@ public class CommandRouter<NCS> {
             boolean found = false;
             for (CommandNode<NCS> child : current.getChildren()) {
                 if (child.getName().equalsIgnoreCase(arg)) {
+                    if (!child.isListed()) {
+                        // 未列出节点的子树不参与补全
+                        return Collections.emptyList();
+                    }
+                    if (child.requiresPermission() && !context.hasPermission(child.getPermissionNode())) {
+                        // 无权限的中间节点不可继续补全其子树
+                        return Collections.emptyList();
+                    }
                     current = child;
                     found = true;
                     break;
@@ -178,9 +186,11 @@ public class CommandRouter<NCS> {
         // 最后一个参数是用户正在输入的内容
         String lastArg = args[args.length - 1].toLowerCase(Locale.ROOT);
 
-        // 返回匹配前缀的子命令名称，并过滤无权限的命令
+        // 返回匹配前缀的子命令名称，并过滤隐藏与无权限的命令
         return current.getChildren().stream()
-                .filter(child -> context.hasPermission(child.getPermissionNode()))
+                .filter(CommandNode::isListed)
+                .filter(child -> !child.requiresPermission()
+                        || context.hasPermission(child.getPermissionNode()))
                 .map(CommandNode<NCS>::getName)
                 .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(lastArg))
                 .collect(Collectors.toList());
