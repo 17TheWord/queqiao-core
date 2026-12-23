@@ -414,6 +414,73 @@ class CommandLayerTest {
         }
     }
 
+    @Test
+    @DisplayName("tab 补全过滤未列出节点，并放行公开节点（requiresPermission=false）")
+    void tabCompletionFiltersListedAndPermission() throws Exception {
+        int serverPort = findFreePort();
+        int deadPort = findFreePort();
+
+        try (ConfigFixture ignored = new ConfigFixture(serverPort, deadPort)) {
+            startRuntime();
+
+            CommandRouter<Object> router = newRouter();
+            router.getRootCommand().addChild(new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "hidden_probe";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "未列出探针";
+                }
+
+                @Override
+                public boolean isListed() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
+            });
+            router.getRootCommand().addChild(new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "public_probe";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "公开探针";
+                }
+
+                @Override
+                public boolean requiresPermission() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
+            });
+
+            FakeCommandExecutionContext<Object> context =
+                    new FakeCommandExecutionContext<>(NATIVE_SOURCE, false);
+            List<String> completions = router.tabComplete(context, new String[] {""});
+
+            assertTrue(
+                    completions.contains("public_probe"),
+                    "公开节点应出现在补全中，实际=" + completions);
+            assertFalse(
+                    completions.contains("hidden_probe"),
+                    "未列出节点不应出现在补全中，实际=" + completions);
+            assertFalse(
+                    completions.contains("help"),
+                    "无权限的普通节点不应出现在补全中，实际=" + completions);
+        }
+    }
+
     // ------------------------------------------------------------------
     // 测试辅助
     // ------------------------------------------------------------------

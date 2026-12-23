@@ -23,6 +23,9 @@ import java.util.Objects;
  *     <li>{@link #getName()} —— 节点名（同层唯一，忽略大小写）；</li>
  *     <li>{@link #getDescription()} —— 描述；</li>
  *     <li>{@link #getUsage()} / {@link #getPermissionNode()} —— 可选覆盖；</li>
+ *     <li>{@link #isListed()} / {@link #isSilent()} / {@link #requiresPermission()} ——
+ *         可选覆盖的展示与权限元数据（默认：列出、带分隔线、需要权限）；</li>
+ *     <li>{@link #getArguments()} —— 可选覆盖的参数声明；</li>
  *     <li>{@link #onExecute} —— <b>实际命令业务扩展点</b>。</li>
  * </ul>
  * 其余方法均为 {@code final}：它们承担 Core 不变量（结构封装、注册校验、执行模板），
@@ -293,7 +296,16 @@ public abstract class CommandNode<NCS> {
      * @return 命令用法
      */
     public String getUsage() {
-        return getFullPath();
+        String usage = getFullPath();
+        List<ArgumentSpec> arguments = getArguments();
+        if (arguments == null || arguments.isEmpty()) {
+            return usage;
+        }
+        StringBuilder builder = new StringBuilder(usage);
+        for (ArgumentSpec argument : arguments) {
+            builder.append(' ').append(argument.formatForUsage());
+        }
+        return builder.toString();
     }
 
     /**
@@ -307,6 +319,57 @@ public abstract class CommandNode<NCS> {
         return getFullPermissionNode();
     }
 
+    /**
+     * 是否在帮助列表中展示，并参与 Core 的 Tab 补全
+     *
+     * <p>默认 {@code true}。返回 {@code false} 的节点仍可执行，只是不出现在
+     * {@link #sendCommandTree} 与 {@link CommandRouter#tabComplete} 的结果中；
+     * 其整棵子树同样隐藏。适用于不对玩家公开的内部命令（如事件回调）。
+     *
+     * @return 是否列出
+     */
+    public boolean isListed() {
+        return true;
+    }
+
+    /**
+     * 是否以静默模式执行
+     *
+     * <p>默认 {@code false}。静默模式跳过自动回执：无分隔线、无权限不足提示、无异常通用提示；
+     * 命令节点仍可通过 {@link CommandExecutionContext#reply(String)} 主动回复。
+     * 异常仍写入日志，并返回失败信号。
+     *
+     * @return 是否静默执行
+     */
+    public boolean isSilent() {
+        return false;
+    }
+
+    /**
+     * 执行前是否需要权限校验
+     *
+     * <p>默认 {@code true}，按 {@link #getPermissionNode()} 判定。
+     * 返回 {@code false} 表示公开命令：任何命令来源都可执行，且帮助与 Tab 补全不再按权限过滤该节点。
+     *
+     * @return 是否需要权限
+     */
+    public boolean requiresPermission() {
+        return true;
+    }
+
+    /**
+     * 获取命令声明的参数列表
+     *
+     * <p>默认空列表。按声明顺序返回：必填参数在前、可选参数在后。
+     * 仅作为平台映射与帮助用法的元数据；Core 的 {@link CommandRouter} 不按它解析或校验参数，
+     * 具体取值校验仍由 {@link #onExecute} 完成。
+     *
+     * @return 只读的参数声明列表
+     */
+    public List<ArgumentSpec> getArguments() {
+        return Collections.emptyList();
+    }
+
     // ------------------------------------------------------------------
     // 执行（dispatch phase）
     // ------------------------------------------------------------------
@@ -316,6 +379,9 @@ public abstract class CommandNode<NCS> {
      *
      * <p><b>模板方法</b>：权限判定、分隔线、异常兜底都由本方法负责，
      * 子类不应覆盖（本方法为 {@code final}），业务逻辑写在 {@link #onExecute}。
+     *
+     * <p>展示与权限元数据由 {@link #requiresPermission()} 与 {@link #isSilent()} 控制：
+     * 公开节点跳过权限校验；静默节点不输出任何自动回执（权限不足、分隔线、异常提示）。
      *
      * <p><b>异常处理</b>：命令体的异常只回执一句通用提示，完整堆栈写入日志 ——
      * 不把第三方命令的异常信息（可能含文件路径、内部状态、token / URL）暴露给命令调用者。
@@ -330,18 +396,27 @@ public abstract class CommandNode<NCS> {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(args, "args");
 
+        boolean silent = isSilent();
         try {
-            if (!context.hasPermission(getPermissionNode())) {
-                context.reply("您没有权限执行此命令。");
+            if (requiresPermission() && !context.hasPermission(getPermissionNode())) {
+                if (!silent) {
+                    context.reply("您没有权限执行此命令。");
+                }
                 return CommandConstant.FAIL_SIGNAL;
             }
-            context.reply("============ 鹊桥 ===========");
+            if (!silent) {
+                context.reply("============ 鹊桥 ===========");
+            }
             onExecute(context, args);
-            context.reply("============================");
+            if (!silent) {
+                context.reply("============================");
+            }
             return CommandConstant.SUCCESS_SIGNAL;
         } catch (Exception e) {
-            context.reply("命令执行出错，请查看服务端日志。");
             logger.error("命令执行出错", e);
+            if (!silent) {
+                context.reply("命令执行出错，请查看服务端日志。");
+            }
             return CommandConstant.FAIL_SIGNAL;
         }
     }
@@ -362,6 +437,9 @@ public abstract class CommandNode<NCS> {
     /**
      * 递归发送指定命令以及所有子命令的树形结构
      *
+     * <p>给定节点自身总是输出；其后代按 {@link #isListed()} 与权限过滤——
+     * 未列出、或当前调用者无权执行的节点及其整棵子树都不会出现。
+     *
      * @param context 本次命令调用的执行上下文，不得为 null
      * @param command 当前命令节点，不得为 null
      * @throws NullPointerException context 或 command 为 null
@@ -370,11 +448,23 @@ public abstract class CommandNode<NCS> {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(command, "command");
 
-        String msg = Tool.format("{} - {}", command.getUsage(), command.getDescription());
-        context.reply(msg);
-
+        // 给定节点自身总是展示（通常是根节点）；对子节点按 listed / 权限过滤。
+        context.reply(Tool.format("{} - {}", command.getUsage(), command.getDescription()));
         for (CommandNode<NCS> child : command.getChildren()) {
-            sendCommandTree(context, child);
+            sendFilteredSubtree(context, child);
+        }
+    }
+
+    private void sendFilteredSubtree(CommandExecutionContext<NCS> context, CommandNode<NCS> node) {
+        if (!node.isListed()) {
+            return;
+        }
+        if (node.requiresPermission() && !context.hasPermission(node.getPermissionNode())) {
+            return;
+        }
+        context.reply(Tool.format("{} - {}", node.getUsage(), node.getDescription()));
+        for (CommandNode<NCS> child : node.getChildren()) {
+            sendFilteredSubtree(context, child);
         }
     }
 }
