@@ -6,8 +6,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -83,11 +85,17 @@ class ServerStatusCollectorCacheTest {
     void changingPingTargetInvalidatesCache() {
         ServerStatusResponse before = collector.collectStatusSnapshot();
         assertTrue(before.getTimestamp() > 0L);
+        assertFalse(before.getServerListPing().isAvailable(), "初始目标应为不可用探测目标");
 
-        // initPingTarget 会重新解析 server.properties 并清空缓存
+        // initPingTarget 会重新解析 server.properties 并清空缓存；默认目录没有 server.properties，
+        // 解析后探测目标从“不可用”变为“可用”（默认 127.0.0.1:25565）。
         collector.initPingTarget();
 
         ServerStatusResponse after = collector.collectStatusSnapshot();
         assertTrue(after.getTimestamp() > 0L, "刷新目标后应能重新采集");
+        assertNotSame(before, after, "刷新目标后应重新生成快照，而不是返回旧缓存");
+        assertTrue(
+                after.getServerListPing().isAvailable(),
+                "刷新目标后快照应反映新的探测目标（available 由 false 变为 true）");
     }
 }
