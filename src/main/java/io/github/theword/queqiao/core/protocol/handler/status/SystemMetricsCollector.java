@@ -14,18 +14,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class SystemMetricsCollector {
-    private static final String FIELD_CPU_CORES = "cpu_cores";
-    private static final String FIELD_LOAD_AVERAGE = "load_average";
-    private static final String FIELD_SYSTEM_LOAD = "system_load";
-    private static final String FIELD_PROCESS_LOAD = "process_load";
-    private static final String FIELD_PHYSICAL_MEMORY = "physical_memory";
-    private static final String FIELD_JVM_MEMORY = "jvm_memory";
-    private static final String FIELD_TOTAL = "total";
-    private static final String FIELD_FREE = "free";
-    private static final String FIELD_USED = "used";
-    private static final String FIELD_MAX = "max";
-    private static final String FIELD_PERCENTAGE = "percentage";
-
     private static final String METRIC_SYSTEM_CPU = "system_cpu_load";
     private static final String METRIC_PROCESS_CPU = "process_cpu_load";
     private static final String METRIC_PHYSICAL_TOTAL = "physical_memory_total";
@@ -44,28 +32,25 @@ final class SystemMetricsCollector {
         cacheMethods(METRIC_PHYSICAL_FREE, "getFreePhysicalMemorySize", "getFreeMemorySize");
     }
 
-    Map<String, Object> collectCpuInformation() {
-        Map<String, Object> cpu = new LinkedHashMap<>();
-        cpu.put(FIELD_CPU_CORES, Runtime.getRuntime().availableProcessors());
-        cpu.put(FIELD_LOAD_AVERAGE, round(osBean.getSystemLoadAverage()));
-        cpu.put(FIELD_SYSTEM_LOAD, toPercent(invokeDoubleGetter(METRIC_SYSTEM_CPU)));
-        cpu.put(FIELD_PROCESS_LOAD, toPercent(invokeDoubleGetter(METRIC_PROCESS_CPU)));
-        return cpu;
+    CpuInformation collectCpuInformation() {
+        return new CpuInformation(
+                Runtime.getRuntime().availableProcessors(),
+                round(osBean.getSystemLoadAverage()),
+                toPercent(invokeDoubleGetter(METRIC_SYSTEM_CPU)),
+                toPercent(invokeDoubleGetter(METRIC_PROCESS_CPU)));
     }
 
-    Map<String, Object> collectMemoryInformation() {
-        Map<String, Object> memoryInformation = new LinkedHashMap<>();
-
+    MemoryInformation collectMemoryInformation() {
         long physicalTotal = invokeLongGetter(METRIC_PHYSICAL_TOTAL);
         long physicalFree = invokeLongGetter(METRIC_PHYSICAL_FREE);
         long physicalUsed = (physicalTotal >= 0 && physicalFree >= 0 && physicalFree <= physicalTotal)
                 ? physicalTotal - physicalFree : -1L;
 
-        Map<String, Object> physicalMemory = new LinkedHashMap<>();
-        physicalMemory.put(FIELD_TOTAL, physicalTotal);
-        physicalMemory.put(FIELD_FREE, physicalFree);
-        physicalMemory.put(FIELD_USED, physicalUsed);
-        physicalMemory.put(FIELD_PERCENTAGE, calculatePercentage(physicalUsed, physicalTotal));
+        MemoryInformation.PhysicalMemory physicalMemory = new MemoryInformation.PhysicalMemory(
+                physicalTotal,
+                physicalFree,
+                physicalUsed,
+                calculatePercentage(physicalUsed, physicalTotal));
 
         Runtime runtime = Runtime.getRuntime();
         long jvmTotal = runtime.totalMemory();
@@ -73,16 +58,14 @@ final class SystemMetricsCollector {
         long jvmMax = runtime.maxMemory();
         long jvmUsed = jvmFree <= jvmTotal ? jvmTotal - jvmFree : -1L;
 
-        Map<String, Object> jvmMemory = new LinkedHashMap<>();
-        jvmMemory.put(FIELD_TOTAL, jvmTotal);
-        jvmMemory.put(FIELD_FREE, jvmFree);
-        jvmMemory.put(FIELD_MAX, jvmMax);
-        jvmMemory.put(FIELD_USED, jvmUsed);
-        jvmMemory.put(FIELD_PERCENTAGE, calculatePercentage(jvmUsed, jvmMax));
+        MemoryInformation.JvmMemory jvmMemory = new MemoryInformation.JvmMemory(
+                jvmTotal,
+                jvmFree,
+                jvmMax,
+                jvmUsed,
+                calculatePercentage(jvmUsed, jvmMax));
 
-        memoryInformation.put(FIELD_PHYSICAL_MEMORY, physicalMemory);
-        memoryInformation.put(FIELD_JVM_MEMORY, jvmMemory);
-        return memoryInformation;
+        return new MemoryInformation(physicalMemory, jvmMemory);
     }
 
     private void cacheMethods(String metric, String... methodNames) {

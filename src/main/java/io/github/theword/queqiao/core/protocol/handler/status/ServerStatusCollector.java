@@ -417,13 +417,13 @@ public final class ServerStatusCollector {
      * 只有首次采集尚未完成时，调用方才等待共享的首轮结果，等待有明确上限。
      * 采集器尚未启动（未调用 {@link #startRefreshScheduler(int)}）时保留同步采集回退。
      *
-     * @return 状态快照 Map
+     * @return 状态快照模型
      */
-    public Map<String, Object> collectStatusSnapshot() {
-        return getOrCollectSnapshot().toMap();
+    public ServerStatusResponse collectStatusSnapshot() {
+        return getOrCollectSnapshot();
     }
 
-    private ServerStatusSnapshot getOrCollectSnapshot() {
+    private ServerStatusResponse getOrCollectSnapshot() {
         ScheduledThreadPoolExecutor executor = refreshExecutor;
         if (executor != null && !executor.isShutdown()) {
             for (int attempt = 0; attempt < 3; attempt++) {
@@ -492,12 +492,12 @@ public final class ServerStatusCollector {
     }
 
     private SnapshotCache collectSnapshot(PingTarget target) {
-        ServerStatusSnapshot snapshot = createSnapshot(target, collectServerListPing(target));
+        ServerStatusResponse snapshot = createSnapshot(target, collectServerListPing(target));
         return new SnapshotCache(snapshot, System.nanoTime(), target.version);
     }
 
-    private ServerStatusSnapshot createSnapshot(PingTarget target, ServerListPingResult pingResult) {
-        return new ServerStatusSnapshot(
+    private ServerStatusResponse createSnapshot(PingTarget target, ServerListPingResult pingResult) {
+        return new ServerStatusResponse(
                 getOrNull(serverTypeSupplier),
                 getOrNull(serverVersionSupplier),
                 pingResult,
@@ -518,11 +518,11 @@ public final class ServerStatusCollector {
     /** 快照、单调时间和探测目标版本一起发布，读取时三者保持一致。 */
     private static final class SnapshotCache {
 
-        private final ServerStatusSnapshot snapshot;
+        private final ServerStatusResponse snapshot;
         private final long createdAtNanos;
         private final long targetVersion;
 
-        private SnapshotCache(ServerStatusSnapshot snapshot, long createdAtNanos, long targetVersion) {
+        private SnapshotCache(ServerStatusResponse snapshot, long createdAtNanos, long targetVersion) {
             this.snapshot = snapshot;
             this.createdAtNanos = createdAtNanos;
             this.targetVersion = targetVersion;

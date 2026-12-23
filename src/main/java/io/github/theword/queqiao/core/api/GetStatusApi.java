@@ -1,11 +1,11 @@
 package io.github.theword.queqiao.core.api;
 
-import java.util.Map;
 import java.util.Objects;
 
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
+import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusResponse;
 import org.slf4j.Logger;
 
 /**
@@ -16,7 +16,7 @@ import org.slf4j.Logger;
  * <p>该 Api 与平台无关——它只读取 Runtime 实例级的状态采集器，
  * 因此<b>不</b>继承 {@link PlatformApi}，也不要求平台上下文。
  */
-public final class GetStatusApi extends Api<EmptyPayload, Map<String, Object>> {
+public final class GetStatusApi extends Api<EmptyPayload, ServerStatusResponse> {
 
     private final ServerStatusCollector serverStatusCollector;
 
@@ -44,10 +44,10 @@ public final class GetStatusApi extends Api<EmptyPayload, Map<String, Object>> {
      * <p>日志级别为 debug：该接口可能被高频轮询，INFO 级别会造成日志刷屏。
      *
      * @param payload 空负载
-     * @return 状态快照 Map
+     * @return 状态快照模型
      */
     @Override
-    protected Map<String, Object> doExecute(EmptyPayload payload) {
+    protected ServerStatusResponse doExecute(EmptyPayload payload) {
         this.logger.debug("收到 get_status 请求，返回服务器状态快照");
         return serverStatusCollector.collectStatusSnapshot();
     }
