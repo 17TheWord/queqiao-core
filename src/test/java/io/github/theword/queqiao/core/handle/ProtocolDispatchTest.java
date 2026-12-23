@@ -112,11 +112,11 @@ class ProtocolDispatchTest {
     }
 
     @Test
-    @DisplayName("已注册但不受支持的 api 返回 503（SERVICE_UNAVAILABLE，而非 500）")
+    @DisplayName("已注册但未启用/不可用的 api 返回 503（SERVICE_UNAVAILABLE，而非 500）")
     void unsupportedApiReturnsServiceUnavailable() {
         assertEquals(
                 ProtocolConstants.Status.SERVICE_UNAVAILABLE,
-                dispatch("{\"api\":\"send_command\"}").getCode().intValue(),
+                dispatch("{\"api\":\"send_command\",\"data\":{\"command\":\"say hi\"}}").getCode().intValue(),
                 "「API 存在但当前能力不可用」是 503；500 只表示服务端发生未预期错误");
     }
 

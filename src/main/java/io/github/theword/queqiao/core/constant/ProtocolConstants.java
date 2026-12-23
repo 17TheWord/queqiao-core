@@ -33,7 +33,8 @@ public final class ProtocolConstants {
         public static final String TITLE_AND_SUBTITLE_EMPTY = "Title and Subtitle cannot both be null";
         public static final String TITLE_DURATION_NEGATIVE = "Title 的 fade_in / stay / fade_out 不能为负数";
         public static final String TITLE_DURATION_TOO_LARGE = "Title 的 fade_in / stay / fade_out 超出允许上限（72000 ticks）";
-        public static final String SEND_COMMAND_UNSUPPORTED = "send_command is not supported now";
+        public static final String SEND_COMMAND_DISABLED = "send_command 未启用（需在配置中开启 command.enable）";
+        public static final String COMMAND_EMPTY = "命令不能为空";
         public static final String PARSE_MESSAGE_FAILED = "解析消息失败";
         public static final String PARSE_DATA_FAILED = "解析请求数据失败";
         public static final String MISSING_API = "请求缺少 api 字段";

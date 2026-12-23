@@ -25,8 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>锁定两件事：
  * <ol>
  *     <li><b>默认集合不变</b>：9 个 api 的名称与别名集合与重构前一致；</li>
- *     <li><b>依赖划分不变</b>：6 个需要平台上下文（{@link PlatformApi}），
- *         3 个不需要（{@link Api}）。</li>
+ *     <li><b>依赖划分</b>：7 个需要平台上下文（{@link PlatformApi}），
+ *         2 个不需要（{@link Api}）。</li>
  * </ol>
  *
  * <p>同时验证"缺少平台上下文"与"缺少 logger"都会在<b>构造期</b>快速失败
@@ -59,7 +59,8 @@ class DefaultApisTest {
             "send_actionbar",
             "send_private_msg",
             "get_player",
-            "get_player_list"));
+            "get_player_list",
+            "send_command"));
 
     private static List<Api<?, ?>> allApis() {
         return DefaultApis.all(
@@ -98,7 +99,7 @@ class DefaultApisTest {
     }
 
     @Test
-    @DisplayName("按是否依赖平台能力划分：6 个 PlatformApi + 3 个普通 Api")
+    @DisplayName("按是否依赖平台能力划分：7 个 PlatformApi + 2 个普通 Api")
     void platformApisAreSplitCorrectly() {
         List<Api<?, ?>> apis = allApis();
 
@@ -113,7 +114,7 @@ class DefaultApisTest {
 
         assertFalse(byName(apis, "get_status") instanceof PlatformApi, "get_status 不应依赖平台上下文");
         assertFalse(byName(apis, "send_rcon_command") instanceof PlatformApi, "send_rcon_command 与平台无关");
-        assertFalse(byName(apis, "send_command") instanceof PlatformApi, "send_command 无依赖");
+        assertTrue(byName(apis, "send_command") instanceof PlatformApi, "send_command 依赖平台上下文");
     }
 
     @Test
@@ -147,7 +148,15 @@ class DefaultApisTest {
         assertThrows(NullPointerException.class, () -> new SendTitleApi(null, platform));
         assertThrows(NullPointerException.class, () -> new SendActionBarApi(null, platform));
         assertThrows(NullPointerException.class, () -> new SendPrivateMessageApi(null, platform));
-        assertThrows(NullPointerException.class, () -> new SendCommandApi(null));
+        assertThrows(
+                NullPointerException.class,
+                () -> new SendCommandApi(null, platform, PlatformStubs.defaultConfig()));
+        assertThrows(
+                NullPointerException.class,
+                () -> new SendCommandApi(LOGGER, null, PlatformStubs.defaultConfig()));
+        assertThrows(
+                NullPointerException.class,
+                () -> new SendCommandApi(LOGGER, platform, null));
         assertThrows(
                 NullPointerException.class,
                 () -> new GetStatusApi(null, PlatformStubs.newStatusCollector(LOGGER)));

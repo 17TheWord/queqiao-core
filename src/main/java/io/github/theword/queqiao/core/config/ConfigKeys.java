@@ -227,6 +227,28 @@ public final class ConfigKeys {
                         .build();
     }
 
+    // ------------------------------------------------------------------
+    // command
+    // ------------------------------------------------------------------
+
+    /**
+     * 控制台命令接口配置（{@code command}）
+     */
+    public static final class Command {
+
+        private Command() {
+        }
+
+        public static final ConfigKey<Boolean> ENABLE =
+                ConfigKey.builder("command.enable", BooleanCodec.INSTANCE)
+                        .defaultValue(false)
+                        .comment(
+                                "是否允许通过 send_command 接口执行服务端控制台命令（默认关闭）",
+                                "开启后任何已通过 WebSocket 鉴权的客户端都可以执行控制台命令，请先确认 access_token 安全",
+                                "send_command 只表示命令已提交且未抛出异常，不返回执行输出；需要输出或结果请使用 send_rcon_command")
+                        .build();
+    }
+
     /** 状态快照采集配置 */
     public static final class Status {
 
@@ -314,6 +336,7 @@ public final class ConfigKeys {
                 Rcon.HOST,
                 Rcon.PORT,
                 Rcon.PASSWORD,
+                Command.ENABLE,
                 Status.REFRESH_INTERVAL_SECONDS,
                 SubscribeEvent.PLAYER_CHAT,
                 SubscribeEvent.PLAYER_DEATH,
@@ -336,6 +359,7 @@ public final class ConfigKeys {
                 ConfigSectionNode.of("websocket_server").comment("WebSocket Server配置项").blankLinesBefore(1),
                 ConfigSectionNode.of("websocket_client").comment("WebSocket Client配置项").blankLinesBefore(1),
                 ConfigSectionNode.of("rcon").comment("Rcon 客户端配置项").blankLinesBefore(1),
+                ConfigSectionNode.of("command").comment("控制台命令接口配置项").blankLinesBefore(1),
                 ConfigSectionNode.of("status").comment("状态采集配置项").blankLinesBefore(1),
                 ConfigSectionNode.of("subscribe_event").comment("订阅事件配置项").blankLinesBefore(1)));
     }

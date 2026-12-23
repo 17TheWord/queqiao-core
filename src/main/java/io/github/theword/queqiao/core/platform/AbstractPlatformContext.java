@@ -76,6 +76,11 @@ public abstract class AbstractPlatformContext<S, C, P> {
     private static final String MESSAGE_ACTIONBAR_UNSUPPORTED = "当前平台未实现 ActionBar 功能";
 
     /**
+     * 平台未实现控制台命令执行的说明
+     */
+    private static final String MESSAGE_COMMAND_UNSUPPORTED = "当前平台未实现控制台命令执行";
+
+    /**
      * 基类自建组件使用的日志实现，logger 名取 {@link BaseConstant#MODULE_NAME}。
      */
     private static final Logger LOGGER = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
@@ -231,6 +236,33 @@ public abstract class AbstractPlatformContext<S, C, P> {
     public PlatformResult<Void> sendActionBarComponent(C component) {
         return PlatformResult.failure(
                 PlatformResultCode.UNSUPPORTED, MESSAGE_ACTIONBAR_UNSUPPORTED);
+    }
+
+    /**
+     * 以服务端控制台身份执行一条命令（可选能力）
+     *
+     * <p>默认返回 {@link PlatformResultCode#UNSUPPORTED}，表示当前平台不支持该能力。
+     * 支持控制台命令的平台覆盖本方法即可。
+     *
+     * <p><b>返回值语义</b>：{@link PlatformResult#isSuccess()} 只表示命令已经交给服务端的
+     * 命令系统执行，且分发过程没有抛出异常；它<b>不</b>保证命令在业务上执行成功。
+     * Minecraft 的许多命令失败只会向命令来源发送反馈而不会抛出异常，且不同平台能拿到的
+     * 返回值并不一致。需要真实输出或结果时请使用 RCON。
+     *
+     * <p><b>线程与完成语义</b>：平台必须遵守其线程约束（例如 Bukkit 主线程、Fabric/Forge
+     * Server thread、Folia 全局 region 线程）。若需要异步调度，必须在命令真正提交执行之后
+     * 才返回成功；不允许先返回成功再异步执行。无法等待执行或无法满足线程约束时，应返回
+     * {@link PlatformResultCode#UNSUPPORTED} 或 {@link PlatformResultCode#FAILED}，不要伪成功。
+     * 本方法运行在 WebSocket 读线程等非平台线程上，线程调度由平台实现负责。
+     *
+     * <p>命令文本由 Core 规范化：已去除首尾空白与前导 {@code /}，且保证非空白。
+     *
+     * @param command 已规范化的命令文本（无前导 {@code /}）
+     * @return 成功 / 不支持 / 失败结果
+     */
+    public PlatformResult<Void> executeConsoleCommand(String command) {
+        return PlatformResult.failure(
+                PlatformResultCode.UNSUPPORTED, MESSAGE_COMMAND_UNSUPPORTED);
     }
 
     // ------------------------------------------------------------------

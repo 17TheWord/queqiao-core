@@ -321,6 +321,18 @@ public abstract class CommandExecutionContext<NCS> {
   - `CommandExecutionContext#getPlayerModel()` 新增默认返回 `null` 的玩家快照入口；
     平台适配层需在真实玩家来源时覆盖它，否则 callback 命令不会发布事件。
   - QueQiao 只透传 token 与玩家快照，不校验 token 业务语义；绑定、TTL、一次性消费由对接端负责。
+- **`send_command` 控制台命令接口**：由占位实现（固定 503）改为真正可用，受新增配置项
+  `command.enable` 控制，**默认关闭**；关闭时返回 503。
+  - 开启后先校验命令非空（400），再去除首尾空白与前导 `/`，交给
+    `AbstractPlatformContext#executeConsoleCommand(String)`（默认 UNSUPPORTED → 503）。
+  - 成功只表示“已提交执行且未抛出异常”，不返回命令输出，也不保证命令业务成功；
+    需要输出/结果时继续使用 `send_rcon_command`。
+  - 新增可选平台原语 `executeConsoleCommand`，要求平台在自身线程约束下执行并在真正提交后
+    才能返回成功；详细线程/完成语义见方法 Javadoc。
+  - `DefaultApis` 新增带 `Config` 的 `all(...)` 重载（`send_command` 实时读取 `command.enable`）；
+    旧四参重载保持兼容，但 `send_command` 视为未启用。
+  - 日志只在 INFO 记录命令长度，完整命令内容仅在 debug 级别输出。
+  - 配置项总数由 25 增至 26（新增 `command.enable` 与 `command` 区块）。
 
 ### 变更
 
