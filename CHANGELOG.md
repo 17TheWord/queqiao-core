@@ -336,6 +336,17 @@ public abstract class CommandExecutionContext<NCS> {
     `QueQiaoRuntime` 使用 `Supplier` 重载，确保 `setConfig` 替换配置实例后仍读取最新配置。
   - 日志只在 INFO 记录命令长度，完整命令内容仅在 debug 级别输出。
   - 配置项总数由 25 增至 26（新增 `command.enable` 与 `command` 区块）。
+- **世界查询与玩家世界字段**：`PlayerModel` 增加可空 `world` 字段（与 `WorldModel.name` 对应，
+  可用于定位玩家所在世界，配合外部传送/多世界命令）。
+  - 新增 `WorldModel`：`name`（平台唯一世界标识，必填）、`dimension`（原版维度 key，可空）、
+    `time`、`day_time`、`raining`、`thundering`、`difficulty`、`player_count`（均可空）。
+  - 新增 `get_world_list`（无负载，返回世界数组，空列表正常）与 `get_world`（按 `name` 原始
+    字符串精确查询，空/Unicode 空白名称 400、不存在 404），均依赖平台上下文。
+  - 迁移提示：若既有 `apiConfigurer` 或扩展已注册同名 `get_world` / `get_world_list`，
+    `ProtocolRouter` 会因重名在构造期失败；升级时需重命名或移除自定义实现。
+  - 新增可选平台原语 `AbstractPlatformContext#getWorlds()`，默认 UNSUPPORTED → 503；
+    支持多世界的平台覆盖即可，无世界概念的代理端保持默认实现。
+  - `DefaultApis` 默认批次由 9 个增至 11 个（9 个 `PlatformApi` + 2 个普通 `Api`）。
 
 ### 变更
 

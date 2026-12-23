@@ -32,10 +32,10 @@ import org.slf4j.Logger;
  *
  * <p><b>默认集合的构成</b>——按"是否依赖平台能力"分两类：
  * <ul>
- *     <li>{@link PlatformApi}（7）：{@code broadcast}（含别名 {@code send_msg}）、
+ *     <li>{@link PlatformApi}（9）：{@code broadcast}（含别名 {@code send_msg}）、
  *         {@code send_title}、{@code send_actionbar}、{@code send_private_msg}、
- *         {@code get_player}、{@code get_player_list}、{@code send_command}
- *         ——都需要 {@link AbstractPlatformContext}；</li>
+ *         {@code get_player}、{@code get_player_list}、{@code get_world_list}、{@code get_world}、
+ *         {@code send_command}——都需要 {@link AbstractPlatformContext}；</li>
  *     <li>{@link Api}（2）：{@code get_status}、{@code send_rcon_command}
  *         ——分别只依赖状态采集器、RCON 执行器，<b>不</b>要求平台上下文。</li>
  * </ul>
@@ -144,6 +144,8 @@ public final class DefaultApis {
         apis.add(new SendPrivateMessageApi(logger, platformContext));
         apis.add(new GetPlayerApi(logger, platformContext));
         apis.add(new GetPlayerListApi(logger, platformContext));
+        apis.add(new GetWorldListApi(logger, platformContext));
+        apis.add(new GetWorldApi(logger, platformContext));
         apis.add(sendCommandApi);
         apis.add(new SendRconCommandApi(logger, rconCommandExecutor));
         apis.add(new GetStatusApi(logger, serverStatusCollector));
