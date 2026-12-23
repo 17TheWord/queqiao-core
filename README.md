@@ -27,7 +27,8 @@
       描述"平台运行环境与跨平台公共能力"。
       实现其中的原语（JSON → 平台组件、在线玩家、按玩家发送、广播），
       并声明平台类型（`getServerType()`）与服务端版本（`getServerVersion()`）。
-      标题、ActionBar、控制台命令（`executeConsoleCommand`）与世界查询（`getWorlds`）有默认实现（表示"不支持"，返回 503），支持时覆盖即可。
+      标题、ActionBar、控制台命令（`executeConsoleCommand`）、世界查询（`getWorlds`）与
+      性能采集（`getServerPerformance`）有默认实现（表示"不支持"，返回 503），支持时覆盖即可。
       **不负责命令来源**——回执与权限判定属于 `CommandExecutionContext`（见下）。
     - `io.github.theword.queqiao.core.api.DefaultApis`：内置的协议 API 批次
       （`broadcast`/`send_msg`、`send_title`、`send_actionbar`、`send_private_msg`、

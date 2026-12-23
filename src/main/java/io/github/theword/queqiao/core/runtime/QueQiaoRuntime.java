@@ -20,11 +20,13 @@ import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.CommandConstant;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.event.base.BaseEvent;
+import io.github.theword.queqiao.core.event.model.ServerPerformance;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import io.github.theword.queqiao.core.rcon.RconClient;
 import io.github.theword.queqiao.core.utils.GsonUtils;
@@ -236,7 +238,13 @@ public final class QueQiaoRuntime {
         // 平台类型与版本以 Supplier 形式传入，采集快照时才现取——这样平台可以先 create()
         // 再等服务器启动完成，不必在构造瞬间就拿到版本。
         this.serverStatusCollector = new ServerStatusCollector(
-                platformContext::getServerType, platformContext::getServerVersion, logger);
+                platformContext::getServerType,
+                platformContext::getServerVersion,
+                () -> {
+                    PlatformResult<ServerPerformance> result = platformContext.getServerPerformance();
+                    return result == null || !result.isSuccess() ? null : result.getData();
+                },
+                logger);
         // 协议层接线（固定顺序，全部发生在 ProtocolRouter 构造之前）：
         //   1. 铺默认批次   2. 交给使用方自由增删（自愿注册）   3. 安装 Extension 贡献的 API
         // 三者写入的是<b>同一份</b>列表，因此 Extension 与内置 API 共享同一张路由表，

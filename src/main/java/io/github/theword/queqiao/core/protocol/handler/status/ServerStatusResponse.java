@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
 import com.google.gson.annotations.SerializedName;
+import io.github.theword.queqiao.core.event.model.TpsInformation;
 
 /**
  * {@code get_status} 响应数据模型
@@ -27,13 +28,31 @@ public final class ServerStatusResponse {
     @SerializedName("memory_information")
     private final MemoryInformation memoryInformation;
 
+    @SerializedName("tps")
+    private final TpsInformation tps;
+
+    @SerializedName("mspt")
+    private final Double mspt;
+
     public ServerStatusResponse(
             String serverType,
             String serverVersion,
             ServerListPingResult serverListPing,
             CpuInformation cpuInformation,
             MemoryInformation memoryInformation) {
-        this(System.currentTimeMillis(), serverType, serverVersion, serverListPing, cpuInformation, memoryInformation);
+        this(serverType, serverVersion, serverListPing, cpuInformation, memoryInformation, null, null);
+    }
+
+    public ServerStatusResponse(
+            String serverType,
+            String serverVersion,
+            ServerListPingResult serverListPing,
+            CpuInformation cpuInformation,
+            MemoryInformation memoryInformation,
+            TpsInformation tps,
+            Double mspt) {
+        this(System.currentTimeMillis(), serverType, serverVersion, serverListPing,
+                cpuInformation, memoryInformation, tps, mspt);
     }
 
     ServerStatusResponse(
@@ -42,13 +61,17 @@ public final class ServerStatusResponse {
             String serverVersion,
             ServerListPingResult serverListPing,
             CpuInformation cpuInformation,
-            MemoryInformation memoryInformation) {
+            MemoryInformation memoryInformation,
+            TpsInformation tps,
+            Double mspt) {
         this.timestamp = timestamp;
         this.serverType = serverType;
         this.serverVersion = serverVersion;
         this.serverListPing = serverListPing;
         this.cpuInformation = cpuInformation;
         this.memoryInformation = memoryInformation;
+        this.tps = tps;
+        this.mspt = mspt;
     }
 
     public long getTimestamp() {
@@ -73,5 +96,13 @@ public final class ServerStatusResponse {
 
     public MemoryInformation getMemoryInformation() {
         return memoryInformation;
+    }
+
+    public TpsInformation getTps() {
+        return tps;
+    }
+
+    public Double getMspt() {
+        return mspt;
     }
 }
