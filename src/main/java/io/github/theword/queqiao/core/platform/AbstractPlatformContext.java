@@ -16,6 +16,7 @@ import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.ServerTypeConstant;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.event.model.PlayerSummaryModel;
+import io.github.theword.queqiao.core.event.model.ServerPerformance;
 import io.github.theword.queqiao.core.event.model.TranslateModel;
 import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.translation.TranslationService;
@@ -85,6 +86,11 @@ public abstract class AbstractPlatformContext<S, C, P> {
      * 平台未实现世界查询的说明
      */
     private static final String MESSAGE_WORLDS_UNSUPPORTED = "当前平台未实现世界查询";
+
+    /**
+     * 平台未实现性能采集的说明
+     */
+    private static final String MESSAGE_PERFORMANCE_UNSUPPORTED = "当前平台未实现服务器性能采集";
 
     /**
      * 基类自建组件使用的日志实现，logger 名取 {@link BaseConstant#MODULE_NAME}。
@@ -290,6 +296,32 @@ public abstract class AbstractPlatformContext<S, C, P> {
     public PlatformResult<List<WorldModel>> getWorlds() {
         return PlatformResult.failure(
                 PlatformResultCode.UNSUPPORTED, MESSAGE_WORLDS_UNSUPPORTED);
+    }
+
+    /**
+     * 返回服务器性能快照（可选能力）
+     *
+     * <p>默认返回 {@link PlatformResultCode#UNSUPPORTED}，表示当前平台不支持性能采集。
+     * 支持性能采集的平台覆盖本方法即可，采集结果会写入 {@code get_status} 的
+     * {@code tps} / {@code mspt} 字段。
+     *
+     * <p><b>指标语义</b>：TPS 与 MSPT 是服务器级指标。Paper 可直接读取
+     * 1 / 5 / 15 分钟 TPS 与平均 MSPT；Fabric / Forge / NeoForge 等平台可基于 tick 时间自行计算。
+     * Folia 多 region 线程、Velocity 等没有单一全局 TPS 的平台应保持默认实现或返回
+     * {@code null} 字段，不要伪造全局数值。
+     *
+     * <p><b>线程与一致性</b>：本方法可能由状态采集线程调用；若平台 API 只能在主线程 /
+     * Server thread / region thread 访问，平台实现需自行调度并遵守弱一致快照约定。
+     *
+     * <p><b>返回值</b>：成功时 data 可为 {@code null} 或仅填充部分字段（见 {@link ServerPerformance}）；
+     * 无法采集时返回 {@link PlatformResultCode#UNSUPPORTED} 或失败结果，Core 会将其视为
+     * {@code tps = null} / {@code mspt = null}。
+     *
+     * @return 成功时 data 为性能快照；不支持或失败时返回对应失败结果
+     */
+    public PlatformResult<ServerPerformance> getServerPerformance() {
+        return PlatformResult.failure(
+                PlatformResultCode.UNSUPPORTED, MESSAGE_PERFORMANCE_UNSUPPORTED);
     }
 
     // ------------------------------------------------------------------

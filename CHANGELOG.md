@@ -373,6 +373,14 @@ public abstract class CommandExecutionContext<NCS> {
     把 `available / host / port / reason / error` 与动态 ping 响应字段扁平合并，形状不变。
   - `ServerStatusCollector#collectStatusSnapshot()` 与 `GetStatusApi` 的返回类型同步改为
     `ServerStatusResponse`。
+- **TPS / MSPT 性能字段**：`get_status` 响应新增可空 `tps` 与 `mspt` 字段。
+  - `tps` 为对象 `{ "1m", "5m", "15m" }`（对应 `TpsInformation`，窗口不可用时字段可为 `null`）；
+    `mspt` 为平均每 tick 毫秒数（可空）。
+  - 新增 `ServerPerformance` 与 `TpsInformation` 模型，以及可选平台原语
+    `AbstractPlatformContext#getServerPerformance()`（默认 UNSUPPORTED，不要求平台实现）。
+  - `ServerStatusCollector` 新增带性能提供者的构造重载；`QueQiaoRuntime` 自动接入平台原语，
+    平台不支持或返回 null 时响应中 `tps` / `mspt` 为 `null`（`serializeNulls` 开启时输出 null）。
+  - TPS/MSPT 为服务器级指标；Folia 多 region、代理端等没有单一全局值的平台保持不支持即可。
 
 ### 变更
 

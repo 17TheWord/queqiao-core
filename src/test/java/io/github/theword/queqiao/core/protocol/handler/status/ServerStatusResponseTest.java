@@ -5,6 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.theword.queqiao.core.api.GetStatusApi;
+import io.github.theword.queqiao.core.event.model.ServerPerformance;
+import io.github.theword.queqiao.core.event.model.TpsInformation;
+import io.github.theword.queqiao.core.platform.PlatformResult;
+import io.github.theword.queqiao.core.platform.PlatformResultCode;
+import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +26,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -77,7 +83,9 @@ class ServerStatusResponseTest {
                 new CpuInformation(8, 1.25D, 12.5D, 3.75D),
                 new MemoryInformation(
                         new MemoryInformation.PhysicalMemory(16L, 4L, 12L, 75.0D),
-                        new MemoryInformation.JvmMemory(1024L, 256L, 2048L, 768L, 37.5D)));
+                        new MemoryInformation.JvmMemory(1024L, 256L, 2048L, 768L, 37.5D)),
+                new TpsInformation(19.95D, 20.0D, 19.8D),
+                12.5D);
     }
 
     @Test
@@ -92,7 +100,9 @@ class ServerStatusResponseTest {
                         "server_version",
                         "server_list_ping",
                         "cpu_information",
-                        "memory_information")),
+                        "memory_information",
+                        "tps",
+                        "mspt")),
                 keysOf(json));
         assertEquals(123456789L, json.get("timestamp").getAsLong());
         assertEquals("paper", json.get("server_type").getAsString());
@@ -143,6 +153,13 @@ class ServerStatusResponseTest {
                 keysOf(jvm));
         assertEquals(2048L, jvm.get("max").getAsLong());
         assertEquals(37.5D, jvm.get("percentage").getAsDouble(), 0.0001D);
+
+        JsonObject tps = json.getAsJsonObject("tps");
+        assertEquals(new HashSet<>(Arrays.asList("1m", "5m", "15m")), keysOf(tps));
+        assertEquals(19.95D, tps.get("1m").getAsDouble(), 0.0001D);
+        assertEquals(20.0D, tps.get("5m").getAsDouble(), 0.0001D);
+        assertEquals(19.8D, tps.get("15m").getAsDouble(), 0.0001D);
+        assertEquals(12.5D, json.get("mspt").getAsDouble(), 0.0001D);
     }
 
     @Test
@@ -151,7 +168,7 @@ class ServerStatusResponseTest {
         ServerListPingResult ping = ServerListPingResult.of(
                 false, "127.0.0.1", 25565, "not_configured", null, null);
         ServerStatusResponse response = new ServerStatusResponse(
-                1L, null, null, ping, null, null);
+                1L, null, null, ping, null, null, null, null);
 
         JsonObject withNulls = parse(GsonUtils.getGson().toJsonTree(response));
         assertEquals(
@@ -161,12 +178,16 @@ class ServerStatusResponseTest {
                         "server_version",
                         "server_list_ping",
                         "cpu_information",
-                        "memory_information")),
+                        "memory_information",
+                        "tps",
+                        "mspt")),
                 keysOf(withNulls));
         assertTrue(withNulls.get("server_type").isJsonNull());
         assertTrue(withNulls.get("server_version").isJsonNull());
         assertTrue(withNulls.get("cpu_information").isJsonNull());
         assertTrue(withNulls.get("memory_information").isJsonNull());
+        assertTrue(withNulls.get("tps").isJsonNull());
+        assertTrue(withNulls.get("mspt").isJsonNull());
 
         JsonObject pingWithNulls = withNulls.getAsJsonObject("server_list_ping");
         assertEquals(
@@ -178,6 +199,8 @@ class ServerStatusResponseTest {
 
         JsonObject withoutNulls = parse(new Gson().toJsonTree(response));
         assertFalse(withoutNulls.has("server_type"), "serializeNulls=false 时应省略 null 字段");
+        assertFalse(withoutNulls.has("tps"), "serializeNulls=false 时应省略 null 的 tps");
+        assertFalse(withoutNulls.has("mspt"), "serializeNulls=false 时应省略 null 的 mspt");
         JsonObject pingWithoutNulls = withoutNulls.getAsJsonObject("server_list_ping");
         assertFalse(pingWithoutNulls.has("error"), "serializeNulls=false 时应省略 null 的 error");
         assertEquals("not_configured", pingWithoutNulls.get("reason").getAsString());
@@ -195,5 +218,53 @@ class ServerStatusResponseTest {
         assertNotNull(response.getServerListPing());
         assertNotNull(response.getCpuInformation());
         assertNotNull(response.getMemoryInformation());
+        assertNull(response.getTps(), "未提供性能数据时 tps 应为 null");
+        assertNull(response.getMspt(), "未提供性能数据时 mspt 应为 null");
+    }
+
+    @Test
+    @DisplayName("ServerStatusCollector 通过性能提供者填充 tps / mspt")
+    void collectorFillsPerformanceFromSupplier() {
+        ServerStatusCollector collector = new ServerStatusCollector(
+                () -> "paper",
+                () -> "1.20.4",
+                () -> new ServerPerformance(new TpsInformation(19.9D, 20.0D, 19.7D), 10.5D),
+                LOGGER);
+
+        ServerStatusResponse response = collector.collectStatusSnapshot();
+
+        assertEquals("paper", response.getServerType());
+        assertEquals("1.20.4", response.getServerVersion());
+        assertNotNull(response.getTps());
+        assertEquals(19.9D, response.getTps().getOneMinute(), 0.0001D);
+        assertEquals(20.0D, response.getTps().getFiveMinutes(), 0.0001D);
+        assertEquals(19.7D, response.getTps().getFifteenMinutes(), 0.0001D);
+        assertEquals(10.5D, response.getMspt(), 0.0001D);
+    }
+
+    @Test
+    @DisplayName("ServerStatusCollector 性能提供者返回 null 时 tps / mspt 为 null")
+    void collectorLeavesPerformanceNullWhenSupplierReturnsNull() {
+        ServerStatusCollector collector = new ServerStatusCollector(
+                () -> "velocity",
+                () -> "3.4.0",
+                () -> null,
+                LOGGER);
+
+        ServerStatusResponse response = collector.collectStatusSnapshot();
+
+        assertEquals("velocity", response.getServerType());
+        assertNull(response.getTps());
+        assertNull(response.getMspt());
+    }
+
+    @Test
+    @DisplayName("平台未覆盖 getServerPerformance 时默认返回 UNSUPPORTED")
+    void defaultPlatformPerformanceIsUnsupported() {
+        PlatformResult<ServerPerformance> result =
+                PlatformStubs.noopPlatformContext().getServerPerformance();
+
+        assertFalse(result.isSuccess());
+        assertEquals(PlatformResultCode.UNSUPPORTED, result.getCode());
     }
 }

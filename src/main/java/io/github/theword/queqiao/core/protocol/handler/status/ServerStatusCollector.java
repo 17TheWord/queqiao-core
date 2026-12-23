@@ -1,6 +1,8 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
 import io.github.theword.queqiao.core.constant.BaseConstant;
+import io.github.theword.queqiao.core.event.model.ServerPerformance;
+import io.github.theword.queqiao.core.event.model.TpsInformation;
 import io.github.theword.queqiao.core.exception.status.MinecraftPingException;
 import org.slf4j.Logger;
 import org.yaml.snakeyaml.Yaml;
@@ -84,6 +86,13 @@ public final class ServerStatusCollector {
      */
     private final Supplier<String> serverVersionSupplier;
 
+    /**
+     * 服务器性能提供者（TPS / MSPT）
+     *
+     * <p>允许返回 null，表示当前平台不支持或暂时无法采集；返回值中的 tps / mspt 也可为 null。
+     */
+    private final Supplier<ServerPerformance> performanceSupplier;
+
     private final Logger logger;
 
     /** 串行化本实例对采集目标、缓存与线程池的变更。 */
@@ -101,7 +110,7 @@ public final class ServerStatusCollector {
     private volatile SnapshotWaiter snapshotWaiter;
 
     /**
-     * 构造状态采集器
+     * 构造状态采集器（不支持性能采集）
      *
      * @param serverTypeSupplier    服务端类型提供者，允许为 null；返回值允许为 null（未指定）
      * @param serverVersionSupplier 服务端版本提供者，允许为 null；返回值允许为 null（未指定）
@@ -109,8 +118,25 @@ public final class ServerStatusCollector {
      */
     public ServerStatusCollector(
             Supplier<String> serverTypeSupplier, Supplier<String> serverVersionSupplier, Logger logger) {
+        this(serverTypeSupplier, serverVersionSupplier, () -> null, logger);
+    }
+
+    /**
+     * 构造状态采集器
+     *
+     * @param serverTypeSupplier    服务端类型提供者，允许为 null；返回值允许为 null（未指定）
+     * @param serverVersionSupplier 服务端版本提供者，允许为 null；返回值允许为 null（未指定）
+     * @param performanceSupplier   性能提供者，不得为 null；返回 null 表示不支持或暂时无法采集
+     * @param logger                日志实现，不得为 null
+     */
+    public ServerStatusCollector(
+            Supplier<String> serverTypeSupplier,
+            Supplier<String> serverVersionSupplier,
+            Supplier<ServerPerformance> performanceSupplier,
+            Logger logger) {
         this.serverTypeSupplier = serverTypeSupplier;
         this.serverVersionSupplier = serverVersionSupplier;
+        this.performanceSupplier = Objects.requireNonNull(performanceSupplier, "performanceSupplier");
         this.logger = Objects.requireNonNull(logger, "logger");
         this.metrics = new SystemMetricsCollector(null);
         this.pingTarget = unavailableTarget(DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT);
@@ -497,15 +523,20 @@ public final class ServerStatusCollector {
     }
 
     private ServerStatusResponse createSnapshot(PingTarget target, ServerListPingResult pingResult) {
+        ServerPerformance performance = getOrNull(performanceSupplier);
+        TpsInformation tps = performance == null ? null : performance.getTps();
+        Double mspt = performance == null ? null : performance.getMspt();
         return new ServerStatusResponse(
                 getOrNull(serverTypeSupplier),
                 getOrNull(serverVersionSupplier),
                 pingResult,
                 metrics.collectCpuInformation(),
-                metrics.collectMemoryInformation());
+                metrics.collectMemoryInformation(),
+                tps,
+                mspt);
     }
 
-    private static String getOrNull(Supplier<String> supplier) {
+    private static <T> T getOrNull(Supplier<T> supplier) {
         return supplier == null ? null : supplier.get();
     }
 
