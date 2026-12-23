@@ -424,7 +424,7 @@ class CommandLayerTest {
             startRuntime();
 
             CommandRouter<Object> router = newRouter();
-            router.getRootCommand().addChild(new CommandNode<Object>(LOGGER) {
+            CommandNode<Object> hiddenParent = new CommandNode<Object>(LOGGER) {
                 @Override
                 public String getName() {
                     return "hidden_probe";
@@ -443,7 +443,28 @@ class CommandLayerTest {
                 @Override
                 protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
                 }
+            };
+            hiddenParent.addChild(new CommandNode<Object>(LOGGER) {
+                @Override
+                public String getName() {
+                    return "leaked_child";
+                }
+
+                @Override
+                public String getDescription() {
+                    return "隐藏节点的公开子节点";
+                }
+
+                @Override
+                public boolean requiresPermission() {
+                    return false;
+                }
+
+                @Override
+                protected void onExecute(CommandExecutionContext<Object> context, List<String> args) {
+                }
             });
+            router.getRootCommand().addChild(hiddenParent);
             router.getRootCommand().addChild(new CommandNode<Object>(LOGGER) {
                 @Override
                 public String getName() {
@@ -478,6 +499,20 @@ class CommandLayerTest {
             assertFalse(
                     completions.contains("help"),
                     "无权限的普通节点不应出现在补全中，实际=" + completions);
+
+            List<String> hiddenSubtree = router.tabComplete(context, new String[] {"hidden_probe", ""});
+            assertTrue(
+                    hiddenSubtree.isEmpty(),
+                    "经过未列出节点时不应补全其子树，实际=" + hiddenSubtree);
+            List<String> hiddenDescendant = router.tabComplete(
+                    context, new String[] {"hidden_probe", "leaked_child"});
+            assertTrue(
+                    hiddenDescendant.isEmpty(),
+                    "未列出节点的后代入参也不应产生补全，实际=" + hiddenDescendant);
+            List<String> deniedSubtree = router.tabComplete(context, new String[] {"client", ""});
+            assertTrue(
+                    deniedSubtree.isEmpty(),
+                    "无权限的中间节点不应继续补全其子树，实际=" + deniedSubtree);
         }
     }
 

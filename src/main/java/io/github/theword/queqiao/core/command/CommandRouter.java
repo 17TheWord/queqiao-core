@@ -164,6 +164,14 @@ public class CommandRouter<NCS> {
             boolean found = false;
             for (CommandNode<NCS> child : current.getChildren()) {
                 if (child.getName().equalsIgnoreCase(arg)) {
+                    if (!child.isListed()) {
+                        // 未列出节点的子树不参与补全
+                        return Collections.emptyList();
+                    }
+                    if (child.requiresPermission() && !context.hasPermission(child.getPermissionNode())) {
+                        // 无权限的中间节点不可继续补全其子树
+                        return Collections.emptyList();
+                    }
                     current = child;
                     found = true;
                     break;
