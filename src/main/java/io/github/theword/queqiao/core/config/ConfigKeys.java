@@ -244,7 +244,7 @@ public final class ConfigKeys {
                         .defaultValue(false)
                         .comment(
                                 "是否允许通过 send_command 接口执行服务端控制台命令（默认关闭）",
-                                "若 WebSocket Server 监听非回环地址，必须设置非空 access_token，否则该接口会拒绝执行；仅本机回环监听可留空",
+                                "开启后任何能连接 WebSocket 的客户端都可以执行控制台命令；监听地址与 access_token 由使用者自行负责",
                                 "send_command 只表示命令已提交且未抛出异常，不返回执行输出；需要输出或结果请使用 send_rcon_command")
                         .build();
     }
