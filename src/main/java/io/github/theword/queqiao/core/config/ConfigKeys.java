@@ -244,7 +244,7 @@ public final class ConfigKeys {
                         .defaultValue(false)
                         .comment(
                                 "是否允许通过 send_command 接口执行服务端控制台命令（默认关闭）",
-                                "开启后任何已通过 WebSocket 鉴权的客户端都可以执行控制台命令，请先确认 access_token 安全",
+                                "使用 send_command 前必须设置非空 access_token；未设置时该接口会拒绝执行",
                                 "send_command 只表示命令已提交且未抛出异常，不返回执行输出；需要输出或结果请使用 send_rcon_command")
                         .build();
     }

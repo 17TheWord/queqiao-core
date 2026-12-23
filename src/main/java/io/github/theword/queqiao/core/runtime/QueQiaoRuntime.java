@@ -244,7 +244,7 @@ public final class QueQiaoRuntime {
         // 这里传入 this::sendRconCommand 是安全的：该 lambda 只在收到请求时才会被调用，
         // 此时对象早已构造完成（构造期间不会被发布）。
         List<Api<?, ?>> apis = new ArrayList<>(
-                DefaultApis.all(platformContext, this.serverStatusCollector, this::sendRconCommand, config, logger));
+                DefaultApis.all(platformContext, this.serverStatusCollector, this::sendRconCommand, () -> this.config, logger));
         if (apiConfigurer != null) {
             apiConfigurer.accept(apis);
         }

@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.api;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
@@ -17,7 +18,11 @@ import org.slf4j.Logger;
  * <p>协议名：{@code send_command}。
  *
  * <p>该 Api 依赖平台上下文执行控制台命令，受配置项 {@code command.enable} 控制，
- * <b>默认关闭</b>：关闭时统一返回 503。开启后：
+ * <b>默认关闭</b>：关闭时统一返回 503。开启后还要求 {@code access_token} 非空：
+ * 控制台命令属于高权限能力，即使 WebSocket 监听在回环地址也不允许在无鉴权配置下执行，
+ * 否则缺省配置叠加公网监听会直接变成未认证的远程命令执行。开启且 token 为空时返回 503。
+ *
+ * <p>通过校验后：
  * <ul>
  *     <li>命令为空（去除首尾空白后，或仅剩前导 {@code /}）→ 400；</li>
  *     <li>命令文本会先去首尾空白，再去掉一个前导 {@code /}，然后交给平台执行；</li>
@@ -27,15 +32,18 @@ import org.slf4j.Logger;
  *
  * <p>需要命令输出或真实执行结果时请使用 {@code send_rcon_command}。
  *
+ * <p><b>重试语义</b>：本接口不提供幂等键，也不会对重复请求去重；客户端在响应丢失后重试可能
+ * 让带副作用的命令执行两次，调用方需自行避免盲目重试。
+ *
  * <p>日志：不在 INFO 级别记录完整命令内容（可能含密码、token 或玩家隐私）；
- * 完整内容仅在显式开启 debug 时输出。
+ * 与 {@code send_rcon_command} 一致，完整内容仅在显式开启 debug 时输出。
  */
 public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
 
     /**
-     * 配置来源；为 null 表示历史无配置重载，视为未启用
+     * 配置来源；返回 null 表示未启用（兼容旧的无配置构造）
      */
-    private final Config config;
+    private final Supplier<Config> configSupplier;
 
     /**
      * 构造未启用的兼容实例（供旧的 {@code DefaultApis.all} 重载使用）
@@ -45,19 +53,38 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
      */
     SendCommandApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
         super(CommandPayload.class, logger, platform);
-        this.config = null;
+        this.configSupplier = () -> null;
     }
 
     /**
-     * 构造控制台命令 Api
+     * 构造控制台命令 Api（固定配置实例）
      *
      * @param logger   日志实现，不得为 null
      * @param platform 平台上下文，不得为 null
      * @param config   配置运行时状态，不得为 null；是否启用按请求实时读取
      */
     public SendCommandApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform, Config config) {
+        this(logger, platform, fixedConfigSupplier(config));
+    }
+
+    /**
+     * 构造控制台命令 Api（动态配置供应商）
+     *
+     * <p>适合运行时会替换 {@link Config} 实例的宿主：每次请求都会通过 Supplier 读取当前配置。
+     *
+     * @param logger         日志实现，不得为 null
+     * @param platform       平台上下文，不得为 null
+     * @param configSupplier 配置供应商，不得为 null；每次返回的配置不得为 null
+     */
+    public SendCommandApi(
+            Logger logger, AbstractPlatformContext<?, ?, ?> platform, Supplier<Config> configSupplier) {
         super(CommandPayload.class, logger, platform);
-        this.config = Objects.requireNonNull(config, "config");
+        this.configSupplier = Objects.requireNonNull(configSupplier, "configSupplier");
+    }
+
+    private static Supplier<Config> fixedConfigSupplier(Config config) {
+        Config fixed = Objects.requireNonNull(config, "config");
+        return () -> fixed;
     }
 
     @Override
@@ -67,9 +94,17 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
 
     @Override
     protected Void doExecute(CommandPayload payload) throws ProtocolException {
-        if (!isEnabled()) {
+        Config config = configSupplier.get();
+        if (config == null || !Boolean.TRUE.equals(config.get(ConfigKeys.Command.ENABLE))) {
             logger.warn("send_command 未启用，已拒绝");
             throw ProtocolException.serviceUnavailable(ProtocolConstants.Message.SEND_COMMAND_DISABLED, null);
+        }
+
+        String accessToken = config.get(ConfigKeys.ACCESS_TOKEN);
+        if (accessToken == null || accessToken.isEmpty()) {
+            logger.warn("send_command 已启用但 access_token 为空，已拒绝");
+            throw ProtocolException.serviceUnavailable(
+                    ProtocolConstants.Message.SEND_COMMAND_REQUIRES_TOKEN, null);
         }
 
         String command = normalizeCommand(payload.getCommand());
@@ -86,10 +121,6 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
             logger.debug("控制台命令内容（可能含敏感信息，仅 debug 级别输出）：{}", command);
         }
         return null;
-    }
-
-    private boolean isEnabled() {
-        return config != null && Boolean.TRUE.equals(config.get(ConfigKeys.Command.ENABLE));
     }
 
     private static String normalizeCommand(String rawCommand) {

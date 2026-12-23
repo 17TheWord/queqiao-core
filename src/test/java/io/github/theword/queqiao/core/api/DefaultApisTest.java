@@ -156,7 +156,7 @@ class DefaultApisTest {
                 () -> new SendCommandApi(LOGGER, null, PlatformStubs.defaultConfig()));
         assertThrows(
                 NullPointerException.class,
-                () -> new SendCommandApi(LOGGER, platform, null));
+                () -> new SendCommandApi(LOGGER, platform, (io.github.theword.queqiao.core.config.Config) null));
         assertThrows(
                 NullPointerException.class,
                 () -> new GetStatusApi(null, PlatformStubs.newStatusCollector(LOGGER)));

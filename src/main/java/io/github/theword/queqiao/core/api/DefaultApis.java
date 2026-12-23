@@ -2,6 +2,7 @@ package io.github.theword.queqiao.core.api;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
@@ -97,6 +98,35 @@ public final class DefaultApis {
                 serverStatusCollector,
                 rconCommandExecutor,
                 new SendCommandApi(logger, platformContext, config),
+                logger);
+    }
+
+    /**
+     * 构造内置 API 的完整列表（配置通过 Supplier 动态获取）
+     *
+     * <p>适合运行时会替换 {@code Config} 实例的宿主（例如 {@code QueQiaoRuntime#setConfig}）：
+     * {@code SendCommandApi} 每次请求都会从 Supplier 读取当前配置，而不是持有构造时的旧引用。
+     *
+     * @param platformContext       平台上下文，不得为 null
+     * @param serverStatusCollector 状态采集器，供 get_status 使用
+     * @param rconCommandExecutor   RCON 执行器，供 send_rcon_command 使用
+     * @param configSupplier        配置供应商，不得为 null；返回值不得为 null
+     * @param logger                日志实现；显式传入而非在 Api 内部静态获取，
+     *                              以保持"不访问静态全局状态"的约束
+     * @return 可变的 API 列表，调用方可自由增删
+     */
+    public static List<Api<?, ?>> all(
+            AbstractPlatformContext<?, ?, ?> platformContext,
+            ServerStatusCollector serverStatusCollector,
+            RconCommandExecutor rconCommandExecutor,
+            Supplier<Config> configSupplier,
+            Logger logger
+    ) {
+        return build(
+                platformContext,
+                serverStatusCollector,
+                rconCommandExecutor,
+                new SendCommandApi(logger, platformContext, configSupplier),
                 logger);
     }
 
