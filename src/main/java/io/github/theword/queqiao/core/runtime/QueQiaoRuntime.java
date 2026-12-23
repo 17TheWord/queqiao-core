@@ -497,9 +497,11 @@ public final class QueQiaoRuntime {
 
         Consumer<BaseEvent> eventPublisher = event -> {
             QueQiaoRuntime runtime = runtimeSupplier.get();
-            if (runtime == null || runtime.getState() != RuntimeState.RUNNING) {
+            if (runtime == null) {
                 return;
             }
+            // 事件生命周期门控统一由 Runtime#sendEvent → WebsocketManager 负责，
+            // 不在此处额外检查 state：与 shutdown 的非原子二次判断会制造虚假的保证。
             runtime.sendEvent(event);
         };
         RootCommand<NCS> root = new RootCommand<>(

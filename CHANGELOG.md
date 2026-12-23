@@ -316,7 +316,8 @@ public abstract class CommandExecutionContext<NCS> {
     参数个数或 token 格式不合法、来源不是玩家时静默忽略且不发布事件。
   - 事件发布通过 `RootCommand` / `CommandRouter` 的新重载注入；
     `QueQiaoRuntime#createCommandRouter()` 与 `QueQiaoRuntime.createDeferredCommandTree(...)`
-    自动接到 `Runtime#sendEvent`（未运行时不发布）。旧 4 参构造器仍可用，但使用空发布器。
+    自动接到 `Runtime#sendEvent`（由 Runtime/WebSocketManager 的生命周期门控决定是否分发，
+    未启动或已停止时丢弃）。旧 4 参构造器仍可用，但使用空发布器。
   - `CommandExecutionContext#getPlayerModel()` 新增默认返回 `null` 的玩家快照入口；
     平台适配层需在真实玩家来源时覆盖它，否则 callback 命令不会发布事件。
   - QueQiao 只透传 token 与玩家快照，不校验 token 业务语义；绑定、TTL、一次性消费由对接端负责。
