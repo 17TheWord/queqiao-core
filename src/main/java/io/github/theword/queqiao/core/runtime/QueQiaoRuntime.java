@@ -467,7 +467,7 @@ public final class QueQiaoRuntime {
      * @return 命令路由
      */
     public <NCS> CommandRouter<NCS> createCommandRouter() {
-        return new CommandRouter<>(logger, config, websocketManager, this::reload);
+        return new CommandRouter<>(logger, config, websocketManager, this::reload, this::sendEvent);
     }
 
     /**
@@ -495,6 +495,15 @@ public final class QueQiaoRuntime {
         Objects.requireNonNull(logger, "logger");
         Objects.requireNonNull(runtimeSupplier, "runtimeSupplier");
 
+        Consumer<BaseEvent> eventPublisher = event -> {
+            QueQiaoRuntime runtime = runtimeSupplier.get();
+            if (runtime == null) {
+                return;
+            }
+            // 事件生命周期门控统一由 Runtime#sendEvent → WebsocketManager 负责，
+            // 不在此处额外检查 state：与 shutdown 的非原子二次判断会制造虚假的保证。
+            runtime.sendEvent(event);
+        };
         RootCommand<NCS> root = new RootCommand<>(
                 logger,
                 () -> {
@@ -511,7 +520,8 @@ public final class QueQiaoRuntime {
                         return null;
                     }
                     return runtime.reload();
-                });
+                },
+                eventPublisher);
         // 工厂返回的就是完整树：立即冻结，保证后续（含数据包重载导致的重复注册）
         // 只能读取结构，不可能修改它。
         root.freeze();

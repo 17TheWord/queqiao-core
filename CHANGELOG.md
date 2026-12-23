@@ -310,6 +310,17 @@ public abstract class CommandExecutionContext<NCS> {
     且在路径经过未列出或无权限的中间节点时直接返回空结果。
   - `CommandNode#execute` 对公开节点跳过权限校验；对静默节点抑制所有自动回执
     （权限不足、分隔线、异常通用提示），异常仍写日志并返回失败信号。
+- **点击回调能力**：新增隐藏命令 `/queqiao callback <token>` 与 `PlayerCallbackEvent`
+  （`notice` / `player_callback`，字段 `token` + `player`）。
+  - 命令隐藏、静默、公开，只接受一个 1~256 字符的非空白可见 ASCII token；
+    参数个数或 token 格式不合法、来源不是玩家时静默忽略且不发布事件。
+  - 事件发布通过 `RootCommand` / `CommandRouter` 的新重载注入；
+    `QueQiaoRuntime#createCommandRouter()` 与 `QueQiaoRuntime.createDeferredCommandTree(...)`
+    自动接到 `Runtime#sendEvent`（由 Runtime/WebSocketManager 的生命周期门控决定是否分发，
+    未启动或已停止时丢弃）。旧 4 参构造器仍可用，但使用空发布器。
+  - `CommandExecutionContext#getPlayerModel()` 新增默认返回 `null` 的玩家快照入口；
+    平台适配层需在真实玩家来源时覆盖它，否则 callback 命令不会发布事件。
+  - QueQiao 只透传 token 与玩家快照，不校验 token 业务语义；绑定、TTL、一次性消费由对接端负责。
 
 ### 变更
 

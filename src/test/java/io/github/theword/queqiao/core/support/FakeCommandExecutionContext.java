@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.support;
 
 import io.github.theword.queqiao.core.command.CommandExecutionContext;
+import io.github.theword.queqiao.core.event.model.PlayerModel;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +22,7 @@ public final class FakeCommandExecutionContext<NCS> extends CommandExecutionCont
 
     private final boolean permissionGranted;
     private final List<String> replies = Collections.synchronizedList(new ArrayList<>());
+    private PlayerModel playerModel;
 
     /**
      * 构造默认允许全部权限的命令执行上下文
@@ -48,6 +50,20 @@ public final class FakeCommandExecutionContext<NCS> extends CommandExecutionCont
     @Override
     public boolean hasPermission(String permission) {
         return permissionGranted;
+    }
+
+    @Override
+    public PlayerModel getPlayerModel() {
+        return playerModel;
+    }
+
+    /**
+     * 设置本次命令调用的玩家快照
+     *
+     * @param playerModel 玩家快照；{@code null} 表示非玩家来源
+     */
+    public void setPlayerModel(PlayerModel playerModel) {
+        this.playerModel = playerModel;
     }
 
     /**
