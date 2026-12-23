@@ -27,11 +27,12 @@
       描述"平台运行环境与跨平台公共能力"。
       实现其中的原语（JSON → 平台组件、在线玩家、按玩家发送、广播），
       并声明平台类型（`getServerType()`）与服务端版本（`getServerVersion()`）。
-      标题、ActionBar 与控制台命令（`executeConsoleCommand`）有默认实现（表示"不支持"，返回 503），支持时覆盖即可。
+      标题、ActionBar、控制台命令（`executeConsoleCommand`）与世界查询（`getWorlds`）有默认实现（表示"不支持"，返回 503），支持时覆盖即可。
       **不负责命令来源**——回执与权限判定属于 `CommandExecutionContext`（见下）。
     - `io.github.theword.queqiao.core.api.DefaultApis`：内置的协议 API 批次
       （`broadcast`/`send_msg`、`send_title`、`send_actionbar`、`send_private_msg`、
-      `send_command`、`send_rcon_command`、`get_status`、`get_player`、`get_player_list`）。
+      `send_command`、`send_rcon_command`、`get_status`、`get_player`、`get_player_list`、
+      `get_world_list`、`get_world`）。
       除 `send_command` 受 `command.enable` 配置控制（默认关闭；若 WebSocket Server 监听非回环地址，还需非空 `access_token`）外均默认可用；
       想裁剪或追加自定义 API，在 `apiConfigurer` 里增删列表即可——
       **未注册的 api 一律返回 404**。

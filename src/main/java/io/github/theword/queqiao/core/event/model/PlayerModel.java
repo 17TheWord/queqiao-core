@@ -20,6 +20,14 @@ public class PlayerModel {
     private UUID uuid;
 
     /**
+     * 玩家所在世界标识（与 {@link WorldModel#getName()} 对应；平台不支持时可为 null）
+     *
+     * <p>Bukkit 多世界下为世界名；Fabric/Forge 下通常为维度 key 或平台世界标识。
+     * 该字段只用于定位玩家所在世界，跨平台传送前请结合 {@code get_world_list} 解析。
+     */
+    private String world;
+
+    /**
      * 网络地址
      */
     private String address;
@@ -150,6 +158,14 @@ public class PlayerModel {
 
     public void setUuid(UUID uuid) {
         this.uuid = uuid;
+    }
+
+    public String getWorld() {
+        return world;
+    }
+
+    public void setWorld(String world) {
+        this.world = world;
     }
 
     public String getAddress() {

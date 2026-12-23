@@ -7,6 +7,7 @@ import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.constant.ServerTypeConstant;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
+import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
@@ -175,6 +176,7 @@ public final class PlatformStubs {
         private final List<String> privateMessages = Collections.synchronizedList(new ArrayList<>());
         private final List<String> executedCommands = Collections.synchronizedList(new ArrayList<>());
         private final List<TestPlayer> players = Collections.synchronizedList(new ArrayList<>());
+        private final List<WorldModel> worlds = Collections.synchronizedList(new ArrayList<>());
 
         /**
          * 平台是否支持标题；false 时 {@code sendTitleComponent} 交回基类默认实现（UNSUPPORTED）
@@ -205,6 +207,11 @@ public final class PlatformStubs {
          * 强制 executeConsoleCommand 失败的结果码；null 表示不强制失败
          */
         private volatile PlatformResultCode commandFailure;
+
+        /**
+         * 平台是否支持世界查询；false 时交回基类默认实现（UNSUPPORTED）
+         */
+        private volatile boolean worldsSupported = true;
 
         public RecordingPlatformContext() {
             super(new TestServer());
@@ -307,6 +314,16 @@ public final class PlatformStubs {
         }
 
         @Override
+        public PlatformResult<List<WorldModel>> getWorlds() {
+            if (!worldsSupported) {
+                return super.getWorlds();
+            }
+            synchronized (worlds) {
+                return PlatformResult.success(new ArrayList<>(worlds));
+            }
+        }
+
+        @Override
         public PlatformResult<Void> executeConsoleCommand(String command) {
             if (!commandSupported) {
                 return super.executeConsoleCommand(command);
@@ -357,6 +374,23 @@ public final class PlatformStubs {
          */
         public void setCommandSupported(boolean supported) {
             this.commandSupported = supported;
+        }
+
+        /**
+         * 设置测试桩返回的世界列表
+         */
+        public void setWorlds(List<WorldModel> worldModels) {
+            worlds.clear();
+            if (worldModels != null) {
+                worlds.addAll(worldModels);
+            }
+        }
+
+        /**
+         * 设置平台是否支持世界查询（false → UNSUPPORTED → 503）
+         */
+        public void setWorldsSupported(boolean supported) {
+            this.worldsSupported = supported;
         }
 
         /**

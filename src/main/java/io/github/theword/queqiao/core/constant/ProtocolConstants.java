@@ -15,6 +15,8 @@ public final class ProtocolConstants {
         public static final String GET_STATUS = "get_status";
         public static final String GET_PLAYER = "get_player";
         public static final String GET_PLAYER_LIST = "get_player_list";
+        public static final String GET_WORLD_LIST = "get_world_list";
+        public static final String GET_WORLD = "get_world";
 
         private Api() {
         }
@@ -47,6 +49,8 @@ public final class ProtocolConstants {
          * <p>纯空白字符串按"未提供"处理，因此 {@code "   "} 也会命中该文案。
          */
         public static final String PLAYER_QUERY_EMPTY = "nickname 与 uuid 至少要提供一个";
+        public static final String WORLD_NAME_EMPTY = "世界名称不能为空";
+        public static final String WORLD_NOT_FOUND = "Target world not found.";
 
         private Message() {
         }
