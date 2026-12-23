@@ -121,8 +121,19 @@ public final class PlatformStubs {
             Logger logger, Gson gson,
             AbstractPlatformContext<?, ?, ?> platformContext,
             RconCommandExecutor rconCommandExecutor) {
+        return newDispatcher(logger, gson, platformContext, rconCommandExecutor, defaultConfig());
+    }
+
+    /**
+     * 构造协议分发入口（指定平台上下文、RCON 执行器与配置）
+     */
+    public static HandleProtocolMessage newDispatcher(
+            Logger logger, Gson gson,
+            AbstractPlatformContext<?, ?, ?> platformContext,
+            RconCommandExecutor rconCommandExecutor,
+            Config config) {
         ServerStatusCollector statusCollector = newStatusCollector(logger);
-        List<Api<?, ?>> apis = DefaultApis.all(platformContext, statusCollector, rconCommandExecutor, logger);
+        List<Api<?, ?>> apis = DefaultApis.all(platformContext, statusCollector, rconCommandExecutor, config, logger);
         return new HandleProtocolMessage(logger, gson, apis, newRuntimeUtils(logger));
     }
 
@@ -162,6 +173,7 @@ public final class PlatformStubs {
         private final List<String> actionBars = Collections.synchronizedList(new ArrayList<>());
         private final List<String> titleCalls = Collections.synchronizedList(new ArrayList<>());
         private final List<String> privateMessages = Collections.synchronizedList(new ArrayList<>());
+        private final List<String> executedCommands = Collections.synchronizedList(new ArrayList<>());
         private final List<TestPlayer> players = Collections.synchronizedList(new ArrayList<>());
 
         /**
@@ -183,6 +195,16 @@ public final class PlatformStubs {
          * 强制 sendMessage 失败的结果码；null 表示不强制失败
          */
         private volatile PlatformResultCode sendFailure;
+
+        /**
+         * 平台是否支持控制台命令；false 时交回基类默认实现（UNSUPPORTED）
+         */
+        private volatile boolean commandSupported = true;
+
+        /**
+         * 强制 executeConsoleCommand 失败的结果码；null 表示不强制失败
+         */
+        private volatile PlatformResultCode commandFailure;
 
         public RecordingPlatformContext() {
             super(new TestServer());
@@ -284,6 +306,18 @@ public final class PlatformStubs {
             return PlatformResult.success(null);
         }
 
+        @Override
+        public PlatformResult<Void> executeConsoleCommand(String command) {
+            if (!commandSupported) {
+                return super.executeConsoleCommand(command);
+            }
+            if (commandFailure != null) {
+                return PlatformResult.failure(commandFailure, "forced command failure");
+            }
+            executedCommands.add(command);
+            return PlatformResult.success(null);
+        }
+
         private static String jsonOf(TestComponent component) {
             return component == null ? null : component.getJson();
         }
@@ -316,6 +350,20 @@ public final class PlatformStubs {
          */
         public void setActionBarSupported(boolean supported) {
             this.actionBarSupported = supported;
+        }
+
+        /**
+         * 设置平台是否支持控制台命令（false → UNSUPPORTED → 503）
+         */
+        public void setCommandSupported(boolean supported) {
+            this.commandSupported = supported;
+        }
+
+        /**
+         * 强制 executeConsoleCommand 返回指定失败码；传 null 恢复成功
+         */
+        public void failCommandWith(PlatformResultCode code) {
+            this.commandFailure = code;
         }
 
         /**
@@ -359,6 +407,12 @@ public final class PlatformStubs {
             }
         }
 
+        public List<String> getExecutedCommands() {
+            synchronized (executedCommands) {
+                return new ArrayList<>(executedCommands);
+            }
+        }
+
         /**
          * 清空全部录制内容（便于用例之间复用同一个上下文实例）
          */
@@ -367,6 +421,7 @@ public final class PlatformStubs {
             actionBars.clear();
             titleCalls.clear();
             privateMessages.clear();
+            executedCommands.clear();
         }
     }
 }
