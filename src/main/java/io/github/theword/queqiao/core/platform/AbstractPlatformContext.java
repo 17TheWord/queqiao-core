@@ -17,6 +17,7 @@ import io.github.theword.queqiao.core.constant.ServerTypeConstant;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.event.model.PlayerSummaryModel;
 import io.github.theword.queqiao.core.event.model.TranslateModel;
+import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.translation.TranslationService;
 
 /**
@@ -79,6 +80,11 @@ public abstract class AbstractPlatformContext<S, C, P> {
      * 平台未实现控制台命令执行的说明
      */
     private static final String MESSAGE_COMMAND_UNSUPPORTED = "当前平台未实现控制台命令执行";
+
+    /**
+     * 平台未实现世界查询的说明
+     */
+    private static final String MESSAGE_WORLDS_UNSUPPORTED = "当前平台未实现世界查询";
 
     /**
      * 基类自建组件使用的日志实现，logger 名取 {@link BaseConstant#MODULE_NAME}。
@@ -263,6 +269,27 @@ public abstract class AbstractPlatformContext<S, C, P> {
     public PlatformResult<Void> executeConsoleCommand(String command) {
         return PlatformResult.failure(
                 PlatformResultCode.UNSUPPORTED, MESSAGE_COMMAND_UNSUPPORTED);
+    }
+
+    /**
+     * 返回全部世界的统计快照（可选能力）
+     *
+     * <p>默认返回 {@link PlatformResultCode#UNSUPPORTED}，表示当前平台不支持世界查询。
+     * 支持多世界的平台覆盖本方法即可；无世界概念的平台（如代理端）保持默认实现。
+     *
+     * <p><b>返回内容</b>：列表不得为 null，元素不得为 null，每个世界的 {@code name} 必须唯一且非空；
+     * 不支持的字段填充为 null 即可（见 {@link WorldModel}）。
+     * 列表与元素应为快照副本，调用方可能跨线程读取或缓存。
+     *
+     * <p><b>线程与一致性</b>：本方法可能由状态查询线程/WebSocket 读线程调用；
+     * 若平台 API 只能在主线程/Server thread/region thread 访问，平台实现需自行调度并遵守
+     * {@link #getPlayerModel(Object)} 同等的弱一致快照约定；不得返回未填充实际状态的占位对象。
+     *
+     * @return 成功时 data 为世界统计列表；不支持或失败时返回对应失败结果
+     */
+    public PlatformResult<List<WorldModel>> getWorlds() {
+        return PlatformResult.failure(
+                PlatformResultCode.UNSUPPORTED, MESSAGE_WORLDS_UNSUPPORTED);
     }
 
     // ------------------------------------------------------------------
