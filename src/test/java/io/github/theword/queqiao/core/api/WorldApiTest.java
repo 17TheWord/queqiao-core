@@ -115,13 +115,13 @@ class WorldApiTest {
     }
 
     @Test
-    @DisplayName("get_world 按名称查询成功，名称两端空白会被去除")
+    @DisplayName("get_world 按名称精确查询成功")
     void getWorldSuccess() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         platform.setWorlds(Arrays.asList(overworld(), nether()));
 
         Response response = dispatch(
-                platform, "{\"api\":\"get_world\",\"data\":{\"name\":\"  world_nether  \"}}");
+                platform, "{\"api\":\"get_world\",\"data\":{\"name\":\"world_nether\"}}");
 
         assertEquals(ProtocolConstants.Status.SUCCESS, response.getCode().intValue());
         Map<String, Object> world = worldOf(response);
@@ -131,15 +131,37 @@ class WorldApiTest {
     }
 
     @Test
+    @DisplayName("世界名按原始字符串精确匹配，带首尾空白的合法名称可被检索")
+    void getWorldPreservesMeaningfulSpaces() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        WorldModel spaced = new WorldModel(
+                " spaced world ", "minecraft:overworld", 0L, 0L, false, false, "NORMAL", 1);
+        platform.setWorlds(Arrays.asList(spaced));
+
+        Response exact = dispatch(
+                platform, "{\"api\":\"get_world\",\"data\":{\"name\":\" spaced world \"}}");
+        Response trimmed = dispatch(
+                platform, "{\"api\":\"get_world\",\"data\":{\"name\":\"spaced world\"}}");
+
+        assertEquals(ProtocolConstants.Status.SUCCESS, exact.getCode().intValue());
+        assertEquals(" spaced world ", worldOf(exact).get("name"));
+        assertEquals(ProtocolConstants.Status.NOT_FOUND, trimmed.getCode().intValue());
+    }
+
+    @Test
     @DisplayName("get_world 名称缺失/空白 → 400；世界不存在 → 404")
     void getWorldValidationAndNotFound() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
         platform.setWorlds(Arrays.asList(overworld(), nether()));
 
+        String unicodeBlank = "{\"api\":\"get_world\",\"data\":{\"name\":\""
+                + Character.toString((char) 0x3000)
+                + "\"}}";
         for (String request : Arrays.asList(
                 "{\"api\":\"get_world\",\"data\":{}}",
                 "{\"api\":\"get_world\",\"data\":{\"name\":\"  \"}}",
-                "{\"api\":\"get_world\",\"data\":{\"name\":null}}")) {
+                "{\"api\":\"get_world\",\"data\":{\"name\":null}}",
+                unicodeBlank)) {
             Response response = dispatch(platform, request);
             assertEquals(ProtocolConstants.Status.BAD_REQUEST, response.getCode().intValue(), request);
             assertEquals(ProtocolConstants.Message.WORLD_NAME_EMPTY, response.getMessage(), request);
@@ -161,5 +183,21 @@ class WorldApiTest {
                 platform, "{\"api\":\"get_world\",\"data\":{\"name\":\"WORLD\"}}");
 
         assertEquals(ProtocolConstants.Status.NOT_FOUND, response.getCode().intValue());
+    }
+
+    @Test
+    @DisplayName("平台 getWorlds 返回 success(null) 时返回受控 500 而不是 NPE")
+    void nullWorldsDataIsControlledError() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        platform.setWorldsNullData(true);
+
+        Response list = dispatch(platform, "{\"api\":\"get_world_list\"}");
+        Response single = dispatch(
+                platform, "{\"api\":\"get_world\",\"data\":{\"name\":\"world\"}}");
+
+        assertEquals(ProtocolConstants.Status.INTERNAL_ERROR, list.getCode().intValue());
+        assertEquals(ProtocolConstants.Status.INTERNAL_ERROR, single.getCode().intValue());
+        assertEquals(ProtocolConstants.Message.INTERNAL_ERROR, list.getMessage());
+        assertEquals(ProtocolConstants.Message.INTERNAL_ERROR, single.getMessage());
     }
 }

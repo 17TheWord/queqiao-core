@@ -31,6 +31,10 @@ public final class GetWorldListApi extends PlatformApi<EmptyPayload, List<WorldM
     @Override
     protected List<WorldModel> doExecute(EmptyPayload payload) throws ProtocolException {
         List<WorldModel> worlds = requireSuccess(platform.getWorlds());
+        if (worlds == null) {
+            logger.error("平台 getWorlds 返回成功但世界列表为 null");
+            throw ProtocolException.internalError(ProtocolConstants.Message.INTERNAL_ERROR);
+        }
         logger.debug("查询世界列表成功：共 {} 个世界", worlds.size());
         return worlds;
     }

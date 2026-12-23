@@ -213,6 +213,11 @@ public final class PlatformStubs {
          */
         private volatile boolean worldsSupported = true;
 
+        /**
+         * 世界查询是否返回成功但 data 为 null（用于验证防御性处理）
+         */
+        private volatile boolean worldsNullData = false;
+
         public RecordingPlatformContext() {
             super(new TestServer());
             players.add(new TestPlayer("Player1", UUID.randomUUID()));
@@ -318,6 +323,9 @@ public final class PlatformStubs {
             if (!worldsSupported) {
                 return super.getWorlds();
             }
+            if (worldsNullData) {
+                return PlatformResult.success(null);
+            }
             synchronized (worlds) {
                 return PlatformResult.success(new ArrayList<>(worlds));
             }
@@ -391,6 +399,13 @@ public final class PlatformStubs {
          */
         public void setWorldsSupported(boolean supported) {
             this.worldsSupported = supported;
+        }
+
+        /**
+         * 设置世界查询返回成功但 data 为 null（用于验证受控 500）
+         */
+        public void setWorldsNullData(boolean nullData) {
+            this.worldsNullData = nullData;
         }
 
         /**
