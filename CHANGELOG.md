@@ -195,6 +195,22 @@ public abstract class CommandExecutionContext<NCS> {
 **升级提示**：平台侧需为每个平台实现一个 `XxxCommandExecutionContext`，
 并把 `extends AbstractPlatformContext<...>` 的第四个类型参数去掉。
 
+#### 9. `get_status` Java 返回类型改为实体模型（源码级）
+
+`GetStatusApi` 与 `ServerStatusCollector#collectStatusSnapshot()` 的返回类型由 `Map<String, Object>`
+改为 `ServerStatusResponse`，协议 JSON 字段与嵌套结构保持不变。
+
+| 旧用法 | 新用法 |
+| --- | --- |
+| `Map<String, Object> snapshot = collector.collectStatusSnapshot();` | `ServerStatusResponse snapshot = collector.collectStatusSnapshot();` |
+| `snapshot.get("timestamp")` | `snapshot.getTimestamp()` |
+| `snapshot.get("server_list_ping")` | `snapshot.getServerListPing()` |
+| `snapshot.get("cpu_information")` | `snapshot.getCpuInformation()` |
+| `snapshot.get("memory_information")` | `snapshot.getMemoryInformation()` |
+
+已编译调用方因 JVM 方法描述符包含返回类型，需要重新编译；同一方法签名无法按返回类型重载，
+因此不保留 Map 兼容方法。
+
 ### 新增
 
 - **`get_player` 协议**：按 `nickname` 或 `uuid` 查询**在线**玩家的完整 `PlayerModel` 快照。
@@ -360,9 +376,6 @@ public abstract class CommandExecutionContext<NCS> {
 
 ### 变更
 
-- **`get_status` Java 返回类型变化**：`GetStatusApi` 与 `ServerStatusCollector#collectStatusSnapshot()`
-  的返回类型由 `Map<String, Object>` 改为 `ServerStatusResponse`；协议 JSON 形状不变。
-  直接调用这些 Java API 的代码需要改用实体 getter（`getTimestamp()` / `getCpuInformation()` 等）。
 - **`SendCommandApi` 构造函数变化**：占位实现时期的单参构造 `SendCommandApi(Logger)` 已移除，
   改为 `(Logger, AbstractPlatformContext, Config)` 与 `(Logger, AbstractPlatformContext, Supplier<Config>)`。
 - **RCON 的"启用状态"与"客户端"改为原子切换**：`sendRconCommand()` 只读取一次不可变状态快照，
