@@ -16,6 +16,8 @@ import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis;
 import io.github.theword.queqiao.core.command.CommandRouter;
 import io.github.theword.queqiao.core.command.RootCommand;
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandStore;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.CommandConstant;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
@@ -113,6 +115,11 @@ public final class QueQiaoRuntime {
      * 管理（start 启动、reload 刷新、shutdown 停止）。
      */
     private final ServerStatusCollector serverStatusCollector;
+
+    /**
+     * 动态命令服务：管理动态命令注册、平台同步与持久化。
+     */
+    private final DynamicCommandService dynamicCommandService;
 
     // ------------------------------------------------------------------
     // 会随 start / reload / shutdown 变化的字段
@@ -245,6 +252,9 @@ public final class QueQiaoRuntime {
                     return result == null || !result.isSuccess() ? null : result.getData();
                 },
                 logger);
+        DynamicCommandStore dynamicCommandStore = new DynamicCommandStore(
+                platformContext.getDataDirectory().resolve("custom-commands.json"), this.gson, logger);
+        this.dynamicCommandService = new DynamicCommandService(logger, platformContext, dynamicCommandStore);
         // 协议层接线（固定顺序，全部发生在 ProtocolRouter 构造之前）：
         //   1. 铺默认批次   2. 交给使用方自由增删（自愿注册）   3. 安装 Extension 贡献的 API
         // 三者写入的是<b>同一份</b>列表，因此 Extension 与内置 API 共享同一张路由表，
@@ -252,7 +262,13 @@ public final class QueQiaoRuntime {
         // 这里传入 this::sendRconCommand 是安全的：该 lambda 只在收到请求时才会被调用，
         // 此时对象早已构造完成（构造期间不会被发布）。
         List<Api<?, ?>> apis = new ArrayList<>(
-                DefaultApis.all(platformContext, this.serverStatusCollector, this::sendRconCommand, () -> this.config, logger));
+                DefaultApis.all(
+                        platformContext,
+                        this.serverStatusCollector,
+                        this::sendRconCommand,
+                        () -> this.config,
+                        logger,
+                        this.dynamicCommandService));
         if (apiConfigurer != null) {
             apiConfigurer.accept(apis);
         }
@@ -541,6 +557,13 @@ public final class QueQiaoRuntime {
     }
 
     /**
+     * @return 动态命令服务
+     */
+    public DynamicCommandService getDynamicCommandService() {
+        return dynamicCommandService;
+    }
+
+    /**
      * 加载配置文件并提交到 {@link Config}。
      *
      * <p>{@code MISSING} / {@code EMPTY} 时使用 Schema 默认值并生成带注释的
@@ -670,6 +693,7 @@ public final class QueQiaoRuntime {
         // 先初始化 RCON，再开放 WebSocket：避免"WebSocket 已经在接收请求，而 RCON 还没准备好"
         // 的启动窗口。RCON 连接失败只会让 RCON 请求得到明确的不可用响应，不影响其它功能启动。
         initRconClient();
+        dynamicCommandService.start();
         initWebsocketManager();
     }
 
@@ -931,6 +955,7 @@ public final class QueQiaoRuntime {
 
     private void initWebsocketManager() {
         websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, config, utils);
+        websocketManager.setConnectionCloseListener(dynamicCommandService::onConnectionClosed);
         websocketManager.start();
     }
 

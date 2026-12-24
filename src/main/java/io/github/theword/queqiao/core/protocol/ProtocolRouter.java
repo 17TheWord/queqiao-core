@@ -95,6 +95,18 @@ public class ProtocolRouter {
      * @return 响应，永不为 null
      */
     public Response route(BasePayload payload) {
+        return route(payload, ProtocolRequestContext.EMPTY);
+    }
+
+    /**
+     * 路由并处理一个请求（带请求上下文）
+     *
+     * @param payload 请求负载，允许为 null
+     * @param context 请求上下文，可为 null（按空上下文处理）
+     * @return 响应，永不为 null
+     */
+    public Response route(BasePayload payload, ProtocolRequestContext context) {
+        ProtocolRequestContext effectiveContext = context == null ? ProtocolRequestContext.EMPTY : context;
         if (payload == null) {
             this.logger.warn("请求负载为空，已拒绝");
             return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
@@ -113,7 +125,7 @@ public class ProtocolRouter {
         }
 
         try {
-            Object data = apiImpl.execute(payload.getData());
+            Object data = apiImpl.execute(payload.getData(), effectiveContext);
             return Response.success(data);
         } catch (ProtocolException e) {
             return Response.failed(e.getCode(), e.getMessage(), e.getData());

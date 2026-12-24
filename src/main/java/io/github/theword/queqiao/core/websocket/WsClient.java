@@ -47,6 +47,20 @@ public class WsClient extends WebSocketClient {
     private final HandleProtocolMessage handleProtocolMessage;
 
     /**
+     * 连接关闭监听器（由 WebsocketManager 注入）
+     */
+    private volatile java.util.function.Consumer<String> connectionCloseListener;
+
+    /**
+     * 设置连接关闭监听器
+     *
+     * @param listener 监听器，可为 null
+     */
+    public void setConnectionCloseListener(java.util.function.Consumer<String> listener) {
+        this.connectionCloseListener = listener;
+    }
+
+    /**
      * Runtime 作用域辅助能力（由 WebsocketManager 传递，本类只使用）
      */
     private final RuntimeUtils utils;
@@ -202,6 +216,17 @@ public class WsClient extends WebSocketClient {
     @Override
     public void onClose(int code, String reason, boolean remote) {
         this.logger.warn(WebsocketConstantMessage.Client.CLOSING_CONNECTION, getURI(), code, reason);
+        java.util.function.Consumer<String> listener = this.connectionCloseListener;
+        if (listener != null) {
+            String connectionId = HandleProtocolMessage.connectionIdOf(this);
+            if (connectionId != null) {
+                try {
+                    listener.accept(connectionId);
+                } catch (RuntimeException e) {
+                    this.logger.warn("处理连接关闭回调失败：{}", e.getMessage());
+                }
+            }
+        }
         requestReconnect(ReconnectReason.REMOTE_CLOSE);
     }
 

@@ -12,6 +12,7 @@ import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
+import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.slf4j.Logger;
 
@@ -115,11 +116,28 @@ public abstract class Api<P, R> {
      * @throws ProtocolException 请求不合法或处理失败
      */
     public final R execute(JsonElement data) throws ProtocolException {
+        return execute(data, ProtocolRequestContext.EMPTY);
+    }
+
+    /**
+     * 处理一个请求（带请求上下文）
+     *
+     * <p>
+     * 模板方法：解析负载 → 委托 {@link #doExecute(Object, ProtocolRequestContext)}。
+     * 子类不应覆盖。
+     *
+     * @param data    原始 JSON 负载，可为 null
+     * @param context 请求上下文，可为 null（按空上下文处理）
+     * @return 处理结果
+     * @throws ProtocolException 请求不合法或处理失败
+     */
+    public final R execute(JsonElement data, ProtocolRequestContext context) throws ProtocolException {
+        ProtocolRequestContext effectiveContext = context == null ? ProtocolRequestContext.EMPTY : context;
         if (payloadType == EmptyPayload.class) {
             // 协议决策：对"无负载"的 api（如 get_status），data 字段被忽略、不做校验。
             // 理由：客户端普遍习惯性发送 "data": {} 或 "data": null，
             // 拒绝它们只会造成不必要的兼容性破坏，而忽略 data 不存在安全影响。
-            return doExecute(payloadType.cast(EmptyPayload.INSTANCE));
+            return doExecute(payloadType.cast(EmptyPayload.INSTANCE), effectiveContext);
         }
         P payload;
         try {
@@ -130,7 +148,7 @@ public abstract class Api<P, R> {
         if (payload == null) {
             throw ProtocolException.badRequest(ProtocolConstants.Message.PARSE_DATA_FAILED, data);
         }
-        return doExecute(payload);
+        return doExecute(payload, effectiveContext);
     }
 
     /**
@@ -141,6 +159,20 @@ public abstract class Api<P, R> {
      * @throws ProtocolException 处理失败
      */
     protected abstract R doExecute(P payload) throws ProtocolException;
+
+    /**
+     * 处理已经解析好的负载（带请求上下文）
+     *
+     * <p>默认委托给 {@link #doExecute(Object)}，不关心请求来源的子类无需覆盖。
+     *
+     * @param payload 负载，永不为 null
+     * @param context 请求上下文，永不为 null
+     * @return 处理结果
+     * @throws ProtocolException 处理失败
+     */
+    protected R doExecute(P payload, ProtocolRequestContext context) throws ProtocolException {
+        return doExecute(payload);
+    }
 
     // ------------------------------------------------------------------
     // PlatformResult 统一转换

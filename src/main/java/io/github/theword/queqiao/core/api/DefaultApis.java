@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.protocol.RconCommandExecutor;
@@ -72,6 +73,7 @@ public final class DefaultApis {
                 serverStatusCollector,
                 rconCommandExecutor,
                 new SendCommandApi(logger, platformContext),
+                null,
                 logger);
     }
 
@@ -98,6 +100,7 @@ public final class DefaultApis {
                 serverStatusCollector,
                 rconCommandExecutor,
                 new SendCommandApi(logger, platformContext, config),
+                null,
                 logger);
     }
 
@@ -127,6 +130,38 @@ public final class DefaultApis {
                 serverStatusCollector,
                 rconCommandExecutor,
                 new SendCommandApi(logger, platformContext, configSupplier),
+                null,
+                logger);
+    }
+
+    /**
+     * 构造内置 API 的完整列表（含动态命令 API）
+     *
+     * <p>与不带 {@code dynamicCommandService} 的重载相比，额外启用
+     * {@code register_command} / {@code unregister_command}。
+     *
+     * @param platformContext        平台上下文，不得为 null
+     * @param serverStatusCollector  状态采集器，供 get_status 使用
+     * @param rconCommandExecutor    RCON 执行器，供 send_rcon_command 使用
+     * @param configSupplier         配置供应商，不得为 null；返回值不得为 null
+     * @param logger                 日志实现
+     * @param dynamicCommandService  动态命令服务，可为 null（为 null 时不启用动态命令 API）
+     * @return 可变的 API 列表，调用方可自由增删
+     */
+    public static List<Api<?, ?>> all(
+            AbstractPlatformContext<?, ?, ?> platformContext,
+            ServerStatusCollector serverStatusCollector,
+            RconCommandExecutor rconCommandExecutor,
+            Supplier<Config> configSupplier,
+            Logger logger,
+            DynamicCommandService dynamicCommandService
+    ) {
+        return build(
+                platformContext,
+                serverStatusCollector,
+                rconCommandExecutor,
+                new SendCommandApi(logger, platformContext, configSupplier),
+                dynamicCommandService,
                 logger);
     }
 
@@ -135,6 +170,7 @@ public final class DefaultApis {
             ServerStatusCollector serverStatusCollector,
             RconCommandExecutor rconCommandExecutor,
             SendCommandApi sendCommandApi,
+            DynamicCommandService dynamicCommandService,
             Logger logger
     ) {
         List<Api<?, ?>> apis = new ArrayList<>();
@@ -149,6 +185,10 @@ public final class DefaultApis {
         apis.add(sendCommandApi);
         apis.add(new SendRconCommandApi(logger, rconCommandExecutor));
         apis.add(new GetStatusApi(logger, serverStatusCollector));
+        if (dynamicCommandService != null) {
+            apis.add(new RegisterCommandApi(logger, dynamicCommandService));
+            apis.add(new UnregisterCommandApi(logger, dynamicCommandService));
+        }
         return apis;
     }
 }

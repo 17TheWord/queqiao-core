@@ -89,6 +89,20 @@ public class WsServer extends WebSocketServer {
     private final Consumer<WsServer> serverFailureHandler;
 
     /**
+     * 连接关闭监听器（由 WebsocketManager 注入）
+     */
+    private volatile Consumer<String> connectionCloseListener;
+
+    /**
+     * 设置连接关闭监听器
+     *
+     * @param listener 监听器，可为 null
+     */
+    public void setConnectionCloseListener(Consumer<String> listener) {
+        this.connectionCloseListener = listener;
+    }
+
+    /**
      * selector 线程引用
      *
      * <p>Java-WebSocket 把 {@code selectorthread} 声明为 private，外部无法直接判断
@@ -488,6 +502,17 @@ public class WsServer extends WebSocketServer {
     public void onClose(WebSocket webSocket, int code, String reason, boolean remote) {
         String closeReason = remote ? WebsocketConstantMessage.Server.CLIENT_DISCONNECTED : WebsocketConstantMessage.Server.CLIENT_HAD_BEEN_DISCONNECTED;
         this.logger.info(closeReason, getClientAddress(webSocket));
+        Consumer<String> listener = this.connectionCloseListener;
+        if (listener != null) {
+            String connectionId = HandleProtocolMessage.connectionIdOf(webSocket);
+            if (connectionId != null) {
+                try {
+                    listener.accept(connectionId);
+                } catch (RuntimeException e) {
+                    this.logger.warn("处理连接关闭回调失败：{}", e.getMessage());
+                }
+            }
+        }
     }
 
     /**

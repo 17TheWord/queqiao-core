@@ -55,6 +55,16 @@ public class ProtocolException extends QueQiaoException {
     }
 
     /**
+     * 资源冲突（如动态命令名冲突或属于保留名）
+     *
+     * @param message 错误信息
+     * @return 状态码为 409 的异常
+     */
+    public static ProtocolException conflict(String message) {
+        return new ProtocolException(ProtocolConstants.Status.CONFLICT, message);
+    }
+
+    /**
      * 服务暂不可用（如 Rcon 未启用 / 未连接）
      *
      * @param message 错误信息

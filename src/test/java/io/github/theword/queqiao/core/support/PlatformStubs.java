@@ -2,6 +2,7 @@ package io.github.theword.queqiao.core.support;
 
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis;
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandDefinition;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
@@ -218,6 +219,21 @@ public final class PlatformStubs {
          */
         private volatile boolean worldsNullData = false;
 
+        /**
+         * 平台是否支持动态命令同步；false 时交回基类默认实现（UNSUPPORTED）
+         */
+        private volatile boolean dynamicCommandsSupported = true;
+
+        /**
+         * 下一次动态命令同步是否强制失败；触发后自动复位
+         */
+        private volatile boolean dynamicSyncFailNext = false;
+
+        /**
+         * 最近一次成功同步到平台的动态命令定义快照
+         */
+        private volatile List<DynamicCommandDefinition> syncedDynamicCommands = Collections.emptyList();
+
         public RecordingPlatformContext() {
             super(new TestServer());
             players.add(new TestPlayer("Player1", UUID.randomUUID()));
@@ -341,6 +357,31 @@ public final class PlatformStubs {
             }
             executedCommands.add(command);
             return PlatformResult.success(null);
+        }
+
+        @Override
+        public PlatformResult<Void> syncDynamicCommands(List<DynamicCommandDefinition> definitions) {
+            if (!dynamicCommandsSupported) {
+                return super.syncDynamicCommands(definitions);
+            }
+            if (dynamicSyncFailNext) {
+                dynamicSyncFailNext = false;
+                return PlatformResult.failure(PlatformResultCode.FAILED, "forced dynamic sync failure");
+            }
+            syncedDynamicCommands = Collections.unmodifiableList(new ArrayList<>(definitions));
+            return PlatformResult.success(null);
+        }
+
+        public void setDynamicCommandsSupported(boolean supported) {
+            this.dynamicCommandsSupported = supported;
+        }
+
+        public void setDynamicSyncFailNext(boolean failNext) {
+            this.dynamicSyncFailNext = failNext;
+        }
+
+        public List<DynamicCommandDefinition> getSyncedDynamicCommands() {
+            return syncedDynamicCommands;
         }
 
         private static String jsonOf(TestComponent component) {
