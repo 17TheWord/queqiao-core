@@ -8,6 +8,20 @@
 
 ---
 
+## [Unreleased]
+
+### 新增
+
+- **动态命令注册协议**：新增 `register_command` / `unregister_command` API，对接端可在运行期
+  向 `/queqiao` 下注册 / 注销自定义命令（支持递归子命令与参数补全候选）。
+- 动态命令支持三种生命周期：`connection`（连接断开自动注销，默认）、`session`（本次服务器
+  启动内有效）与 `persistent`（落盘到 `custom-commands.json`，跨重启保留）。
+- `AbstractPlatformContext#syncDynamicCommands(List)` 平台可选原语（默认 UNSUPPORTED），
+  供平台把动态命令同步到自身命令表。
+- 连接关闭回调：WebSocket 连接断开时自动清理该连接持有的 `connection` 生命周期动态命令。
+- 动态命令执行时不做任何业务、不新增事件类型；玩家执行命令仍由现有 `player_command`
+  事件广播，对接端自行解析处理。
+
 ## [0.8.0] - 2026-12-23
 
 本段包含三批改造：WebSocket 生命周期（WS-A~WS-F）、协议分发、以及**配置系统重写**。

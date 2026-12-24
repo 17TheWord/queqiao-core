@@ -12,6 +12,7 @@ import com.google.gson.JsonElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandDefinition;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.ServerTypeConstant;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
@@ -91,6 +92,11 @@ public abstract class AbstractPlatformContext<S, C, P> {
      * 平台未实现性能采集的说明
      */
     private static final String MESSAGE_PERFORMANCE_UNSUPPORTED = "当前平台未实现服务器性能采集";
+
+    /**
+     * 平台未实现动态命令同步的说明
+     */
+    private static final String MESSAGE_DYNAMIC_COMMANDS_UNSUPPORTED = "当前平台未实现动态命令注册";
 
     /**
      * 基类自建组件使用的日志实现，logger 名取 {@link BaseConstant#MODULE_NAME}。
@@ -322,6 +328,29 @@ public abstract class AbstractPlatformContext<S, C, P> {
     public PlatformResult<ServerPerformance> getServerPerformance() {
         return PlatformResult.failure(
                 PlatformResultCode.UNSUPPORTED, MESSAGE_PERFORMANCE_UNSUPPORTED);
+    }
+
+    /**
+     * 把当前动态命令定义全量同步到平台命令表（可选能力）
+     *
+     * <p>默认返回 {@link PlatformResultCode#UNSUPPORTED}，表示当前平台不支持动态注册命令。
+     * 支持动态命令的平台覆盖本方法，把 {@code definitions} 挂载到 QueQiao 主命令
+     * {@code /queqiao} 下，并处理增删与变更（全量快照语义：以本次列表为当前完整集合）。
+     *
+     * <p><b>执行语义</b>：动态命令节点只负责让命令存在（补全、描述、权限），执行时不做任何业务；
+     * 玩家执行命令后仍由平台原有的 {@code player_command} 事件广播。平台不得为动态命令额外
+     * 拦截或补发事件。
+     *
+     * <p><b>线程契约</b>：本方法可能由 WebSocket 线程调用；平台实现负责调度到自身主线程并
+     * 等待同步完成后返回，不能异步提交后立即返回成功。返回值只表示命令表已按本次快照更新，
+     * 不保证在线客户端补全树已立即刷新（平台应尽力刷新）。
+     *
+     * @param definitions 当前全部动态命令定义快照，不得为 null
+     * @return 成功 / 失败结果
+     */
+    public PlatformResult<Void> syncDynamicCommands(List<DynamicCommandDefinition> definitions) {
+        return PlatformResult.failure(
+                PlatformResultCode.UNSUPPORTED, MESSAGE_DYNAMIC_COMMANDS_UNSUPPORTED);
     }
 
     // ------------------------------------------------------------------

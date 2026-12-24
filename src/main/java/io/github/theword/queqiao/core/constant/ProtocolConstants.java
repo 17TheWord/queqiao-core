@@ -17,6 +17,8 @@ public final class ProtocolConstants {
         public static final String GET_PLAYER_LIST = "get_player_list";
         public static final String GET_WORLD_LIST = "get_world_list";
         public static final String GET_WORLD = "get_world";
+        public static final String REGISTER_COMMAND = "register_command";
+        public static final String UNREGISTER_COMMAND = "unregister_command";
 
         private Api() {
         }
@@ -50,6 +52,10 @@ public final class ProtocolConstants {
         public static final String PLAYER_QUERY_EMPTY = "nickname 与 uuid 至少要提供一个";
         public static final String WORLD_NAME_EMPTY = "世界名称不能为空";
         public static final String WORLD_NOT_FOUND = "Target world not found.";
+        public static final String COMMAND_NAME_EMPTY = "命令名称不能为空";
+        public static final String DYNAMIC_COMMAND_CONFLICT = "动态命令名冲突或属于保留名";
+        public static final String DYNAMIC_COMMAND_NOT_FOUND = "动态命令不存在";
+        public static final String DYNAMIC_COMMAND_UNAVAILABLE = "当前平台无法同步动态命令";
 
         private Message() {
         }
@@ -62,6 +68,10 @@ public final class ProtocolConstants {
         public static final int SUCCESS = 200;
         public static final int BAD_REQUEST = 400;
         public static final int NOT_FOUND = 404;
+        /**
+         * 资源冲突（如动态命令名冲突或属于保留名）
+         */
+        public static final int CONFLICT = 409;
         public static final int INTERNAL_ERROR = 500;
         /**
          * 服务暂不可用（如 Rcon 未启用 / 未连接）

@@ -4,10 +4,12 @@ import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.CommonConstants;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.payload.BasePayload;
+import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 import io.github.theword.queqiao.core.protocol.ProtocolRouter;
 import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.utils.LogSanitizer;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
+import io.github.theword.queqiao.core.websocket.WsClient;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import org.java_websocket.WebSocket;
@@ -108,8 +110,35 @@ public class HandleProtocolMessage {
      * @return 响应的 JSON 字符串；分发已暂停时返回 {@code null}（调用方不应回执）
      */
     public String handleWebsocketJson(WebSocket webSocket, String rawJsonMessage) {
-        Response response = this.handle(rawJsonMessage, webSocket.getRemoteSocketAddress().toString(), MessageSource.WEBSOCKET);
+        Response response = this.handle(
+                rawJsonMessage,
+                webSocket.getRemoteSocketAddress().toString(),
+                MessageSource.WEBSOCKET,
+                connectionIdOf(webSocket));
         return response == null ? null : gson.toJson(response);
+    }
+
+    /**
+     * 计算 WebSocket 连接标识
+     *
+     * <p>服务端连接使用远端地址（每个连接端口唯一），客户端连接使用目标 URI
+     * （同一 URI 重连复用同一标识，便于连接级命令随连接关闭清理）。
+     *
+     * @param webSocket WebSocket 实例，允许为 null
+     * @return 连接标识；webSocket 为 null 时返回 null
+     */
+    public static String connectionIdOf(WebSocket webSocket) {
+        if (webSocket == null) {
+            return null;
+        }
+        if (webSocket instanceof WsClient) {
+            return "client:" + ((WsClient) webSocket).getURI();
+        }
+        if (webSocket.getRemoteSocketAddress() != null) {
+            return "server:" + webSocket.getRemoteSocketAddress().getHostString()
+                    + ":" + webSocket.getRemoteSocketAddress().getPort();
+        }
+        return "server:unknown-" + System.identityHashCode(webSocket);
     }
 
     /**
@@ -124,7 +153,7 @@ public class HandleProtocolMessage {
      * @return 响应的 JSON 字符串；分发已暂停时返回 {@code null}
      */
     public String handleHttpJson(String rawJsonMessage) {
-        Response response = this.handle(rawJsonMessage, CommonConstants.Text.EMPTY, MessageSource.HTTP);
+        Response response = this.handle(rawJsonMessage, CommonConstants.Text.EMPTY, MessageSource.HTTP, null);
         return response == null ? null : gson.toJson(response);
     }
 
@@ -163,7 +192,7 @@ public class HandleProtocolMessage {
         }
     }
 
-    private Response handle(String rawJsonMessage, String address, MessageSource source) {
+    private Response handle(String rawJsonMessage, String address, MessageSource source, String connectionId) {
         if (!enterDispatch()) {
             // 门控已关闭：不解析、不路由、不回执
             utils.debugLog(
@@ -197,7 +226,7 @@ public class HandleProtocolMessage {
             return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
         }
 
-        Response response = this.parseAndHandle(basePayload);
+        Response response = this.parseAndHandle(basePayload, new ProtocolRequestContext(connectionId));
         response.setApi(basePayload.getApi());
         response.setEcho(basePayload.getEcho());
         return response;
@@ -209,7 +238,18 @@ public class HandleProtocolMessage {
      * @return Response 处理结果
      */
     public Response parseAndHandle(BasePayload basePayload) {
-        return protocolRouter.route(basePayload);
+        return parseAndHandle(basePayload, ProtocolRequestContext.EMPTY);
+    }
+
+    /**
+     * 业务处理核心（带请求上下文）
+     *
+     * @param basePayload 协议负载
+     * @param context     请求上下文
+     * @return Response 处理结果
+     */
+    public Response parseAndHandle(BasePayload basePayload, ProtocolRequestContext context) {
+        return protocolRouter.route(basePayload, context);
     }
 
     private static int lengthOf(String rawJsonMessage) {
