@@ -1,6 +1,7 @@
 io.github.theword.queqiao.core.api
 io.github.theword.queqiao.core.command
 io.github.theword.queqiao.core.command.builtin
+io.github.theword.queqiao.core.command.dynamic
 io.github.theword.queqiao.core.config
 io.github.theword.queqiao.core.config.codec
 io.github.theword.queqiao.core.config.exception
