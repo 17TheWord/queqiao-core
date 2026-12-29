@@ -15,7 +15,7 @@ import java.util.Locale;
  * <p>无论哪种生命周期，命令执行时都不由 QueQiao 执行业务：玩家输入命令仍由平台原生的
  * {@code player_command} 事件广播，对接端自行解析与处理。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public enum CommandLifecycle {
 

@@ -230,6 +230,11 @@ public final class PlatformStubs {
         private volatile boolean dynamicSyncFailNext = false;
 
         /**
+         * 下一次动态命令同步是否抛出运行时异常；触发后自动复位
+         */
+        private volatile boolean dynamicSyncThrowNext = false;
+
+        /**
          * 最近一次成功同步到平台的动态命令定义快照
          */
         private volatile List<DynamicCommandDefinition> syncedDynamicCommands = Collections.emptyList();
@@ -368,6 +373,10 @@ public final class PlatformStubs {
                 dynamicSyncFailNext = false;
                 return PlatformResult.failure(PlatformResultCode.FAILED, "forced dynamic sync failure");
             }
+            if (dynamicSyncThrowNext) {
+                dynamicSyncThrowNext = false;
+                throw new IllegalStateException("forced dynamic sync exception");
+            }
             syncedDynamicCommands = Collections.unmodifiableList(new ArrayList<>(definitions));
             return PlatformResult.success(null);
         }
@@ -378,6 +387,10 @@ public final class PlatformStubs {
 
         public void setDynamicSyncFailNext(boolean failNext) {
             this.dynamicSyncFailNext = failNext;
+        }
+
+        public void setDynamicSyncThrowNext(boolean throwNext) {
+            this.dynamicSyncThrowNext = throwNext;
         }
 
         public List<DynamicCommandDefinition> getSyncedDynamicCommands() {

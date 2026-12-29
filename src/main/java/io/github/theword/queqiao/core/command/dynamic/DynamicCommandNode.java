@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  *     <li>每个参数最多 64 个补全候选。</li>
  * </ul>
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandNode {
 

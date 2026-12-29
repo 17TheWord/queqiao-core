@@ -154,6 +154,27 @@ class DynamicCommandApiTest {
     }
 
     @Test
+    @DisplayName("其他连接注销 CONNECTION 命令 → 409，命令保留")
+    void unregisterOtherConnectionConflict() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = service(platform);
+        ProtocolRouter router = router(service);
+
+        Response registered = route(router, "register_command", qqmsgData("connection"), "conn-1");
+        assertEquals(ProtocolConstants.Status.SUCCESS, registered.getCode().intValue());
+
+        JsonObject existing = new JsonObject();
+        existing.addProperty("name", "qqmsg");
+        Response conflict = route(router, "unregister_command", existing, "conn-2");
+        assertEquals(ProtocolConstants.Status.CONFLICT, conflict.getCode().intValue());
+        assertEquals(1, service.snapshot().size());
+
+        Response ok = route(router, "unregister_command", existing, "conn-1");
+        assertEquals(ProtocolConstants.Status.SUCCESS, ok.getCode().intValue());
+        assertEquals(0, service.snapshot().size());
+    }
+
+    @Test
     @DisplayName("平台不支持 → 503，且注册表回滚")
     void unsupportedPlatformReturnsServiceUnavailable() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();

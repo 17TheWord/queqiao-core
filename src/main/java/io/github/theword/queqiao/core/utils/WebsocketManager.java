@@ -190,16 +190,38 @@ public class WebsocketManager {
 
     /**
      * 补发暂缓的连接关闭通知并恢复直接通知
+     *
+     * <p>同一地址重连会复用连接标识（客户端按目标 URI 计算）。补发前若该标识对应的
+     * 新连接已经建立，说明这是旧连接的迟到通知，必须跳过，避免误删新连接注册的动态命令。
      */
     private void drainDeferredConnectionCloseNotifications() {
         try {
             String connectionId;
             while ((connectionId = this.deferredConnectionCloseIds.poll()) != null) {
+                if (isClientConnectionActive(connectionId)) {
+                    utils.debugLog("跳过已被新连接接管的延迟关闭通知：{}", connectionId);
+                    continue;
+                }
                 invokeConnectionCloseListener(connectionId);
             }
         } finally {
             this.deferConnectionCloseNotifications = false;
         }
+    }
+
+    /**
+     * 指定连接标识当前是否对应一个已打开的出站客户端连接
+     *
+     * @param connectionId 连接标识
+     * @return true 表示已有同标识的新连接处于打开状态
+     */
+    private boolean isClientConnectionActive(String connectionId) {
+        for (WsClient wsClient : wsClientList) {
+            if (wsClient.isOpen() && connectionId.equals(HandleProtocolMessage.connectionIdOf(wsClient))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

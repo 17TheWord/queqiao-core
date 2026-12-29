@@ -28,7 +28,7 @@ import java.util.Objects;
  *     <li>503 —— 平台不支持动态命令，或同步 / 持久化失败。</li>
  * </ul>
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class RegisterCommandApi extends Api<RegisterCommandPayload, String> {
 

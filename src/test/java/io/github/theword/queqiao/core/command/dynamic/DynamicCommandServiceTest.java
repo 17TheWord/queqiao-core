@@ -168,6 +168,62 @@ class DynamicCommandServiceTest {
     }
 
     @Test
+    @DisplayName("其他连接注销 CONNECTION 命令返回冲突且命令保留；持有者可以注销")
+    void unregisterOwnershipConflict() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.CONNECTION), "conn-1");
+
+        DynamicCommandException conflict = assertThrows(DynamicCommandException.class,
+                () -> service.unregister("qqmsg", "conn-2"));
+        assertEquals(DynamicCommandException.Kind.CONFLICT, conflict.getKind());
+        assertEquals(1, service.snapshot().size(), "冲突注销不得移除命令");
+        assertEquals(1, platform.getSyncedDynamicCommands().size());
+
+        service.unregister("qqmsg", "conn-1");
+        assertTrue(service.snapshot().isEmpty());
+        assertTrue(platform.getSyncedDynamicCommands().isEmpty());
+    }
+
+    @Test
+    @DisplayName("SESSION 命令不绑定连接，任意连接均可注销")
+    void sessionUnregisterByOtherConnectionAllowed() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1");
+
+        service.unregister("qqmsg", "conn-2");
+        assertTrue(service.snapshot().isEmpty());
+    }
+
+    @Test
+    @DisplayName("平台同步抛出异常时注册回滚并返回不可用")
+    void syncExceptionRollsBackRegister() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        platform.setDynamicSyncThrowNext(true);
+
+        DynamicCommandException error = assertThrows(DynamicCommandException.class,
+                () -> service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1"));
+        assertEquals(DynamicCommandException.Kind.UNAVAILABLE, error.getKind());
+        assertTrue(service.snapshot().isEmpty());
+    }
+
+    @Test
+    @DisplayName("平台同步抛出异常时注销回滚并返回不可用")
+    void syncExceptionRollsBackUnregister() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1");
+        platform.setDynamicSyncThrowNext(true);
+
+        DynamicCommandException error = assertThrows(DynamicCommandException.class,
+                () -> service.unregister("qqmsg", "conn-1"));
+        assertEquals(DynamicCommandException.Kind.UNAVAILABLE, error.getKind());
+        assertEquals(1, service.snapshot().size(), "同步异常时注销必须回滚");
+    }
+
+    @Test
     @DisplayName("注销不存在的命令返回 NOT_FOUND；注销成功同步平台")
     void unregisterBehavior() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();

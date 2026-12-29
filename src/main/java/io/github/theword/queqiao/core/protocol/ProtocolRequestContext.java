@@ -8,7 +8,7 @@ package io.github.theword.queqiao.core.protocol;
  *
  * <p>无连接来源（HTTP 入口、直接调用）时连接标识为 null，使用 {@link #EMPTY}。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class ProtocolRequestContext {
 

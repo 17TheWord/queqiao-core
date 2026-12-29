@@ -21,7 +21,7 @@ import java.util.Set;
  *     <li>命令名不能与内置子命令（{@code help / reload / server / client / callback}）或
  *         {@code queqiao} 重名，否则返回冲突；</li>
  *     <li>同一连接重复注册同名命令视为更新；</li>
- *     <li>其他在线连接持有的 {@link CommandLifecycle#CONNECTION} 命令不可被抢占；</li>
+ *     <li>其他在线连接持有的 {@link CommandLifecycle#CONNECTION} 命令不可被抢占或注销；</li>
  *     <li>{@link CommandLifecycle#SESSION} 与 {@link CommandLifecycle#PERSISTENT} 不绑定连接，
  *         任意连接均可更新或注销（重连后接管）。</li>
  * </ul>
@@ -29,7 +29,7 @@ import java.util.Set;
  * <p><b>线程安全</b>：所有公开方法均为 {@code synchronized}；调用方仍需保证"读旧值 → 修改 →
  * 平台同步 → 失败回滚"这一整段操作由 {@link DynamicCommandService} 串行化。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandRegistry {
 
@@ -127,14 +127,31 @@ public final class DynamicCommandRegistry {
     /**
      * 注销命令
      *
-     * @param name 命令名
+     * <p>仅 {@link CommandLifecycle#CONNECTION} 命令校验归属：其他连接不得注销当前连接持有的命令；
+     * {@link CommandLifecycle#SESSION} 与 {@link CommandLifecycle#PERSISTENT} 不绑定连接，
+     * 任意连接均可注销。
+     *
+     * @param name                  命令名
+     * @param requesterConnectionId 请求注销的连接标识；CONNECTION 命令必须与持有者一致
      * @return 被移除的注册项；不存在时返回 null
+     * @throws DynamicCommandException 命令由其他连接持有
      */
-    public synchronized RegisteredCommand remove(String name) {
+    public synchronized RegisteredCommand remove(String name, String requesterConnectionId) {
         if (name == null) {
             return null;
         }
-        return commands.remove(keyOf(name));
+        String key = keyOf(name);
+        RegisteredCommand existing = commands.get(key);
+        if (existing == null) {
+            return null;
+        }
+        if (existing.definition.getLifecycle() == CommandLifecycle.CONNECTION
+                && (requesterConnectionId == null
+                || !requesterConnectionId.equals(existing.ownerConnectionId))) {
+            throw DynamicCommandException.conflict("命令名已被其他连接占用：" + existing.definition.getName());
+        }
+        commands.remove(key);
+        return existing;
     }
 
     /**

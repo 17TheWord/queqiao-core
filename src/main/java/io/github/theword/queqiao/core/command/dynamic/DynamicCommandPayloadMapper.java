@@ -17,7 +17,7 @@ import java.util.Locale;
  * <p>协议请求与持久化文件共用 {@link RegisterCommandPayload} 结构；本类负责在负载与
  * {@link DynamicCommandDefinition} 之间转换，并在转换时完成全部结构校验。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandPayloadMapper {
 

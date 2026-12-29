@@ -29,7 +29,7 @@ import com.google.gson.annotations.SerializedName;
  * }
  * }</pre>
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public class RegisterCommandPayload extends CommandNodePayload {
 

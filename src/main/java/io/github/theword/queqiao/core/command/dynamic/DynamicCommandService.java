@@ -25,7 +25,7 @@ import java.util.List;
  * <p><b>线程安全</b>：所有变更方法均为 {@code synchronized}，保证"读旧值 → 修改 → 同步 →
  * 回滚"串行执行；平台同步实现负责自行切换到平台主线程。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandService {
 
@@ -67,7 +67,7 @@ public final class DynamicCommandService {
         if (registry.snapshotDefinitions().isEmpty()) {
             return;
         }
-        PlatformResult<Void> result = platform.syncDynamicCommands(registry.snapshotDefinitions());
+        PlatformResult<Void> result = syncPlatform();
         if (result == null || !result.isSuccess()) {
             String message = result == null ? "平台未返回同步结果" : result.getMessage();
             logger.warn("同步持久化动态命令到平台失败：{}", message);
@@ -93,7 +93,7 @@ public final class DynamicCommandService {
 
         registry.put(definition, connectionId);
 
-        PlatformResult<Void> syncResult = platform.syncDynamicCommands(registry.snapshotDefinitions());
+        PlatformResult<Void> syncResult = syncPlatform();
         if (syncResult == null || !syncResult.isSuccess()) {
             registry.restore(name, previous);
             String message = syncResult == null ? "平台未返回同步结果" : syncResult.getMessage();
@@ -103,11 +103,7 @@ public final class DynamicCommandService {
 
         if (persistentAffected && !persist()) {
             registry.restore(name, previous);
-            // 尽力把平台恢复回旧状态；失败只记录，不再掩盖原始错误
-            PlatformResult<Void> rollback = platform.syncDynamicCommands(registry.snapshotDefinitions());
-            if (rollback == null || !rollback.isSuccess()) {
-                logger.warn("回滚动态命令 {} 的平台同步失败", name);
-            }
+            rollbackPlatform(name);
             throw DynamicCommandException.unavailable("保存持久化动态命令失败");
         }
 
@@ -118,20 +114,23 @@ public final class DynamicCommandService {
     /**
      * 注销动态命令
      *
+     * <p>仅 {@link CommandLifecycle#CONNECTION} 命令校验归属：其他连接注销时返回冲突；
+     * {@link CommandLifecycle#SESSION} 与 {@link CommandLifecycle#PERSISTENT} 任意连接均可注销。
+     *
      * @param name         命令名
-     * @param connectionId 请求方连接标识（保留参数，用于日志与未来所有权策略）
+     * @param connectionId 请求方连接标识；注销 CONNECTION 命令时必须与持有者一致
      * @return 命令名
-     * @throws DynamicCommandException 命令不存在或平台同步 / 持久化失败
+     * @throws DynamicCommandException 命令不存在、由其他连接持有或平台同步 / 持久化失败
      */
     public synchronized String unregister(String name, String connectionId) {
-        DynamicCommandRegistry.RegisteredCommand previous = registry.remove(name);
+        DynamicCommandRegistry.RegisteredCommand previous = registry.remove(name, connectionId);
         if (previous == null) {
             throw DynamicCommandException.notFound("动态命令不存在：" + name);
         }
         boolean persistentAffected =
                 previous.getDefinition().getLifecycle() == CommandLifecycle.PERSISTENT;
 
-        PlatformResult<Void> syncResult = platform.syncDynamicCommands(registry.snapshotDefinitions());
+        PlatformResult<Void> syncResult = syncPlatform();
         if (syncResult == null || !syncResult.isSuccess()) {
             registry.restore(name, previous);
             String message = syncResult == null ? "平台未返回同步结果" : syncResult.getMessage();
@@ -141,10 +140,7 @@ public final class DynamicCommandService {
 
         if (persistentAffected && !persist()) {
             registry.restore(name, previous);
-            PlatformResult<Void> rollback = platform.syncDynamicCommands(registry.snapshotDefinitions());
-            if (rollback == null || !rollback.isSuccess()) {
-                logger.warn("回滚动态命令 {} 的平台同步失败", name);
-            }
+            rollbackPlatform(name);
             throw DynamicCommandException.unavailable("保存持久化动态命令失败");
         }
 
@@ -167,7 +163,7 @@ public final class DynamicCommandService {
         if (removed.isEmpty()) {
             return;
         }
-        PlatformResult<Void> result = platform.syncDynamicCommands(registry.snapshotDefinitions());
+        PlatformResult<Void> result = syncPlatform();
         if (result == null || !result.isSuccess()) {
             String message = result == null ? "平台未返回同步结果" : result.getMessage();
             logger.warn("连接断开后同步动态命令到平台失败：{}", message);
@@ -191,11 +187,39 @@ public final class DynamicCommandService {
         return registry.persistentDefinitions();
     }
 
+    /**
+     * 同步当前注册表快照到平台
+     *
+     * <p>平台实现抛出的运行时异常视为同步失败（返回 null），避免异常穿透导致注册表与平台状态不一致。
+     *
+     * @return 平台同步结果；发生异常时返回 null
+     */
+    private PlatformResult<Void> syncPlatform() {
+        try {
+            return platform.syncDynamicCommands(registry.snapshotDefinitions());
+        } catch (RuntimeException e) {
+            logger.warn("同步动态命令到平台时发生异常：{}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 尽力把平台恢复回回滚后的注册表状态；失败只记录，不掩盖原始错误。
+     *
+     * @param name 发生变更的命令名
+     */
+    private void rollbackPlatform(String name) {
+        PlatformResult<Void> rollback = syncPlatform();
+        if (rollback == null || !rollback.isSuccess()) {
+            logger.warn("回滚动态命令 {} 的平台同步失败", name);
+        }
+    }
+
     private boolean persist() {
         try {
             store.save(registry.persistentDefinitions());
             return true;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             logger.error("保存持久化动态命令失败（{}）：{}", store.getFile(), e.getMessage());
             return false;
         }

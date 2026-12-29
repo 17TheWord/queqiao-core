@@ -24,7 +24,7 @@ import java.util.List;
  * <p>加载采取"尽力恢复"策略：单条非法定义记录告警并跳过，不影响其它命令与服务器启动；
  * 写入复用 {@link ConfigStore#writeAtomically(Path, String, Logger)} 的原子替换保证。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandStore {
 

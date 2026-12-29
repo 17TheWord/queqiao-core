@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p>协议 {@code register_command} 与持久化文件共用的参数描述。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public class ArgumentPayload {
 

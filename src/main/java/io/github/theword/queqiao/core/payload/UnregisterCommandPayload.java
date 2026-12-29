@@ -5,7 +5,7 @@ package io.github.theword.queqiao.core.payload;
  *
  * <p>协议名：{@code unregister_command}。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public class UnregisterCommandPayload {
 

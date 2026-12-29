@@ -22,7 +22,7 @@ import java.util.List;
  * 业务处理，也不主动广播事件；玩家执行命令时由平台原有的 {@code player_command} 事件照常广播，
  * 对接端自行解析与处理。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandDefinition {
 

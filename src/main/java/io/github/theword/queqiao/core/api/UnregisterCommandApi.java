@@ -20,10 +20,11 @@ import java.util.Objects;
  *     <li>200 —— 注销成功，data 为命令名；</li>
  *     <li>400 —— 命令名为空；</li>
  *     <li>404 —— 命令不存在；</li>
+ *     <li>409 —— CONNECTION 生命周期的命令由其他连接持有；</li>
  *     <li>503 —— 平台同步 / 持久化失败。</li>
  * </ul>
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class UnregisterCommandApi extends Api<UnregisterCommandPayload, String> {
 
