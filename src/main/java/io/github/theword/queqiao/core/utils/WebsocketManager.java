@@ -141,7 +141,7 @@ public class WebsocketManager {
      * <p>停止连接时调用方可能正持有 {@code lifecycleLock} 等待 selector 线程退出；
      * 若 onClose 回调直接同步平台会与等待方互锁。因此期间先入队，停止结束后由调用线程补发。
      */
-    private volatile boolean deferConnectionCloseNotifications = false;
+    private boolean deferConnectionCloseNotifications = false;
 
     /**
      * 暂缓期间的连接关闭标识队列
@@ -162,9 +162,11 @@ public class WebsocketManager {
         if (connectionId == null) {
             return;
         }
-        if (this.deferConnectionCloseNotifications) {
-            this.deferredConnectionCloseIds.add(connectionId);
-            return;
+        synchronized (deferredConnectionCloseIds) {
+            if (deferConnectionCloseNotifications) {
+                deferredConnectionCloseIds.add(connectionId);
+                return;
+            }
         }
         invokeConnectionCloseListener(connectionId);
     }
@@ -185,43 +187,24 @@ public class WebsocketManager {
      * 停止连接前暂缓关闭通知
      */
     private void beginDeferConnectionCloseNotifications() {
-        this.deferConnectionCloseNotifications = true;
+        synchronized (deferredConnectionCloseIds) {
+            deferConnectionCloseNotifications = true;
+        }
     }
 
-    /**
-     * 补发暂缓的连接关闭通知并恢复直接通知
-     *
-     * <p>同一地址重连会复用连接标识（客户端按目标 URI 计算）。补发前若该标识对应的
-     * 新连接已经建立，说明这是旧连接的迟到通知，必须跳过，避免误删新连接注册的动态命令。
-     */
+    /** 每个连接有独立归属；队列判空与恢复直发必须原子完成，回调在锁外执行。 */
     private void drainDeferredConnectionCloseNotifications() {
-        try {
+        while (true) {
             String connectionId;
-            while ((connectionId = this.deferredConnectionCloseIds.poll()) != null) {
-                if (isClientConnectionActive(connectionId)) {
-                    utils.debugLog("跳过已被新连接接管的延迟关闭通知：{}", connectionId);
-                    continue;
+            synchronized (deferredConnectionCloseIds) {
+                connectionId = deferredConnectionCloseIds.poll();
+                if (connectionId == null) {
+                    deferConnectionCloseNotifications = false;
+                    return;
                 }
-                invokeConnectionCloseListener(connectionId);
             }
-        } finally {
-            this.deferConnectionCloseNotifications = false;
+            invokeConnectionCloseListener(connectionId);
         }
-    }
-
-    /**
-     * 指定连接标识当前是否对应一个已打开的出站客户端连接
-     *
-     * @param connectionId 连接标识
-     * @return true 表示已有同标识的新连接处于打开状态
-     */
-    private boolean isClientConnectionActive(String connectionId) {
-        for (WsClient wsClient : wsClientList) {
-            if (wsClient.isOpen() && connectionId.equals(HandleProtocolMessage.connectionIdOf(wsClient))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**

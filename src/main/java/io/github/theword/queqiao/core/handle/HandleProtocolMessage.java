@@ -121,8 +121,7 @@ public class HandleProtocolMessage {
     /**
      * 计算 WebSocket 连接标识
      *
-     * <p>服务端连接使用远端地址（每个连接端口唯一），客户端连接使用目标 URI
-     * （同一 URI 重连复用同一标识，便于连接级命令随连接关闭清理）。
+     * <p>服务端连接使用远端地址（每个连接端口唯一），客户端连接使用每次握手独立的标识。
      *
      * @param webSocket WebSocket 实例，允许为 null
      * @return 连接标识；webSocket 为 null 时返回 null
@@ -132,7 +131,7 @@ public class HandleProtocolMessage {
             return null;
         }
         if (webSocket instanceof WsClient) {
-            return "client:" + ((WsClient) webSocket).getURI();
+            return ((WsClient) webSocket).getConnectionId();
         }
         if (webSocket.getRemoteSocketAddress() != null) {
             return "server:" + webSocket.getRemoteSocketAddress().getHostString()

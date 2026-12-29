@@ -51,6 +51,13 @@ public class WsClient extends WebSocketClient {
      */
     private volatile java.util.function.Consumer<String> connectionCloseListener;
 
+    // Java-WebSocket 在 reconnect 时复用客户端对象，每次握手成功后另分配归属标识。
+    private volatile String connectionId = "client:" + java.util.UUID.randomUUID();
+
+    public String getConnectionId() {
+        return connectionId;
+    }
+
     /**
      * 设置连接关闭监听器
      *
@@ -161,6 +168,7 @@ public class WsClient extends WebSocketClient {
      */
     @Override
     public void onOpen(ServerHandshake serverHandshake) {
+        connectionId = "client:" + java.util.UUID.randomUUID();
         // stop 与 reconnect 竞态：super.reconnect() 内部是 reset()（重建 engine）+ connect()，
         // 若 stop() 发生在两者之间，它关闭的是旧 engine，新连接仍会建立并回调到这里。
         // 此处兜底：已停止的实例不允许保留活动连接。
