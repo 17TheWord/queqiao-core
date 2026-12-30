@@ -4,6 +4,42 @@
 
 这份文档由 Core 与本体共同维护。每次更新记录 Core 标签、本体提交、实际验证过的目标和未通过项。下文的「已接入」只表示源码存在调用路径。构建目录、工作流配置、发版记录、真实服务器验证分别记录，不能相互替代。本次为静态盘点，未运行构建或游戏服。
 
+## 0.8.2 候选验收记录
+
+2026-12-30，已完成两条本体线的候选接入。开发分支均未合并，正式版尚未发布。
+下方原始静态盘点保留为历史基线；本节记录之后的实现及验证进度。
+
+| 仓库 | 候选提交 / 分支 | 证据 |
+| --- | --- | --- |
+| Core | [e85aeeb1](https://github.com/17TheWord/queqiao-core/tree/e85aeeb1cab43962491836f075e0b43d693f3c1c) | [候选 CI](https://github.com/17TheWord/queqiao-core/actions/runs/52756895984) 通过 |
+| 26 线 | [3078f39](https://github.com/17TheWord/QueQiao/tree/3078f39e2f80b94342f62f141d46dff4511cb334) | [当前工作流](https://github.com/17TheWord/QueQiao/actions/runs/52762459732) 验证中 |
+| 旧线 | [dc62591](https://github.com/17TheWord/QueQiao/tree/dc625918b4e9a0877ff09a49f22fa90c9b05c738) | [当前工作流](https://github.com/17TheWord/QueQiao/actions/runs/52762748498) 验证中 |
+| 文档 | [docs/core-0.8.2-candidate](https://github.com/17TheWord/queqiao-docs/tree/docs/core-0.8.2-candidate) | 新增动态命令 API、错误码、参数及权限限制，并补充命令输入事件说明 |
+
+两条本体均使用 `0.8.2-candidate-e85aeeb1cab43962491836f075e0b43d693f3c1c`，
+工作流在构建 Core 前检查完整 SHA，并打印制品 JAR 校验值。
+26 线当前运行的制品及 Spigot 下载后的主 JAR SHA-256 均为
+`506aa5ea0b7d86fba75cea6f2e2138b243c7e2c22a0fb1ccce4844d38d9488b4`。
+该值只对应本次制品，不能替代另一次构建的校验。
+
+### 已有证据与待验证范围
+
+- Core 测试覆盖连接所有权、平台部分应用失败后的回滚、持久化失败、重试代次、停止过程中在途同步失效。
+  `DynamicCommandArgumentsTest` 验证引号、转义、WORD、STRING、GREEDY_STRING 与分词补全。
+- [26 线上一轮生产代码候选](https://github.com/17TheWord/QueQiao/actions/runs/52759098083) 的 7 个通过目标包括 Fabric 26.1、26.3 与 Paper 26.3 真实服探针、NeoForge 26.1 命令事件验证。Forge 26.1 因 Mavenizer 下载超时失败，未进入源码编译，重跑后被新的候选工作流取代。
+- [旧线上一轮生产代码候选](https://github.com/17TheWord/QueQiao/actions/runs/52759189723) 27/27 构建及选定运行检查通过，Forge 1.20.1、NeoForge 1.21.1 命令原文检查通过，Fabric 1.21.11 真实服故障探针通过。
+  当前两条新提交只修改测试与工作流，新增持久化写盘故障真实服测试。旧线还新增 GTNH 和 Cleanroom 的引号补全及根命令 OP 权限探针。等待对应新工作流完成后更新结果。
+- 持久化故障通过在一次性回环测试服的存储文件路径创建非空目录注入。失败注册应不可执行，失败注销应恢复旧定义，再验证正常写盘。真实服 RCON 采样可以观察执行状态和恢复，但不能证明采样之间没有瞬时投影变更。
+- 平台部分应用失败、Runtime 停止期间正在等待同步以及过期提交的确定性边界，目前有 Core 级注入测试；没有可靠的真服边界注入前，保留该限制。
+- `player_command` 仍是平台命令输入监听事件，不能作为授权或执行成功凭证。Forge/NeoForge 的 Brigadier 路径保留 reader 原文；旧服分词型 API 可能重组空白。
+- 动态命令使用小写名称、ASCII WORD、可带引号的 STRING、末项 GREEDY_STRING。旧平台根命令权限保持原有约束。分词型平台未闭合的跨分词引号参数无法安全替换时不提供补全。
+
+### 发布前
+
+- [ ] 等待当前 26 线、旧线的候选工作流，明确实际运行目标与失败原因，单独处理 Forge 26.1 依赖可用性。
+- [ ] 确认真服持久化回滚与旧服客户端权限、补全探针结果，保留尚未验证的平台边界。
+- [ ] 由作者确认正式发布。Core 发布后本体换用正式版本再进行兼容性回归，并合并对应文档。此处候选制品不能当作正式版发布证据。
+
 ## 1. 当前基线
 
 | 仓库与分支 | 盘点提交 | Core 依赖 | 已有进度 |
