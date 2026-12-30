@@ -11,6 +11,7 @@ import io.github.theword.queqiao.core.protocol.ProtocolRouter;
 import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.utils.GsonUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,9 +42,20 @@ class DynamicCommandApiTest {
     @TempDir
     Path tempDir;
 
+    private final List<DynamicCommandService> services = new ArrayList<>();
+
+    @AfterEach
+    void closeServices() {
+        for (DynamicCommandService service : services) {
+            service.stop();
+        }
+    }
+
     private DynamicCommandService service(PlatformStubs.RecordingPlatformContext platform) {
         DynamicCommandStore store = new DynamicCommandStore(tempDir.resolve("custom-commands.json"), GSON, LOGGER);
-        return new DynamicCommandService(LOGGER, platform, store);
+        DynamicCommandService service = new DynamicCommandService(LOGGER, platform, store);
+        services.add(service);
+        return service;
     }
 
     private static ProtocolRouter router(DynamicCommandService service) {

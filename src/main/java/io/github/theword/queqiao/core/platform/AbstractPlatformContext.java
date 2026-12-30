@@ -7,6 +7,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import com.google.gson.JsonElement;
 import org.slf4j.Logger;
@@ -351,6 +353,29 @@ public abstract class AbstractPlatformContext<S, C, P> {
     public PlatformResult<Void> syncDynamicCommands(List<DynamicCommandDefinition> definitions) {
         return PlatformResult.failure(
                 PlatformResultCode.UNSUPPORTED, MESSAGE_DYNAMIC_COMMANDS_UNSUPPORTED);
+    }
+
+    /**
+     * 带提交有效性检查的动态命令同步。
+     *
+     * <p>兼容旧适配器：默认在调用旧方法前检查。会切换线程的适配器应覆盖此重载，
+     * 在实际修改命令表的线程、提交之前再次检查；返回失败后不得迟到提交。
+     * 直接提交的平台也应将检查与实际写入置于同一串行边界。
+     * 此检查无锁，不会等待 Core 的 Service 监视器。
+     *
+     * @param definitions 全量定义快照
+     * @param canCommit 本次同步仍有效，false 时不得修改平台
+     * @param isActive 在实际执行时检查绑定的定义仍有效（与原 Runtime 绑定，不可替换为当前全局 Runtime）
+     * @return 实际提交结果
+     */
+    public PlatformResult<Void> syncDynamicCommands(
+            List<DynamicCommandDefinition> definitions,
+            BooleanSupplier canCommit,
+            Predicate<DynamicCommandDefinition> isActive) {
+        if (canCommit == null || !canCommit.getAsBoolean()) {
+            return PlatformResult.failure(PlatformResultCode.FAILED, "动态命令同步已失效");
+        }
+        return syncDynamicCommands(definitions);
     }
 
     // ------------------------------------------------------------------

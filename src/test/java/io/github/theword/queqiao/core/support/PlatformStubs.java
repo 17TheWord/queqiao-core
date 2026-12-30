@@ -164,7 +164,7 @@ public final class PlatformStubs {
      * <p>默认在线玩家包含 {@code Player1} / {@code Player2} / {@code Steve}，
      * 以便私聊成功路径能被验证（{@code findPlayer} 依赖 {@code getPlayers()}）。
      */
-    public static final class RecordingPlatformContext
+    public static class RecordingPlatformContext
             extends AbstractPlatformContext<TestServer, TestComponent, TestPlayer> {
 
         private static final String DEFAULT_SERVER_TYPE = ServerTypeConstant.SPIGOT;
