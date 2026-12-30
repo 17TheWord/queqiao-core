@@ -29,12 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ServerStatusResponse} 协议形状测试
- *
- * <p>锁定：Java 侧由 Map 改为类型化实体后，{@code get_status} 的 JSON 字段名、嵌套结构、
- * 动态 ping 字段扁平合并以及 {@code serializeNulls} 行为均保持不变。
- */
+/** 验证 get_status 的 JSON 字段、嵌套、Ping 动态字段和 null 兼容性。 */
 class ServerStatusResponseTest {
 
     static {

@@ -22,16 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 命令展示与权限元数据测试：listed / silent / requiresPermission / arguments
- */
+/** 命令展示与权限元数据测试：listed / silent / requiresPermission / arguments */
 class CommandPresentationTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandPresentationTest.class);
 
-    /**
-     * 可配置元数据的探针节点
-     */
+    /** 可配置元数据的探针节点 */
     private static final class ProbeNode extends CommandNode<Object> {
 
         private final String name;
@@ -104,9 +100,7 @@ class CommandPresentationTest {
         }
     }
 
-    /**
-     * 按权限集合判定的测试上下文
-     */
+    /** 按权限集合判定的测试上下文 */
     private static final class SelectiveContext extends CommandExecutionContext<Object> {
 
         private final Set<String> granted;
@@ -156,9 +150,7 @@ class CommandPresentationTest {
                 Logger.class.getClassLoader(), new Class<?>[] {Logger.class}, handler);
     }
 
-    // ------------------------------------------------------------------
     // 默认值 / 参数声明
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("默认元数据：列出、非静默、需要权限、无参数")
@@ -231,9 +223,7 @@ class CommandPresentationTest {
         assertThrows(IllegalArgumentException.class, () -> new ProbeNode("bad", arguments));
     }
 
-    // ------------------------------------------------------------------
     // silent
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("静默节点：成功执行且不输出任何自动回执")
@@ -317,9 +307,7 @@ class CommandPresentationTest {
         assertTrue(context.getReplies().isEmpty());
     }
 
-    // ------------------------------------------------------------------
     // requiresPermission
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("公开节点：不查询权限即可执行")
@@ -342,9 +330,7 @@ class CommandPresentationTest {
         assertEquals(Collections.singletonList(""), node.executions);
     }
 
-    // ------------------------------------------------------------------
     // 帮助树过滤
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("帮助树：根始终展示，未列出节点整棵子树隐藏，权限过滤，公开节点放行")

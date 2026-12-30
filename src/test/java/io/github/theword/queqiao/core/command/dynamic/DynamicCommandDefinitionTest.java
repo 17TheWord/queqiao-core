@@ -18,9 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 动态命令定义与负载转换测试
- */
+/** 动态命令定义与负载转换测试 */
 class DynamicCommandDefinitionTest {
 
     @Test

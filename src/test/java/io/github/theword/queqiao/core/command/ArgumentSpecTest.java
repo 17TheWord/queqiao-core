@@ -13,9 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ArgumentSpec} 的参数声明契约测试
- */
+/** {@link ArgumentSpec} 的参数声明契约测试 */
 class ArgumentSpecTest {
 
     @Test

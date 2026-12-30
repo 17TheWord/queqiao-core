@@ -6,19 +6,7 @@ import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.schema.ConfigTree;
 
 /**
- * 写盘快照
- *
- * <p>把 Writer 需要的三样东西<b>一次性冻结</b>：
- * <pre>
- * ConfigTree     ← Schema（顺序、注释、空行）
- * ConfigSnapshot ← 当前值（含 DEFAULT / USER 来源）
- * ConfigDocument ← 原始文档（未知字段留在这里，写盘时必须保留）
- * </pre>
- *
- * <p><b>为什么必须带 Document</b>：如果只按 "Schema + Runtime" 重新生成 YAML，
- * 未知字段（核心未知、{@code addons} 下未加载 Addon 的配置）会被静默丢掉。
- * {@code save} 的语义是"持久化当前状态"，<b>不是</b>"修复配置"——
- * 删除未知字段属于 {@code ConfigSynchronizer} 的职责。
+ * 供 Writer 使用的 Schema、运行时值与原始文档快照；原始文档用于保留未知字段。
  *
  * @since 0.6.12
  */

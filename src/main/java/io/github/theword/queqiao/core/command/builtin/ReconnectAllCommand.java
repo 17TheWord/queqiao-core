@@ -9,23 +9,13 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * 强制重连全部客户端
- *
- * <p>重连业务逻辑由 {@link ReconnectCommand} 持有（它才有 WebsocketManager 依赖），
- * 本命令只负责以 {@code all = true} 触发它。
- *
- * <p><b>依赖通过构造器注入，而不是向上强转父节点</b>：此前实现是
- * {@code ((ReconnectCommand) getParent()).reconnect(...)}，这既引入 raw type 强转，
- * 又让命令树同时承担了 Service Locator 的角色。
- * 现在改为在装配时注入 {@code reconnectAllAction} —— 树只负责结构与路由。
+ * 使用注入的重连操作请求所有客户端重新连接。
  *
  * @param <NCS> Native Command Source，平台原生命令来源类型
  */
 public class ReconnectAllCommand<NCS> extends CommandNode<NCS> {
 
-    /**
-     * 触发"强制重连全部客户端"的动作，由 {@link ReconnectCommand} 在装配时注入
-     */
+    /** 触发"强制重连全部客户端"的动作，由 {@link ReconnectCommand} 在装配时注入 */
     private final Consumer<CommandExecutionContext<NCS>> reconnectAllAction;
 
     /**

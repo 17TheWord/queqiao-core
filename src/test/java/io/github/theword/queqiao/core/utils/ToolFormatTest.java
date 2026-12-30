@@ -8,12 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link Tool#format} 单元测试
- *
- * <p>该工具用于让项目自己的消息统一使用 {@code {}} 占位符（与 SLF4J 一致），
- * 避免把 {@code {}} 模板交给 {@code String.format} 导致的"占位符原样输出"问题。
- */
+/** 验证简单的 {} 占位符格式化。 */
 class ToolFormatTest {
 
     @Test

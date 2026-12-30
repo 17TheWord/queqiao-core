@@ -9,15 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * 可写入任意内容的 {@code config.yml} 夹具
- *
- * <p>{@link DisabledConfigFixture} 只能表达"全部禁用"这一种形态；本夹具面向需要
- * <b>真实启动 WebSocket / RCON</b> 的生命周期测试：先写入一份配置，运行中再改写它，
- * 然后调用 {@code QueQiaoRuntime#reload()}。
- *
- * <p>构造时备份原配置文件，{@link #close()} 时还原（原本不存在则删除）。
- */
+/** 真实启动与重载测试的可写配置夹具；close 时还原旧文件或删除新文件。 */
 public final class RuntimeConfigFixture implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeConfigFixture.class);

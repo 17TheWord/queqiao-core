@@ -21,16 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Runtime 便捷启动 API 测试
- *
- * <p>覆盖 {@code create(platform[, ...])} / {@code start(platform[, ...])} 与
- * {@code createCommandRouter()}：普通平台只应提供"平台上下文"（以及可选的扩展来源），
- * 其余装配由 Runtime 自己完成。
- *
- * <p>涉及 {@code start()} 的用例用 {@link DisabledConfigFixture} 关掉全部传输层，
- * 避免绑定端口或建立连接。
- */
+/** 验证创建、便捷启动与命令路由 API；启动用例禁用连接以避免网络依赖。 */
 class QueQiaoRuntimeConvenienceTest {
 
     static {
@@ -51,9 +42,7 @@ class QueQiaoRuntimeConvenienceTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // create 便捷重载
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("create(platform) 只创建不启动")
@@ -93,9 +82,7 @@ class QueQiaoRuntimeConvenienceTest {
         assertEquals(RuntimeState.NEW, runtime.getState());
     }
 
-    // ------------------------------------------------------------------
     // discovery 的错误契约
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("discovery 返回 null → 快速失败，不静默当成空集合")
@@ -127,9 +114,7 @@ class QueQiaoRuntimeConvenienceTest {
                 }));
     }
 
-    // ------------------------------------------------------------------
     // start 便捷重载
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("start(platform) 等价于 create(platform) + start()")
@@ -174,9 +159,7 @@ class QueQiaoRuntimeConvenienceTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // createCommandRouter
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("createCommandRouter() 返回接好协作者的命令路由（带 Core 内置根命令）")
@@ -193,9 +176,7 @@ class QueQiaoRuntimeConvenienceTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 旧 API 兼容
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("旧的 4 参 create 仍然可用，且默认 API 批次不变")

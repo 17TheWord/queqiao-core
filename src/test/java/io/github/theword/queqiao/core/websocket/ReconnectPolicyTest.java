@@ -7,24 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ReconnectPolicy} 边界测试
- *
- * <p>回归目标：
- * <ul>
- *     <li>负延迟永不产生（旧实现 {@code 1L << 63} 溢出为负 → scheduler 立即执行 → 重连风暴）</li>
- *     <li>移位溢出与乘法溢出均不存在</li>
- *     <li>极端 attempt（Integer.MAX_VALUE）不会退化为长循环或负值</li>
- * </ul>
- */
+/** 验证退避上限、非负延迟及极端 attempt 的有界计算。 */
 class ReconnectPolicyTest {
 
     private static final long MIN = ReconnectPolicy.MIN_RECONNECT_DELAY_SECONDS;
     private static final long MAX = ReconnectPolicy.MAX_RECONNECT_DELAY_SECONDS;
 
-    /**
-     * 所有边界 attempt 都必须产出合法延迟
-     */
+    /** 所有边界 attempt 都必须产出合法延迟 */
     @Test
     @DisplayName("任何间隔配置下延迟恒在合法区间内")
     void delayAlwaysWithinBoundsForAnyInterval() {
@@ -41,9 +30,7 @@ class ReconnectPolicyTest {
         }
     }
 
-    /**
-     * 负数间隔归一化到下限（旧实现会把负延迟直接交给 scheduler）
-     */
+    /** 负数间隔归一化到下限（旧实现会把负延迟直接交给 scheduler） */
     @Test
     @DisplayName("负数间隔归一化为最小间隔")
     void negativeIntervalIsNormalizedToMinimum() {
@@ -53,9 +40,7 @@ class ReconnectPolicyTest {
         assertTrue(policy.calculateReconnectDelay(63) >= MIN);
     }
 
-    /**
-     * 0 间隔归一化到下限
-     */
+    /** 0 间隔归一化到下限 */
     @Test
     @DisplayName("0 间隔归一化为最小间隔")
     void zeroIntervalIsNormalizedToMinimum() {
@@ -64,9 +49,7 @@ class ReconnectPolicyTest {
         assertEquals(MIN, policy.calculateReconnectDelay(0));
     }
 
-    /**
-     * 超大间隔归一化到上限，不会因乘法溢出产生负数
-     */
+    /** 超大间隔归一化到上限，不会因乘法溢出产生负数 */
     @Test
     @DisplayName("超大间隔归一化为最大间隔且不溢出")
     void hugeIntervalIsNormalizedToMaximum() {
@@ -76,9 +59,7 @@ class ReconnectPolicyTest {
         assertEquals(MAX, policy.calculateReconnectDelay(Integer.MAX_VALUE));
     }
 
-    /**
-     * 指数退避的具体取值：base=1 → 1,2,4,8,16,32,60,60…
-     */
+    /** 指数退避的具体取值：base=1 → 1,2,4,8,16,32,60,60… */
     @Test
     @DisplayName("指数退避取值正确并在上限处封顶")
     void exponentialBackoffValuesAreCorrect() {
@@ -110,9 +91,7 @@ class ReconnectPolicyTest {
         assertEquals(MAX, policy.calculateReconnectDelay(64));
     }
 
-    /**
-     * 延迟单调不减
-     */
+    /** 延迟单调不减 */
     @Test
     @DisplayName("延迟随 attempt 单调不减")
     void delayIsMonotonicallyNonDecreasing() {
@@ -125,9 +104,7 @@ class ReconnectPolicyTest {
         }
     }
 
-    /**
-     * 负数 attempt 按 0 处理，不抛异常
-     */
+    /** 负数 attempt 按 0 处理，不抛异常 */
     @Test
     @DisplayName("负数 attempt 按 0 处理")
     void negativeAttemptIsTreatedAsZero() {
@@ -136,9 +113,7 @@ class ReconnectPolicyTest {
         assertEquals(policy.calculateReconnectDelay(0), policy.calculateReconnectDelay(Integer.MIN_VALUE));
     }
 
-    /**
-     * 超大 attempt 不会造成长循环（应在毫秒级返回）
-     */
+    /** 超大 attempt 不会造成长循环（应在毫秒级返回） */
     @Test
     @DisplayName("attempt=Integer.MAX_VALUE 立即返回且不挂起")
     void hugeAttemptReturnsQuickly() {
@@ -151,9 +126,7 @@ class ReconnectPolicyTest {
         assertTrue(elapsedMillis < 1000L, "计算耗时应远小于 1 秒，实际 " + elapsedMillis + "ms");
     }
 
-    /**
-     * 重试次数语义：maxAttempts = 0 表示不自动重连（与旧行为一致）
-     */
+    /** 重试次数语义：maxAttempts = 0 表示不自动重连（与旧行为一致） */
     @Test
     @DisplayName("maxAttempts=0 时不允许任何自动重连")
     void zeroMaxAttemptsDisablesAutoReconnect() {
@@ -162,9 +135,7 @@ class ReconnectPolicyTest {
         assertFalse(policy.canAttempt(0));
     }
 
-    /**
-     * 负数 maxAttempts 归一化为 0
-     */
+    /** 负数 maxAttempts 归一化为 0 */
     @Test
     @DisplayName("负数 maxAttempts 归一化为 0")
     void negativeMaxAttemptsIsNormalizedToZero() {
@@ -173,9 +144,7 @@ class ReconnectPolicyTest {
         assertFalse(policy.isAutoReconnectEnabled());
     }
 
-    /**
-     * 正常重试次数：attempt 从 0 开始，允许 attempt < maxAttempts
-     */
+    /** 正常重试次数：attempt 从 0 开始，允许 attempt < maxAttempts */
     @Test
     @DisplayName("canAttempt 边界正确")
     void canAttemptBoundaryIsCorrect() {

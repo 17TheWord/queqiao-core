@@ -34,26 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Runtime 与 RCON 的生命周期协调测试
- *
- * <p>覆盖三件只在真实环境里才会暴露的问题：
- * <ol>
- *     <li><b>启动顺序</b>：RCON 必须先于 WebSocket 就绪，否则存在"WebSocket 已在收请求、
- *         而 RCON 还没连上"的窗口；</li>
- *     <li><b>Reload 时序</b>：切换 RCON 期间 WebSocket 必须暂停接入，切换完成后按新配置恢复，
- *         且共享重连调度器不能被销毁；</li>
- *     <li><b>关闭不阻塞</b>：存在在途 RCON 命令时，shutdown 不得无限等待。</li>
- * </ol>
- *
- * <p>断言依赖真实 TCP 行为（RCON 认证握手、对端 EOF、端口是否可连），
- * 因此使用 {@link FakeRconServer} 而不是纯替身。
- *
- * <p><b>端口竞态说明</b>：{@code findFreePort()} 释放端口与 Java-WebSocket 真正 bind
- * 之间有两个噪声源——同一 JVM 内的其它 socket 可能抢占该端口；bind 发生在 selector
- * 线程里，{@code start()} 返回时未必已完成。因此这里"等待端口可连 + 失败换端口重试"，
- * 不把环境竞态当成功能缺陷。
- */
+/** 使用真实 TCP 验证 RCON 启动顺序、重载暂停接入与在途命令期间的关闭行为。 */
 class QueQiaoRuntimeRconReloadTest {
 
     static {
@@ -86,9 +67,7 @@ class QueQiaoRuntimeRconReloadTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 启动顺序
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("启动时先初始化 RCON，再创建 WebSocket 端点")
@@ -137,9 +116,7 @@ class QueQiaoRuntimeRconReloadTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // Reload 时序
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Reload 先暂停 WebSocket 接入，RCON 切换完成后按新配置恢复，且不销毁共享调度器")
@@ -422,9 +399,7 @@ class QueQiaoRuntimeRconReloadTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // Shutdown
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("存在在途 RCON 命令时 shutdown 不会无限等待")
@@ -458,9 +433,7 @@ class QueQiaoRuntimeRconReloadTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
     private QueQiaoRuntime newRuntime() {
         runtime = QueQiaoRuntime.create(null, PLATFORM_CONTEXT, null);

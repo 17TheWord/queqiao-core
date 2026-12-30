@@ -26,18 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PlatformResult → Protocol 映射测试
- *
- * <p>验证 {@link Api#requireSuccess} / {@link Api#mapPlatformResult} 把平台结果翻译成协议状态的
- * 完整链路，以及"API 子类只需覆盖自己关心的结果码"这一扩展点。
- *
- * <p><b>同时锁定迁移前的协议行为不被改变</b>：
- * <ul>
- *     <li>平台未实现 title / actionbar → <b>503</b>（迁移前是直接抛 503）</li>
- *     <li>私聊目标玩家不存在 → <b>200 + playerNotFound 负载</b>（不是 400）</li>
- * </ul>
- */
+/** 验证平台结果的协议映射，以及 API 子类覆盖特殊映射的行为。 */
 class PlatformResultMappingTest {
 
     static {
@@ -70,9 +59,7 @@ class PlatformResultMappingTest {
         return (Map<String, Object>) data;
     }
 
-    // ------------------------------------------------------------------
     // broadcast：SUCCESS / FAILED / UNSUPPORTED
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("broadcast 成功 → 200，且响应不携带任何数据（Core 语义只有成功/失败）")
@@ -108,9 +95,7 @@ class PlatformResultMappingTest {
         assertEquals(ProtocolConstants.Status.SERVICE_UNAVAILABLE, response.getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // title / actionbar：UNSUPPORTED → 503（与迁移前一致）
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("平台未实现标题 → 503（迁移前也是 503，行为不变）")
@@ -150,9 +135,7 @@ class PlatformResultMappingTest {
         assertTrue(platform.getTitleCalls().get(0).contains("fadeIn=10"));
     }
 
-    // ------------------------------------------------------------------
     // 私聊：PLAYER_NOT_FOUND 保持 200；发送失败 → 500
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("私聊目标玩家不存在 → 200 + playerNotFound 负载（迁移前语义，不是 400）")
@@ -203,13 +186,9 @@ class PlatformResultMappingTest {
         assertEquals(ProtocolConstants.Status.INTERNAL_ERROR, response.getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // mapPlatformResult 扩展点
-    // ------------------------------------------------------------------
 
-    /**
-     * 只覆盖自己关心的结果码，其余交回 {@code super}
-     */
+    /** 只覆盖自己关心的结果码，其余交回 {@code super} */
     private static final class OverridingApi extends Api<EmptyPayload, Void> {
 
         private final PlatformResult<Void> result;

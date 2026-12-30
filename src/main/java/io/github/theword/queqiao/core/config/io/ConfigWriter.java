@@ -17,33 +17,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 配置写出器：<b>ConfigWriteSnapshot → config.yml</b>
- *
- * <p><b>职责边界（Phase 5 最重要的边界）</b>：
- * <pre>
- * ConfigWriter      = 持久化当前状态（save）
- * ConfigSynchronizer= 改造文档使其符合 Schema（sync）
- * </pre>
- * 因此 {@code save} <b>不会</b>删除未知字段（核心未知与 {@code addons} 未知都必须保留），
- * 也不会补齐缺失字段——那属于 Phase 6 的 {@code sync}。
- *
- * <p><b>其他边界</b>：
- * <ul>
- *     <li>只读：不修改 Runtime，也不修改 Document；</li>
- *     <li>deterministic：顺序完全取自 Schema 的声明顺序，绝不按字母排序，
- *         也不依赖任何 HashMap 迭代顺序；</li>
- *     <li>类型安全：标量表示由 {@link ConfigCodec#write(Object)}
- *         决定，字符串的 YAML quoting 统一由 {@link #scalar(Object)} 一处负责；</li>
- *     <li>不引入新的 YAML 依赖：读仍由 snakeyaml 负责，写出的文本必须能被它读回。</li>
- * </ul>
+ * 按 Schema 顺序渲染完整生效配置（含默认值）与注释，保留原文档未知字段。不修改 Runtime 或文档。
  *
  * @since 0.6.12
  */
 public final class ConfigWriter {
 
-    /**
-     * 缩进单位（两个空格）
-     */
+    /** 缩进单位（两个空格） */
     private static final String INDENT_UNIT = "  ";
 
     /**
@@ -64,10 +44,7 @@ public final class ConfigWriter {
     }
 
     /**
-     * 原子写入目标文件（复用既有的 {@link ConfigStore}：临时文件 → fsync → 原子替换 → 5 份备份轮换）
-     *
-     * <p>渲染先于写盘，因此渲染失败绝不会破坏已有的 {@code config.yml}；
-     * 写盘本身也是"先写临时文件再替换"，磁盘满 / 权限不足等 I/O 错误不会造成配置丢失。
+     * 先渲染，再由 ConfigStore 轮换备份并以临时文件替换目标；不支持原子移动时降级普通替换。
      *
      * @param snapshot 写盘快照
      * @param target   目标文件
@@ -79,9 +56,7 @@ public final class ConfigWriter {
         ConfigStore.backupAndWriteAtomically(target, yaml, logger);
     }
 
-    // ------------------------------------------------------------------
     // 渲染
-    // ------------------------------------------------------------------
 
     private void emitChildren(
             List<ConfigNode> schemaChildren,
@@ -163,12 +138,7 @@ public final class ConfigWriter {
         return scalar(raw);
     }
 
-    /**
-     * 未知字段（核心未知、{@code addons} 下未加载 Addon 的配置）
-     *
-     * <p>{@code save} 必须保留它们——"不丢用户数据"优先于"输出与 Schema 完全一致"，
-     * 后者是 {@code sync} 的职责。
-     */
+    /** 渲染并保留原文档的未知字段（含未加载附属模块的配置）。 */
     @SuppressWarnings("unchecked")
     private void emitUnknown(String name, Object value, int depth, StringBuilder out) {
         DumperOptions options = new DumperOptions();
@@ -186,9 +156,7 @@ public final class ConfigWriter {
         }
     }
 
-    // ------------------------------------------------------------------
     // 排版与标量
-    // ------------------------------------------------------------------
 
     private void appendComments(StringBuilder out, List<String> commentLines, int depth) {
         for (String line : commentLines) {
@@ -200,9 +168,7 @@ public final class ConfigWriter {
         }
     }
 
-    /**
-     * 空行只在<b>这一处</b>管理，避免不同分支各加一次导致数量不可预测
-     */
+    /** 空行只在<b>这一处</b>管理，避免不同分支各加一次导致数量不可预测 */
     private void appendBlankLines(StringBuilder out, int count) {
         for (int i = 0; i < count; i++) {
             out.append('\n');
@@ -217,13 +183,7 @@ public final class ConfigWriter {
         return sb.toString();
     }
 
-    /**
-     * 把一个 YAML-safe 值渲染成标量文本
-     *
-     * <p><b>quoting 只在这里实现一次</b>：字符串交给 snakeyaml 自己的表示逻辑处理，
-     * 因此 {@code "true"} / {@code "123"} / {@code "null"} / {@code "hello: world"}
-     * 这类"看起来像其它类型"的字符串会被正确加引号，写回后仍是字符串。
-     */
+    /** 将 YAML-safe 值渲染为标量；字符串 quoting 委托给 SnakeYAML，避免类型误判。 */
     private static String scalar(Object value) {
         if (value == null) {
             return "null";
@@ -238,12 +198,7 @@ public final class ConfigWriter {
         return representWithSnakeYaml(text);
     }
 
-    /**
-     * 用 snakeyaml 自身的表示逻辑生成标量文本
-     *
-     * <p>做法是 dump 一个单键映射再取出标量部分——这样 quoting 规则与读取端完全一致，
-     * 不会出现"写出的形式读不回来"。若 dump 结果不是单行（例如被折行），退回双引号形式。
-     */
+    /** 用 SnakeYAML 生成字符串标量；多行表示退回双引号形式。 */
     private static String representWithSnakeYaml(String text) {
         DumperOptions options = new DumperOptions();
         options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
@@ -293,9 +248,7 @@ public final class ConfigWriter {
         return sb.append('"').toString();
     }
 
-    /**
-     * 取文档中某个区块的原始映射（不存在时返回空映射）
-     */
+    /** 取文档中某个区块的原始映射（不存在时返回空映射） */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> documentSectionOf(ConfigWriteSnapshot snapshot, String path) {
         Object value = snapshot.getDocument().get(path);

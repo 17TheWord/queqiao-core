@@ -41,9 +41,7 @@ class WsServerHandshakeAuthTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(WsServerHandshakeAuthTest.class);
     private static final Gson GSON = new Gson();
 
-    /**
-     * 与生产一致：Server 与 Client 共用同一个协议分发入口
-     */
+    /** 与生产一致：Server 与 Client 共用同一个协议分发入口 */
     private static final HandleProtocolMessage HANDLE_PROTOCOL_MESSAGE = PlatformStubs.newDispatcher(LOGGER, GSON);
 
     private static final String SERVER_NAME = "TestServer";
@@ -61,12 +59,7 @@ class WsServerHandshakeAuthTest {
         return count;
     }
 
-    /**
-     * WS-A3 回归：认证失败日志模板只为"客户端地址"保留占位符，绝不为 token 预留占位符
-     *
-     * <p>修复前模板为 {@code "连接身份验证码：{} 失败"}，调用方会把客户端提交的
-     * Authorization 值原样填进去，导致 token 泄漏到日志。
-     */
+    /** 验证认证失败日志模板不预留客户端 token 占位符。 */
     @Test
     @DisplayName("认证失败日志模板不含 token 占位符（WS-A3 回归）")
     void invalidAccessTokenLogTemplateHasNoTokenPlaceholder() {
@@ -77,9 +70,7 @@ class WsServerHandshakeAuthTest {
                 "认证失败日志只应保留客户端地址这一个占位符，不得为 token 预留占位符，实际模板=" + template);
     }
 
-    /**
-     * 握手认证行为：错误 token 被拒绝（1008），正确 token 被接受
-     */
+    /** 握手认证行为：错误 token 被拒绝（1008），正确 token 被接受 */
     @Test
     @DisplayName("错误 token 以 1008 被拒绝，正确 token 被接受")
     void rejectsWrongTokenAndAcceptsCorrectToken() throws Exception {
@@ -137,9 +128,7 @@ class WsServerHandshakeAuthTest {
         }
     }
 
-    /**
-     * 缺失 x-self-name 的连接被拒绝
-     */
+    /** 缺失 x-self-name 的连接被拒绝 */
     @Test
     @DisplayName("缺失 x-self-name 的连接以 1008 被拒绝")
     void rejectsMissingServerNameHeader() throws Exception {
@@ -160,16 +149,7 @@ class WsServerHandshakeAuthTest {
         }
     }
 
-    /**
-     * C2 回归：`onOpen` 绝不允许异常逃出
-     *
-     * <p>Java-WebSocket 的 {@code WebSocketImpl.open()} 会吞掉 {@code onOpen} 抛出的
-     * {@code RuntimeException} 并让连接保持 {@code OPEN}，导致未鉴权连接仍可用。
-     * 因此本方法必须自己兜底——传入会触发内部 NPE 的输入，断言异常不外泄。
-     *
-     * <p>这里刻意传 {@code (null, null)}：{@code getHeaderOrQueryParam(null, ...)} 会在
-     * {@code clientHandshake.getFieldValue(name)} 处抛 NPE。修复前该异常会直接逃出 {@code onOpen}。
-     */
+    /** 验证 onOpen 校验异常主动关闭未完成鉴权的连接。 */
     @Test
     @DisplayName("onOpen 绝不让异常逃出（C2 回归）")
     void onOpenNeverLetsExceptionEscape() {
@@ -179,9 +159,7 @@ class WsServerHandshakeAuthTest {
         server.onOpen(null, null);
     }
 
-    /**
-     * C1 回归：服务端级致命错误会以 {@code onError(null, e)} 回调，此时不得 NPE
-     */
+    /** C1 回归：服务端级致命错误会以 {@code onError(null, e)} 回调，此时不得 NPE */
     @Test
     @DisplayName("onError 收到 null 连接时不抛异常（C1 回归）")
     void onErrorWithNullConnectionIsSafe() {
@@ -193,9 +171,7 @@ class WsServerHandshakeAuthTest {
         server.onError(null, new IllegalStateException());
     }
 
-    /**
-     * C3 回归：显式设置连接丢失检测周期，不依赖库默认值
-     */
+    /** C3 回归：显式设置连接丢失检测周期，不依赖库默认值 */
     @Test
     @DisplayName("connectionLostTimeout 显式设置为 60 秒（C3 回归）")
     void connectionLostTimeoutIsExplicit() {
@@ -227,9 +203,7 @@ class WsServerHandshakeAuthTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // D1：query 兜底（浏览器客户端无法设置自定义请求头）
-    // ------------------------------------------------------------------
 
     /**
      * 浏览器的 WebSocket API 无法设置自定义请求头，只能把凭据放进 URL query，
@@ -273,16 +247,9 @@ class WsServerHandshakeAuthTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // D2：解析拆分后，decode 恰好一次
-    // ------------------------------------------------------------------
 
-    /**
-     * D2 回归：query 来源的服务器名此前被**解码两次**。
-     *
-     * <p>名字里含 {@code %} 时，第二次解码会因非法转义而抛 {@code IllegalArgumentException}，
-     * 连接被以"解码失败"拒绝——本用例在修复前会失败。
-     */
+    /** 验证含百分号的 query 服务器名只解码一次。 */
     @Test
     @DisplayName("query 来源的服务器名只解码一次，含 % 的名字可正常匹配（D2 回归）")
     void queryServerNameIsDecodedExactlyOnce() throws Exception {
@@ -320,9 +287,7 @@ class WsServerHandshakeAuthTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // D3：非回环 + 空 token 的判定
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("回环地址判定：回环为 true，其余按非回环处理（D3）")
@@ -336,29 +301,10 @@ class WsServerHandshakeAuthTest {
                 "未解析地址按非回环处理（宁可多告警，也不漏报）");
     }
 
+    /** 探测用客户端：可自定义 x-self-name 与 Authorization */
+    /** 等待服务端实际绑定并获取端口，避免先取空闲端口再绑定的竞态。 */
     /**
-     * 探测用客户端：可自定义 x-self-name 与 Authorization
-     */
-    /**
-     * 启动就绪可等待的测试服务端
-     *
-     * <p><b>为什么需要它</b>：此前测试先绑定 0 号端口取号、立即释放，再让 {@code WsServer}
-     * 绑定该端口，存在两个竞态：
-     * <ol>
-     *     <li><b>TOCTOU</b>：取号与绑定之间，端口可能被其它进程抢占；</li>
-     *     <li><b>启动未就绪</b>：{@code server.start()} 是异步的，客户端可能在服务端真正
-     *         bind/listen 之前就发起连接，于是拿到 1006 / -1 等非预期关闭码。</li>
-     * </ol>
-     * 现在改为让操作系统分配端口（{@code port = 0}），并用 {@link #onStart()} 作为
-     * <b>就绪栅栏</b>：测试先 {@code awaitStarted()}，再用 {@link #getPort()} 拿到真实端口，
-     * 之后才创建客户端。这样既不依赖 sleep，也不需要重试或放宽断言。
-     */
-    /**
-     * 启动服务端并等待就绪；<b>就绪失败时立即释放</b>
-     *
-     * <p>就绪断言必须处在 {@code server.stop(...)} 的 try/finally 保护范围内：
-     * 否则一旦等待超时，断言会在测试自己的 finally **之前**抛出，
-     * 服务端的监听端口与线程就会残留下来，并可能干扰后续用例。
+     * 启动并等待就绪；启动断言失败时释放测试服务端。
      *
      * @param logger     日志实现
      * @param dispatcher 协议分发入口
@@ -413,12 +359,7 @@ class WsServerHandshakeAuthTest {
         private final CountDownLatch closeLatch = new CountDownLatch(1);
         private final CountDownLatch messageLatch = new CountDownLatch(1);
 
-        /**
-         * {@code onClose} 的调用次数
-         *
-         * <p>Java-WebSocket 在关闭流程中<b>可能回调多次</b>：先因收到对端的关闭帧回调一次，
-         * 随后 {@code eot()} 又会以 {@code ABNORMAL_CLOSE(1006)} 再回调一次。
-         */
+        /** 记录所有关闭通知；库可能后续再报告 1006。 */
         private final AtomicInteger closeNotifications = new AtomicInteger();
 
         /**
@@ -429,9 +370,7 @@ class WsServerHandshakeAuthTest {
          */
         private volatile int firstCloseCode = Integer.MIN_VALUE;
 
-        /**
-         * 最后一次关闭通知的关闭码（仅用于失败时诊断）
-         */
+        /** 最后一次关闭通知的关闭码（仅用于失败时诊断） */
         private volatile int lastCloseCode = Integer.MIN_VALUE;
 
         /**
@@ -508,15 +447,7 @@ class WsServerHandshakeAuthTest {
         }
 
         /**
-         * 断言连接被服务端**真正接受**且可用
-         *
-         * <p><b>不能用 {@link #awaitOpen} 判断接受与否</b>：客户端完成 WebSocket 协议层握手
-         * 就会触发 {@code onOpen}，而服务端的字段校验发生在**之后**——
-         * 校验失败时服务端随即关闭连接，但客户端早已收到过 {@code onOpen}。
-         * 因此"收到 onOpen"并不等于"被接受"。
-         *
-         * <p>这里改为发送一条请求并等待响应：只有连接被接受且 {@code onMessage} 正常工作，
-         * 才可能收到响应（未知 api 会返回 404 响应，无需平台实现）。
+         * 使用实际消息交互确认服务端鉴权通过，而非仅客户端 onOpen。
          *
          * @param marker 用于回显校验的标记
          */
@@ -549,10 +480,7 @@ class WsServerHandshakeAuthTest {
         }
 
         /**
-         * 关闭过程的诊断描述，用于失败信息
-         *
-         * <p>把三次观测值都带上：若再次出现失败，可直接判断是"服务端没发关闭帧"
-         * （firstCloseCode 就是 1006）还是"被后续的 eot() 通知覆盖"（firstCloseCode 正确）。
+         * 输出各关闭观测值，区分关闭帧缺失与后续通知覆盖。
          *
          * @return 诊断描述
          */

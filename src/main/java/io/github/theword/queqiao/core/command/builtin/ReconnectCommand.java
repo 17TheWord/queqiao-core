@@ -14,9 +14,7 @@ import java.util.function.Supplier;
 
 public class ReconnectCommand<NCS> extends CommandNode<NCS> {
 
-    /**
-     * WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建）
-     */
+    /** WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建） */
     private final Supplier<WebsocketManager> websocketSupplier;
 
     public ReconnectCommand(
@@ -69,22 +67,7 @@ public class ReconnectCommand<NCS> extends CommandNode<NCS> {
     }
 
     /**
-     * 重连 WebSocket 客户端
-     *
-     * <p><b>{@code all} 的语义</b>：
-     * <ul>
-     *     <li>{@code false} —— 只重连<b>未打开</b>的客户端（{@code /queqiao client reconnect}）</li>
-     *     <li>{@code true} —— <b>强制</b>重连全部客户端，含当前健康的连接
-     *         （{@code /queqiao client reconnect all}），会主动断开再重建</li>
-     * </ul>
-     *
-     * <p><b>注意</b>：本方法只是把重连任务<b>投递到调度器</b>，并不保证连接成功，
-     * 因此结束提示为"已安排重连"而非"已重新连接"；真正的结果由
-     * {@code WsClient} 在 {@code onOpen} / {@code onClose} 中记录到日志。
-     *
-     * <p><b>API 变更</b>：本方法此前是 {@code public static}，依赖全局上下文获取
-     * 命令返回消息实现与 Manager。改为实例方法后依赖由构造器注入，
-     * 平台侧不能再以 {@code ReconnectCommand.reconnect(...)} 静态调用。
+     * 安排客户端重连。all 为 false 时只处理未打开的客户端，为 true 时也重连健康连接；返回不代表连接成功。
      *
      * @param context 命令执行上下文
      * @param all             是否强制重连全部客户端

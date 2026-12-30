@@ -13,20 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 命令 API 的泛型签名守卫测试
- *
- * <p>把"命令 API 必须端到端保持 {@code <NCS>}，不得退化为 raw type"这条要求
- * 变成可执行断言 —— 仅靠编译无法发现 raw type 退化（raw 只是警告）。
- *
- * <p>覆盖：
- * <ul>
- *     <li>四个核心类型的类型参数必须存在且命名为 {@code NCS}；</li>
- *     <li>{@code CommandRouter.getRootCommand()} 的返回类型必须参数化；</li>
- *     <li>{@code CommandRouter.rootCommand} 字段类型必须参数化；</li>
- *     <li>{@code CommandNode.execute} 的 context 参数必须参数化。</li>
- * </ul>
- */
+/** 验证命令 API 的 NCS 泛型签名未退化为 raw type。 */
 class CommandApiSurfaceTest {
 
     private static void assertNcsTypeParameter(Class<?> type) {

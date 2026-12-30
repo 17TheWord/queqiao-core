@@ -24,15 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 协议分发矩阵测试
- *
- * <p>覆盖 WS-B2（状态码语义）、WS-B3（错误响应不回传原始请求体）、
- * WS-B5（Payload 输入校验）以及 B4 解耦后新增可测的"未知 api"分支。
- *
- * <p>统一走 {@code handleHttpJson} 入口：它与 WebSocket 入口共用同一套
- * 解析与路由逻辑，但不需要构造 {@code WebSocket}，因此测试无网络依赖。
- */
+/** 通过 HTTP 入口验证分发状态码、负载校验及错误响应，不启动网络。 */
 class ProtocolDispatchTest {
 
     static {
@@ -46,16 +38,12 @@ class ProtocolDispatchTest {
     private static final int NOT_FOUND = ProtocolConstants.Status.NOT_FOUND;
     private static final int INTERNAL_ERROR = ProtocolConstants.Status.INTERNAL_ERROR;
 
-    /**
-     * 分发一个请求并解析回 {@link Response}（使用空平台实现）
-     */
+    /** 分发一个请求并解析回 {@link Response}（使用空平台实现） */
     private static Response dispatch(String rawJson) {
         return dispatch(rawJson, PlatformStubs.noopPlatformContext(), PlatformStubs.rconExecutorReturning(""));
     }
 
-    /**
-     * 分发一个请求并解析回 {@link Response}（指定平台上下文与 RCON 执行器）
-     */
+    /** 分发一个请求并解析回 {@link Response}（指定平台上下文与 RCON 执行器） */
     private static Response dispatch(
             String rawJson,
             AbstractPlatformContext<?, ?, ?> platformContext,
@@ -67,9 +55,7 @@ class ProtocolDispatchTest {
         return response;
     }
 
-    // ------------------------------------------------------------------
     // 解析阶段：调用方错误一律 400，不再伪装成 500
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("非法 JSON 请求体返回 400")
@@ -101,9 +87,7 @@ class ProtocolDispatchTest {
         assertEquals(BAD_REQUEST, dispatch("{\"api\":\"   \"}").getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // 路由阶段
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("未注册的 api 返回 404")
@@ -120,13 +104,9 @@ class ProtocolDispatchTest {
                 "「API 存在但当前能力不可用」是 503；500 只表示服务端发生未预期错误");
     }
 
-    // ------------------------------------------------------------------
     // 未预期异常脱敏
-    // ------------------------------------------------------------------
 
-    /**
-     * 抛未预期异常的探针 Api
-     */
+    /** 抛未预期异常的探针 Api */
     private static final class ThrowingApi extends Api<EmptyPayload, Void> {
 
         private ThrowingApi() {
@@ -144,9 +124,7 @@ class ProtocolDispatchTest {
         }
     }
 
-    /**
-     * 抛预期协议异常的探针 Api
-     */
+    /** 抛预期协议异常的探针 Api */
     private static final class BadRequestApi extends Api<EmptyPayload, Void> {
 
         private BadRequestApi() {
@@ -204,9 +182,7 @@ class ProtocolDispatchTest {
         assertEquals(BAD_REQUEST, dispatch("{\"api\":\"send_title\",\"data\":{}}").getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // WS-B5 输入校验
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("send_title 的 fade_in 为负数返回 400")
@@ -259,7 +235,7 @@ class ProtocolDispatchTest {
     }
 
     // ------------------------------------------------------------------
-    // 成功路径（WS-F：协议层注入平台能力后才可验证）
+    // 成功路径
     //
     // 在依赖静态全局状态的时期，平台实现只能为 null，
     // 这些用例最多只能断言"不是 400"（实际落到 500）——无法验证成功路径。
@@ -344,9 +320,7 @@ class ProtocolDispatchTest {
         assertEquals(ProtocolConstants.Status.BAD_REQUEST, response.getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // 响应契约
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("echo 原样回传")
@@ -367,7 +341,7 @@ class ProtocolDispatchTest {
     }
 
     /**
-     * WS-B3 回归：错误响应不得回传原始请求体
+     * 错误响应不得回传原始请求体
      *
      * <p>修复前解析失败会把 {@code rawJsonMessage} 塞进 {@code data} 原样返回，
      * 既放大了响应体积，也可能把敏感内容回显给调用方。
@@ -384,9 +358,7 @@ class ProtocolDispatchTest {
         assertFalse(responseJson.contains("rawJsonMessage"), "响应不得包含 rawJsonMessage 字段：" + responseJson);
     }
 
-    // ------------------------------------------------------------------
     // 分发门控：暂停后到达的报文不得进入协议 Handler
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("关闭分发门控后报文不进入协议 Handler，重新开放后恢复")

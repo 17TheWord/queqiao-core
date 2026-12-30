@@ -62,20 +62,14 @@ public final class ProtocolConstants {
     }
 
     public static final class Status {
-        /**
-         * 请求处理成功
-         */
+        /** 请求处理成功 */
         public static final int SUCCESS = 200;
         public static final int BAD_REQUEST = 400;
         public static final int NOT_FOUND = 404;
-        /**
-         * 资源冲突（如动态命令名冲突或属于保留名）
-         */
+        /** 资源冲突（如动态命令名冲突或属于保留名） */
         public static final int CONFLICT = 409;
         public static final int INTERNAL_ERROR = 500;
-        /**
-         * 服务暂不可用（如 Rcon 未启用 / 未连接）
-         */
+        /** 服务暂不可用（如 Rcon 未启用 / 未连接） */
         public static final int SERVICE_UNAVAILABLE = 503;
 
         private Status() {

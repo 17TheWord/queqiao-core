@@ -8,9 +8,7 @@ package io.github.theword.queqiao.core.payload;
  */
 public class WorldQueryPayload {
 
-    /**
-     * 世界唯一标识 / 世界名
-     */
+    /** 世界唯一标识 / 世界名 */
     private String name;
 
     public WorldQueryPayload() {

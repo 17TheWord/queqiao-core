@@ -21,23 +21,7 @@ import java.util.function.BooleanSupplier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * stop 与 reconnect 并发的真实集成测试
- *
- * <p><b>为什么要真实 socket</b>：{@code WebSocketClient.reconnect()} 的实现是
- * {@code reset(); connect();}，其中 {@code reset()} 调用无超时的 {@code closeBlocking()}。
- * 只有让对端<b>延迟回应 close 帧</b>，才能把"重连已经开始执行"这个窗口稳定地撑开；
- * 直接调用回调（{@code onOpen(null)}）只能验证回调内的保护，无法证明竞态时序。
- *
- * <p>时序：
- * <pre>
- * 1. 建立连接（连接 #0），并验证消息能正常进入业务处理
- * 2. reconnectNow() → reset() 发出 close 帧后阻塞在 closeBlocking()（对端不回应）
- * 3. 此时 stop：stopped=true，generation++，但重连已在执行中，无法被取消
- * 4. 对端回应 close → reset() 继续 → connect() → 建立连接 #1
- * 5. onOpen 发现 stopped → 立即关闭连接 #1
- * </pre>
- */
+/** 使用受控真实对端验证 stop 与阻塞重连并发时的连接清理。 */
 class WsClientStopDuringReconnectIntegrationTest {
 
     static {
@@ -90,12 +74,7 @@ class WsClientStopDuringReconnectIntegrationTest {
 
             // 竞态结果：重连在 stop 之后仍然建立了第二条连接
             assertTrue(peer.awaitConnections(2, 5_000L), "竞态下重连确实建立了第二条连接");
-            // 不变量是"这条连接不能被保留"，而不是"必须以优雅关闭的方式结束"：
-            // stop 的 close() 与 onOpen 里的兜底 close() 谁先落地决定关法——
-            //   * onOpen 先落地 → 连接已 OPEN，发出 close 帧（优雅关闭）
-            //   * stop 先落地   → 连接仍在握手，Java-WebSocket 走 ABNORMAL_CLOSE，
-            //                     直接关 socket，不会发 close 帧
-            // 只断言 close 帧会在慢速 CI 上偶发失败（v0.7.1 发布即栽在这里）。
+            // 只断言迟到连接关闭：握手期间直接关闭 Socket 时可能没有 close 帧。
             assertTrue(
                     peer.awaitCloseFrame(1, 5_000L) || peer.awaitDisconnected(1, 5_000L),
                     "已停止的客户端必须关闭这条新连接（close 帧或直接断开均可）");
@@ -105,9 +84,7 @@ class WsClientStopDuringReconnectIntegrationTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
     private WsClient newClient(int port, AtomicInteger handled) {
         scheduler = new ScheduledThreadPoolExecutor(1);

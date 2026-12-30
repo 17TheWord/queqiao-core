@@ -11,28 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 配置同步器：<b>计划 + 安全的结构修改</b>
- *
- * <p><b>只做三件安全的事</b>（Phase 6 §14）：
- * <pre>
- * 缺失字段        → ADD（用 Schema 默认值补齐）
- * 核心未知字段    → REMOVE（整个子树删除）
- * addons 未知字段 → KEEP（必须保留）
- * </pre>
- *
- * <p><b>明确不做的事</b>：
- * <ul>
- *     <li><b>不自动修复类型/取值错误</b>——{@code port: hello} / {@code port: 99999} 一律保留并报告。
- *         自动"猜"会丢失用户配置意图，那是未来 {@code ConfigMigration} 的职责；</li>
- *     <li><b>不生成注释</b>——注释是 Writer 的事（Synchronizer 只做结构变换）；</li>
- *     <li><b>不执行业务规则</b>——例如 {@code ignored_commands} 的"强制项并集"属于运行时语义
- *         （{@code ConfigKeys.effectiveIgnoredCommands}），不在同步阶段重复一份；</li>
- *     <li><b>不触碰 Runtime，也不写文件</b>——文件同步 ≠ 运行时重载。</li>
- * </ul>
- *
- * <p><b>纯函数风格</b>：{@link #plan} 与 {@link #apply} 都不修改输入；
- * {@code --dry-run} 展示 {@code plan}，真实同步再 {@code apply}——
- * 两者共用同一份计划，diff 必然一致。
+ * 计划并应用配置结构变更：补齐缺失默认值、删除核心未知字段、保留 addons 未知字段。非法值只报告，不自动修复；不修改 Runtime 或写文件。
  *
  * @since 0.6.12
  */
@@ -103,13 +82,9 @@ public final class ConfigSynchronizer {
         return new ConfigSyncResult(plan, apply(plan, document));
     }
 
-    // ------------------------------------------------------------------
     // 计划
-    // ------------------------------------------------------------------
 
-    /**
-     * 已知配置项：缺失 → ADD；类型/取值非法 → KEEP（不自动修复）
-     */
+    /** 已知配置项：缺失 → ADD；类型/取值非法 → KEEP（不自动修复） */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void collectKeyChanges(
             ConfigSchemaIndex schema, ConfigDocument document, List<ConfigChange> additions, List<ConfigChange> preserved) {
@@ -149,9 +124,7 @@ public final class ConfigSynchronizer {
         }
     }
 
-    /**
-     * 结构层面：核心未知 → REMOVE（整个子树）；{@code addons} 未知 → KEEP（逐叶子）
-     */
+    /** 结构层面：核心未知 → REMOVE（整个子树）；{@code addons} 未知 → KEEP（逐叶子） */
     @SuppressWarnings("unchecked")
     private void collectStructuralChanges(
             Map<String, Object> documentMap,
@@ -213,9 +186,7 @@ public final class ConfigSynchronizer {
         return false;
     }
 
-    // ------------------------------------------------------------------
     // 文档变换（全部作用于深拷贝，不动原文档）
-    // ------------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> deepCopyMap(Map<String, Object> source) {

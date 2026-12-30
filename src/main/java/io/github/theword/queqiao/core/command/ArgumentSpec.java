@@ -5,16 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * 命令参数声明
- *
- * <p>不可变值对象：描述命令节点期望的一个参数（名称、类型、是否必填、可选静态补全候选）。
- * 平台适配层用它生成参数节点（如 Brigadier 的 {@code ArgumentBuilder}）与补全建议；
- * Core 只用它生成帮助中的用法文本，不负责按平台规则解析输入。
- *
- * <p><b>只做声明，不做语义校验</b>：参数数量、引号与转义均由平台命令 API 解析；
- * 具体的参数取值校验仍由命令节点在 {@code onExecute} 中完成。
- */
+/** 命令参数的不可变声明，用于帮助、平台注册与补全。参数解析由平台负责，业务取值校验由命令实现负责。 */
 public final class ArgumentSpec {
 
     private final String name;
@@ -137,10 +128,7 @@ public final class ArgumentSpec {
     }
 
     /**
-     * 生成帮助中的用法片段
-     *
-     * <p>必填参数用尖括号，可选参数用方括号；贪婪字符串在名称后加 {@code ...}。
-     * 例如 {@code <token>}、{@code [reason]}、{@code <message...>}。
+     * 生成用法片段：必填用尖括号，可选用方括号，贪婪参数追加省略号。
      *
      * @return 用法片段
      */

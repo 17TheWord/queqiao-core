@@ -17,16 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 首次启动自动生成配置的集成测试（Phase 7 §35 / §36）
- *
- * <pre>
- * 无 config.yml
- *    ↓ 全部使用 Schema 默认值
- *    ↓ ConfigWriter 生成完整带注释的 config.yml
- *    ↓ 重新读取 → ConfigLoader
- * </pre>
- */
+/** 验证首次启动生成带注释的默认 YAML，并可重新加载。 */
 class GeneratedConfigIntegrationTest {
 
     @Test

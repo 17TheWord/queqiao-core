@@ -11,42 +11,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 命令树节点
- *
- * <p>命令树中的一个节点，既可以是根节点，也可以是任意层级的子节点。
- *
- * <p><b>命令来源</b>：命令层只认识 {@link CommandExecutionContext} ——
- * 不认识任何平台类型，也不通过 {@code AbstractPlatformContext} 回执或判断权限。
- *
- * <h2>扩展点</h2>
- * <p>第三方命令只需覆盖以下方法：
- * <ul>
- *     <li>{@link #getName()} —— 节点名（同层唯一，忽略大小写）；</li>
- *     <li>{@link #getDescription()} —— 描述；</li>
- *     <li>{@link #getUsage()} / {@link #getPermissionNode()} —— 可选覆盖；</li>
- *     <li>{@link #isListed()} / {@link #isSilent()} / {@link #requiresPermission()} ——
- *         可选覆盖的展示与权限元数据（默认：列出、带分隔线、需要权限）；</li>
- *     <li>{@link #getArguments()} —— 可选覆盖的参数声明；</li>
- *     <li>{@link #onExecute} —— <b>实际命令业务扩展点</b>。</li>
- * </ul>
- * 其余方法均为 {@code final}：它们承担 Core 不变量（结构封装、注册校验、执行模板），
- * 不允许通过覆盖绕过。
- *
- * <h2>线程安全契约（重要）</h2>
- * <p>同一个 {@code CommandNode} 实例可能处理多个命令调用，实现<b>不得</b>把单次 invocation
- * 的可变状态（当前 sender / args / context / player）存储在实例字段中。
- * Invocation 状态必须全部来自方法参数；实例字段只允许存放构造期注入的不可变依赖。
- *
- * <h2>注册生命周期</h2>
- * <pre>
- * registration phase（可 addChild）
- *         ↓
- * command tree completed（freeze）
- *         ↓
- * dispatch phase（execute / tabComplete；不得再修改结构）
- * </pre>
- * 结构进入 dispatch 阶段后<b>不得并发修改</b>。{@link #freeze()} 之后任何
- * {@link #addChild} 都会快速失败，因此上述不变量无法被绕过。
+ * 命令树节点。子类声明名称、描述、展示与权限元数据，并实现 onExecute；参数由构造器注入。注册完成后冻结结构，执行期间不得修改。实例可跨调用复用，不保存调用状态。
  *
  * @param <NCS> Native Command Source，平台原生命令来源类型
  * @since 0.5.0
@@ -68,9 +33,7 @@ public abstract class CommandNode<NCS> {
      */
     private final List<CommandNode<NCS>> children = new ArrayList<>();
 
-    /**
-     * 日志实现
-     */
+    /** 日志实现 */
     protected final Logger logger;
 
     /**
@@ -80,9 +43,7 @@ public abstract class CommandNode<NCS> {
      */
     private volatile boolean frozen = false;
 
-    /**
-     * 参数声明列表（不可变，已校验顺序）
-     */
+    /** 参数声明列表（不可变，已校验顺序） */
     private final List<ArgumentSpec> arguments;
 
     /**
@@ -95,11 +56,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 构造带参数声明的命令节点
-     *
-     * <p>参数顺序会在构造期校验：必填参数必须在可选参数之前，
-     * {@link ArgumentType#GREEDY_STRING} 必须是最后一个参数；不合法时抛
-     * {@link IllegalArgumentException}，避免把错误的声明带给帮助或平台注册。
+     * 构造带参数声明的节点。必填参数须在可选参数前，GREEDY_STRING 须为末项。
      *
      * @param logger    日志实现，不得为 null
      * @param arguments 参数声明，按声明顺序；不得为 null 或包含 null 元素
@@ -150,29 +107,15 @@ public abstract class CommandNode<NCS> {
         return Collections.unmodifiableList(copy);
     }
 
-    // ------------------------------------------------------------------
     // 结构注册（registration phase）
-    // ------------------------------------------------------------------
 
     /**
-     * 添加子命令
-     *
-     * <p><b>注册不变量（全部 fail-fast，抛 {@link IllegalArgumentException}）</b>：
-     * <ol>
-     *     <li>{@code child} 不得为 null；</li>
-     *     <li>子命令名称不得为 null 或空白；</li>
-     *     <li>同一父节点下名称不得重复（忽略大小写，与路由的匹配规则一致）；</li>
-     *     <li>{@code child} 不得已经属于另一个父节点 —— 不自动 detach；</li>
-     *     <li>不得形成环（{@code child} 不能是自己或自己的祖先）；</li>
-     *     <li>结构已冻结时不得再注册。</li>
-     * </ol>
-     *
-     * <p>刻意不做静默覆盖：重复注册属于装配错误，应在构建期就暴露，
-     * 而不是等到运行期表现为"某个子命令神秘消失"。
+     * 添加子命令：同层名称忽略大小写且唯一，不能重复挂载或形成环，冻结后不可添加。
      *
      * @param child 子命令，不得为 null
-     * @throws IllegalArgumentException 违反上述任一不变量
+     * @throws IllegalArgumentException 名称非法、冲突、重复挂载或形成环
      * @throws IllegalStateException    结构已冻结
+     * @throws NullPointerException child 为 null
      */
     public final void addChild(CommandNode<NCS> child) {
         Objects.requireNonNull(child, "child");
@@ -210,17 +153,7 @@ public abstract class CommandNode<NCS> {
         this.children.add(child);
     }
 
-    /**
-     * 冻结整棵命令树的结构
-     *
-     * <p><b>幂等</b>：重复调用无副作用。
-     *
-     * <p>冻结后：{@link #addChild} 抛 {@link IllegalStateException}，
-     * 从而保证 dispatch 阶段不会与结构修改并发。
-     *
-     * <p>{@link CommandRouter#execute} / {@link CommandRouter#tabComplete} 会在首次调用时
-     * 自动冻结，因此正常路径无需手动调用本方法；需要在装配完成后立即封板时可显式调用。
-     */
+    /** 递归冻结命令树，重复调用无副作用。注册完成后调用；路由首次执行或补全时也会冻结。 */
     public final void freeze() {
         if (frozen) {
             return;
@@ -239,14 +172,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 判断本节点是否等于 {@code candidate} 或为其祖先
-     *
-     * <p>用于环检测：把 {@code candidate} 挂到本节点之下时，
-     * 若本节点自身就是 {@code candidate}，或 {@code candidate} 出现在本节点的祖先链上，
-     * 那么 {@code candidate.parent = this} 会形成环。
-     *
-     * <p>例：{@code child} 的父是 {@code root}，此时执行 {@code child.addChild(root)}
-     * —— 本节点 {@code child} 是 {@code root} 的后代，判定为环。
+     * 判断 candidate 是否是本节点或本节点的祖先，用于阻止挂载成环。
      *
      * @param candidate 待检查节点
      * @return {@code candidate} 是本节点自身或本节点的祖先时为 true
@@ -262,9 +188,7 @@ public abstract class CommandNode<NCS> {
         return false;
     }
 
-    // ------------------------------------------------------------------
     // 结构读取
-    // ------------------------------------------------------------------
 
     /**
      * 获取所有子命令
@@ -332,9 +256,7 @@ public abstract class CommandNode<NCS> {
         return String.join(".", path);
     }
 
-    // ------------------------------------------------------------------
     // 扩展点
-    // ------------------------------------------------------------------
 
     /**
      * 获取命令名称
@@ -351,9 +273,7 @@ public abstract class CommandNode<NCS> {
     public abstract String getDescription();
 
     /**
-     * 获取命令用法
-     *
-     * <p>默认返回完整路径，子类可以覆盖以添加参数说明
+     * 获取命令用法，默认为完整路径与声明的参数片段。
      *
      * @return 命令用法
      */
@@ -382,11 +302,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 是否在帮助列表中展示，并参与 Core 的 Tab 补全
-     *
-     * <p>默认 {@code true}。返回 {@code false} 的节点仍可执行，只是不出现在
-     * {@link #sendCommandTree} 与 {@link CommandRouter#tabComplete} 的结果中；
-     * 其整棵子树同样隐藏。适用于不对玩家公开的内部命令（如事件回调）。
+     * 是否参与 Core 帮助和补全，默认 true；隐藏节点仍可执行，其子树一同隐藏。
      *
      * @return 是否列出
      */
@@ -395,11 +311,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 是否以静默模式执行
-     *
-     * <p>默认 {@code false}。静默模式跳过自动回执：无分隔线、无权限不足提示、无异常通用提示；
-     * 命令节点仍可通过 {@link CommandExecutionContext#reply(String)} 主动回复。
-     * 异常仍写入日志，并返回失败信号。
+     * 是否跳过自动回执，默认 false。静默时仍可主动回复；异常仍记录日志并返回失败。
      *
      * @return 是否静默执行
      */
@@ -408,10 +320,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 执行前是否需要权限校验
-     *
-     * <p>默认 {@code true}，按 {@link #getPermissionNode()} 判定。
-     * 返回 {@code false} 表示公开命令：任何命令来源都可执行，且帮助与 Tab 补全不再按权限过滤该节点。
+     * 是否执行 Core 权限检查，默认 true。false 时 Core 帮助与补全不按权限过滤，平台仍可有自身限制。
      *
      * @return 是否需要权限
      */
@@ -420,11 +329,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 获取命令声明的参数列表
-     *
-     * <p>由构造器注入并校验，默认空列表；返回只读视图。
-     * 仅作为平台映射与帮助用法的元数据；Core 的 {@link CommandRouter} 不按它解析或校验参数，
-     * 具体取值校验仍由 {@link #onExecute} 完成。
+     * 获取构造期校验的只读参数声明，用于平台映射及帮助，不负责解析参数。
      *
      * @return 只读的参数声明列表
      */
@@ -432,21 +337,10 @@ public abstract class CommandNode<NCS> {
         return arguments;
     }
 
-    // ------------------------------------------------------------------
     // 执行（dispatch phase）
-    // ------------------------------------------------------------------
 
     /**
-     * 执行命令
-     *
-     * <p><b>模板方法</b>：权限判定、分隔线、异常兜底都由本方法负责，
-     * 子类不应覆盖（本方法为 {@code final}），业务逻辑写在 {@link #onExecute}。
-     *
-     * <p>展示与权限元数据由 {@link #requiresPermission()} 与 {@link #isSilent()} 控制：
-     * 公开节点跳过权限校验；静默节点不输出任何自动回执（权限不足、分隔线、异常提示）。
-     *
-     * <p><b>异常处理</b>：命令体的异常只回执一句通用提示，完整堆栈写入日志 ——
-     * 不把第三方命令的异常信息（可能含文件路径、内部状态、token / URL）暴露给命令调用者。
+     * 执行模板：按元数据检查权限和输出回执，再调用 onExecute；命令异常记录日志并返回失败，不向调用者回显堆栈。
      *
      * @param context 本次命令调用的执行上下文，不得为 null
      * @param args    命令参数，不得为 null（无参数传空列表）
@@ -485,12 +379,7 @@ public abstract class CommandNode<NCS> {
     }
 
     /**
-     * 执行命令逻辑
-     *
-     * <p><b>这是实际命令业务的唯一扩展点。</b>
-     *
-     * <p>入参均已由 {@link #execute} 校验非 null；实现<b>不得</b>把 context / args
-     * 保存到实例字段（见类级线程安全契约）。
+     * 实现命令业务。不得将本次调用的 context 或 args 保存到实例字段。
      *
      * @param context 本次命令调用的执行上下文，永不为 null
      * @param args    命令参数，永不为 null
@@ -498,10 +387,7 @@ public abstract class CommandNode<NCS> {
     protected abstract void onExecute(CommandExecutionContext<NCS> context, List<String> args);
 
     /**
-     * 递归发送指定命令以及所有子命令的树形结构
-     *
-     * <p>给定节点自身总是输出；其后代按 {@link #isListed()} 与权限过滤——
-     * 未列出、或当前调用者无权执行的节点及其整棵子树都不会出现。
+     * 递归发送命令树。根始终展示；非根节点（含起始节点）按 listed 和权限过滤。
      *
      * @param context 本次命令调用的执行上下文，不得为 null
      * @param command 当前命令节点，不得为 null

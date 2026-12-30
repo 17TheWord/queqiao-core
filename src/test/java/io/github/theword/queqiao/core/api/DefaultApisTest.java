@@ -19,21 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link DefaultApis} 与 Api / PlatformApi 构造契约测试
- *
- * <p>锁定两件事：
- * <ol>
- *     <li><b>默认集合</b>：11 个 api 的名称与别名集合保持明确；</li>
- *     <li><b>依赖划分</b>：9 个需要平台上下文（{@link PlatformApi}），
- *         2 个不需要（{@link Api}）。</li>
- * </ol>
- *
- * <p>同时验证"缺少平台上下文"与"缺少 logger"都会在<b>构造期</b>快速失败
- * （{@link NullPointerException}，属运行期校验而非编译期强制）。
- *
- * <p>注意：本模块以 {@code release = 8} 编译，因此这里不使用 {@code Set.of()} 等 Java 9+ API。
- */
+/** 验证基础 API 批次的名称、别名与平台依赖划分。 */
 class DefaultApisTest {
 
     static {
@@ -124,10 +110,7 @@ class DefaultApisTest {
     @Test
     @DisplayName("GetStatusApi 不需要平台上下文即可构造")
     void getStatusApiDoesNotRequirePlatformContext() {
-        // 只需 (logger, collector) 两个参数即可构造，这本身就是"不依赖平台上下文"的证明。
-        // 注意：声明为 GetStatusApi 时 `instanceof PlatformApi` 会被编译器直接拒绝
-        // （final 类且与 PlatformApi 无继承关系），这是编译期的额外保证；
-        // 这里放宽到 Api<?, ?> 以保留一条运行期断言。
+        // 用 Api 基类引用验证 GetStatusApi 不依赖平台上下文。
         Api<?, ?> api = new GetStatusApi(LOGGER, PlatformStubs.newStatusCollector(LOGGER));
 
         assertEquals("get_status", api.name());

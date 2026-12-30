@@ -12,17 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ServerStatusCollector} 快照缓存测试（WS-B6）
- *
- * <p>背景：{@code get_status} 会在连接读线程上同步执行 Minecraft Server List Ping
- * （socket 超时 3 秒），属潜在阻塞调用。加入短 TTL 缓存后，突发请求被收敛为一次采集。
- *
- * <p>采集器已改为<b>实例级</b>：本用例为每个测试方法构造一个独立实例，
- * 缓存不再跨用例共享（JUnit 默认每个测试方法新建一次测试类实例）。
- * 用例不调用 {@code startRefreshScheduler}，因此走同步采集回退分支；
- * 默认探测目标为"不可用"，不会发起真实 Ping。
- */
+/** 验证实例级状态缓存及未启动调度器时的同步回退。 */
 class ServerStatusCollectorCacheTest {
 
     static {
@@ -31,14 +21,10 @@ class ServerStatusCollectorCacheTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ServerStatusCollectorCacheTest.class);
 
-    /**
-     * 与实现中的 SNAPSHOT_CACHE_TTL_MILLIS 保持一致，留出余量
-     */
+    /** 与实现中的 SNAPSHOT_CACHE_TTL_MILLIS 保持一致，留出余量 */
     private static final long TTL_MILLIS = 2000L;
 
-    /**
-     * 未启动的采集器：走同步采集回退，且不绑定任何后台线程
-     */
+    /** 未启动的采集器：走同步采集回退，且不绑定任何后台线程 */
     private final ServerStatusCollector collector = new ServerStatusCollector(null, null, LOGGER);
 
     @Test
@@ -87,8 +73,7 @@ class ServerStatusCollectorCacheTest {
         assertTrue(before.getTimestamp() > 0L);
         assertFalse(before.getServerListPing().isAvailable(), "初始目标应为不可用探测目标");
 
-        // initPingTarget 会重新解析 server.properties 并清空缓存；默认目录没有 server.properties，
-        // 解析后探测目标从“不可用”变为“可用”（默认 127.0.0.1:25565）。
+        // 重新读取 server.properties 应清空缓存并更新探测目标。
         collector.initPingTarget();
 
         ServerStatusResponse after = collector.collectStatusSnapshot();

@@ -19,10 +19,7 @@ java {
 
 tasks.compileJava {
     options.encoding = "UTF-8"
-    // 强制 Java 8 的语法与 API 表面。
-    // 构建使用 JDK 17，若只设 source/target 而不设 release，误用 List.of() 之类的
-    // Java 9+ API 会静默编译通过，直到在 Java 8 运行时才抛 NoSuchMethodError——
-    // 而本项目要支持到 1.7.10（Java 8），这类问题必须在此拦下。
+    // 使用 release 限制 Java 8 语法及 API，保证旧版服务端兼容。
     options.release.set(8)
 }
 
@@ -53,10 +50,7 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 
-    // 测试隔离（第一道安全网）：把测试的工作目录指向 build 目录。
-    // 配置加载会以「相对工作目录」解析路径（plugins/queqiao/config.yml），
-    // 若不重定向，测试会读写项目根目录下的真实配置文件。
-    // 配置相关用例自身还会用 @TempDir 做逐用例隔离（第二道）。
+    // 测试工作目录隔离，避免读写项目根目录的配置。
     val testWorkDir = layout.buildDirectory.dir("test-workdir").get().asFile
     doFirst { testWorkDir.mkdirs() }
     workingDir = testWorkDir
@@ -70,11 +64,7 @@ tasks.withType<Javadoc> {
         encoding = "UTF-8"
         charSet = "UTF-8"
         docEncoding = "UTF-8"
-        // 不再声明外部 JDK 文档链接：Oracle 已下线 Java 8 的 API 文档
-        // （/javase/8/docs/api/ 与 /en/java/javase/8/docs/api/ 现在都会 302 走），
-        // 而 javadoc 把 -link 的重定向当成致命错误，会让 :javadoc / publish 直接失败。
-        // 本项目面向 Java 8，指向更新 JDK 的文档又会让 @link 落到语义不匹配的目标上，
-        // 因此宁可不做外部交叉链接 —— 顺带让文档构建不依赖外网。
+        // 不链接外部 JDK 文档，避免 Java 8 文档重定向使构建失败。
         if (JavaVersion.current().isJava9Compatible) {
             addBooleanOption("html5", true)
         }

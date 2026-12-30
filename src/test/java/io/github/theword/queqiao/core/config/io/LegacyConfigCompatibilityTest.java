@@ -21,18 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 旧配置兼容性回归测试
- *
- * <p>用<b>旧版本随包的 {@code config.example.yml}</b>（即用户手上正在用的配置形态）作为输入，
- * 验证旧版 23 个配置路径都能被 {@link ConfigKeys} 中的 Schema 正确读取，
- * 并保持取值、类型与来源语义——<b>不重命名字段、不改变嵌套结构、不改变默认值</b>。
- *
- * <p><b>fixture 来源</b>：旧 {@code src/main/resources/queqiao/config.example.yml} 的副本，
- * 现存放于 {@code src/test/resources/fixtures/config/legacy-config.yml}。
- * 生产资源已随配置系统重写而删除，fixture 因此成为"旧配置形态"的唯一权威快照，
- * 使这条兼容性回归不依赖任何生产资源。
- */
+/** 用旧版配置 fixture 验证既有路径、值、类型和来源兼容性。 */
 class LegacyConfigCompatibilityTest {
 
     private static final String FIXTURE = "fixtures/config/legacy-config.yml";

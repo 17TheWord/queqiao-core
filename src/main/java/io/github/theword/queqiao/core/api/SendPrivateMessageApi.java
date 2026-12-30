@@ -11,21 +11,7 @@ import io.github.theword.queqiao.core.response.PrivateMessageResponse;
 import org.slf4j.Logger;
 
 /**
- * 发送私聊消息
- *
- * <p>协议名：{@code send_private_msg}。
- *
- * <p>校验规则：{@code nickname} 与 {@code uuid} 至少要有一个有效。
- * {@code nickname} 使用 {@code trim()} 后判空，因此纯空白字符串（如 {@code "   "}）视为未提供。
- *
- * <p>两者同时提供时的优先级由 {@code AbstractPlatformContext#findPlayer} 决定。
- * 真正的"查找玩家 + 发送"由平台上下文内部完成——只有平台侧认识玩家类型；
- * 本 Api 只把平台返回的 {@link PlayerModel} 快照组装成协议响应。
- *
- * <p><b>为什么覆盖了 {@code PLAYER_NOT_FOUND} 的处理路径</b>：
- * 迁移前"目标玩家不存在"返回的是 <b>200 + {@code playerNotFound} 负载</b>，
- * 客户端据此字段判断结果。它不是协议错误，因此本 Api 在调用
- * {@link #requireSuccess} 之前先拦截该结果码，保持既有协议语义不变。
+ * 发送私聊（send_private_msg）。昵称与 UUID 至少提供一项，UUID 优先。平台返回目标不存在时保留旧协议的 200 + playerNotFound。
  */
 public final class SendPrivateMessageApi extends PlatformApi<PrivateMessagePayload, PrivateMessageResponse> {
 

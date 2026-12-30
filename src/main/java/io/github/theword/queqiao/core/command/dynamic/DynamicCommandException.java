@@ -9,25 +9,15 @@ package io.github.theword.queqiao.core.command.dynamic;
  */
 public final class DynamicCommandException extends RuntimeException {
 
-    /**
-     * 失败类别
-     */
+    /** 失败类别 */
     public enum Kind {
-        /**
-         * 请求不合法（名称、结构、数量超限等）
-         */
+        /** 请求不合法（名称、结构、数量超限等） */
         INVALID,
-        /**
-         * 命令名冲突或属于保留名
-         */
+        /** 命令名冲突或属于保留名 */
         CONFLICT,
-        /**
-         * 目标命令不存在
-         */
+        /** 目标命令不存在 */
         NOT_FOUND,
-        /**
-         * 平台不支持或同步 / 持久化失败
-         */
+        /** 平台不支持或同步 / 持久化失败 */
         UNAVAILABLE
     }
 

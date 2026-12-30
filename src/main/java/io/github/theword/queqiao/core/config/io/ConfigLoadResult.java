@@ -5,12 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 一次配置加载的结果
- *
- * <p><b>为什么未知字段留在这里而不是塞进 Runtime</b>：{@code Config} 只保存
- * <b>已注册 ConfigKey</b> 的值。未知字段属于文档层——只有留在文档层，
- * 未来的 {@code config check} 与 {@code config sync} 才知道"哪些字段是未知的"，
- * 也才能按规则（核心未知可删、addons 未知必须保留）分别处理。
+ * 一次配置加载的结果，保留原文档与未知字段信息；Config 只存已注册配置值。
  *
  * @since 0.6.12
  */

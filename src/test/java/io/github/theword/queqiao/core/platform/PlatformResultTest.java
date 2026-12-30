@@ -10,15 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link PlatformResult} 值类型测试
- *
- * <p>锁定两条边界：
- * <ol>
- *     <li>成功时 {@code data} 可为 null（{@link Void} 场景），失败时 {@code data} 恒为 null；</li>
- *     <li>本类型<b>不</b>携带任何协议概念——只有 {@link PlatformResultCode} + message + data。</li>
- * </ol>
- */
+/** 验证可空成功数据、失败数据为空及平台结果的独立协议边界。 */
 class PlatformResultTest {
 
     @Test
@@ -94,9 +86,7 @@ class PlatformResultTest {
                         .contains("UNSUPPORTED"));
     }
 
-    // ------------------------------------------------------------------
     // failure 的合法性不变量
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("failure 不接受 SUCCESS：非法状态必须快速失败")

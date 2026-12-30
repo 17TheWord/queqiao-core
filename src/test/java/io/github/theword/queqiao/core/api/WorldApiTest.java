@@ -20,9 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code get_world_list} / {@code get_world} 协议测试
- */
+/** {@code get_world_list} / {@code get_world} 协议测试 */
 class WorldApiTest {
 
     static {

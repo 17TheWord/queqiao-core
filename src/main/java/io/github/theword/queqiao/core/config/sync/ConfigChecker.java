@@ -12,14 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 配置检查器：<b>只观察，不修改</b>
- *
- * <p><b>输入只有 Schema 与文档，不读 Runtime</b>——检查的是"配置文件与 Schema 是否一致"，
- * 而不是"运行时当前值是什么"。若从 Runtime 判断，缺失字段早已被默认值填掉，
- * 根本无法知道用户文件里到底缺不缺。
- *
- * <p><b>不重复实现类型/取值校验</b>：直接复用 {@link ConfigKey} 的 codec 与 validator
- * （与 Loader 用的是同一套组件），只是把异常转成"问题记录"而不是"加载失败"。
+ * 只读检查 Schema 与原始文档的差异；复用 Key 的 Codec 与 Validator，将失败记录为问题，不修改 Runtime 或文档。
  *
  * @since 0.6.12
  */
@@ -60,9 +53,7 @@ public final class ConfigChecker {
         return new ConfigCheckResult(issues);
     }
 
-    /**
-     * 遍历 Schema：结构、类型、取值、缺失
-     */
+    /** 遍历 Schema：结构、类型、取值、缺失 */
     private void checkKnown(
             ConfigNode node,
             ConfigDocument document,
@@ -122,9 +113,7 @@ public final class ConfigChecker {
         }
     }
 
-    /**
-     * 遍历文档：未知字段与结构问题
-     */
+    /** 遍历文档：未知字段与结构问题 */
     @SuppressWarnings("unchecked")
     private void checkUnknown(
             Map<String, Object> documentMap,

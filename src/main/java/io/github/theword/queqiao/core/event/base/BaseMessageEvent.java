@@ -9,15 +9,11 @@ import com.google.gson.annotations.SerializedName;
  */
 public class BaseMessageEvent extends BaseEvent {
 
-    /**
-     * 消息ID
-     */
+    /** 消息ID */
     @SerializedName("message_id")
     private final String messageId;
 
-    /**
-     * 原始消息内容
-     */
+    /** 平台提供的原始消息表示，格式依赖适配器，可为空。 */
     @SerializedName("raw_message")
     private final String rawMessage;
 

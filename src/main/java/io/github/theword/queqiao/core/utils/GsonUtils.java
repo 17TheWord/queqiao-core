@@ -12,9 +12,7 @@ import java.lang.reflect.Modifier;
  * 可在此统一配置 Gson（如字段排除、命名策略等）。
  */
 public class GsonUtils {
-    /**
-     * 全局 Gson 实例
-     */
+    /** 全局 Gson 实例 */
     private static final Gson INSTANCE = new GsonBuilder().excludeFieldsWithModifiers(Modifier.STATIC, Modifier.TRANSIENT).serializeNulls().create();
 
     /**

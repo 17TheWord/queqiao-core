@@ -23,16 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 /**
- * 服务端游戏文本的翻译补全服务。
- *
- * <p>从指定目录加载 JSON 翻译表（键 → 文本），按翻译键查询并格式化文本。数据以不可变
- * 快照发布，查询无需加锁。它只服务于 QueQiao 自身事件文本的补全，不是通用多语言框架。
- *
- * <p>归属平台：目录取自 {@code AbstractPlatformContext#getDataDirectory()}，
- * Runtime 只按配置调度 {@link #reload(boolean)} / {@link #disable()}。构造不读磁盘。
- *
- * <p>失败分两级：目录无法枚举时保留上一份快照，不清空已有翻译；单个文件不可用时
- * 只跳过该文件，其余文件照常合并。
+ * 平台持有的游戏文本翻译服务，从目录加载 JSON 键值并原子发布不可变快照。构造不读盘；目录枚举失败保留旧快照，单文件错误只跳过该文件。
  *
  * @since 0.6.0
  */
@@ -42,14 +33,10 @@ public class TranslationService {
 
     private final Logger logger;
 
-    /**
-     * 翻译文件所在目录，构造后不再变化。
-     */
+    /** 翻译文件所在目录，构造后不再变化。 */
     private final Path directory;
 
-    /**
-     * 启用状态和翻译映射一起发布，避免读线程看到彼此不匹配的状态。
-     */
+    /** 启用状态和翻译映射一起发布，避免读线程看到彼此不匹配的状态。 */
     private volatile TranslationState state = TranslationState.disabled();
 
     /**
@@ -71,13 +58,7 @@ public class TranslationService {
     }
 
     /**
-     * 按开关重新加载翻译目录并发布新状态。
-     *
-     * <p>{@code enabled == false} 等价于停用，不触碰磁盘。启用时先把全部文件加载到局部
-     * Map 再整体发布，读线程不会看到中间状态；并发 reload / disable 由实例锁串行化。
-     *
-     * <p>目录无法枚举时保留上一份快照；单个文件不可用时只跳过该文件。
-     * 只有成功加载的条目为零时才停用。
+     * 按开关重载翻译并整体发布。关闭时不读盘；目录读取失败保留旧状态，单文件失败跳过，无有效条目时停用。
      *
      * @param enabled 是否启用翻译，对应配置项 {@code enable_translation}
      */
@@ -144,10 +125,7 @@ public class TranslationService {
     }
 
     /**
-     * 读取并解析单个 JSON 翻译文件。文件为 JSON object，值必须为字符串。
-     *
-     * <p>失败被隔离在本方法内：读取失败、解析失败或根节点不是 JSON object 时记日志并返回
-     * 空 Map，调用方据此跳过该文件。单条取值不是字符串时只跳过该条目。
+     * 读取单个 JSON 翻译对象；仅接受字符串值。文件无效返回空 Map，单条非字符串值跳过。
      *
      * @param file 待读取的翻译文件
      * @return 该文件提供的键值对；文件不可用时为空 Map（非 null）
@@ -220,9 +198,7 @@ public class TranslationService {
         }
     }
 
-    /**
-     * 停用翻译服务：发布空状态，不修改任何已发布的 Map。
-     */
+    /** 停用翻译服务：发布空状态，不修改任何已发布的 Map。 */
     public synchronized void disable() {
         publish(TranslationState.disabled());
     }
@@ -233,9 +209,7 @@ public class TranslationService {
         missingKeys.clear();
     }
 
-    /**
-     * 不可变翻译快照。Map 在构造时复制后包装，调用方无法修改已发布状态。
-     */
+    /** 不可变翻译快照。Map 在构造时复制后包装，调用方无法修改已发布状态。 */
     private static final class TranslationState {
         private final boolean enabled;
         private final Map<String, String> translations;

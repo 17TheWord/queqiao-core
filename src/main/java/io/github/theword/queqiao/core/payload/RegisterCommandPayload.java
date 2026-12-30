@@ -3,31 +3,7 @@ package io.github.theword.queqiao.core.payload;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * 注册动态命令负载
- *
- * <p>协议名：{@code register_command}。
- *
- * <p>示例：
- * <pre>{@code
- * {
- *   "api": "register_command",
- *   "data": {
- *     "name": "qqmsg",
- *     "description": "向 QQ 群发送消息",
- *     "listed": true,
- *     "requires_permission": false,
- *     "lifecycle": "session",
- *     "children": [
- *       {
- *         "name": "send",
- *         "arguments": [
- *           { "name": "message", "type": "GREEDY_STRING", "required": true }
- *         ]
- *       }
- *     ]
- *   }
- * }
- * }</pre>
+ * register_command 的注册负载，包含命令树、展示/权限元数据和生命周期。
  *
  * @since 0.9.0
  */

@@ -31,15 +31,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * 服务器状态采集器。
- *
- * <p>生命周期由 {@code QueQiaoRuntime} 管理。全部可变状态（快照缓存、探测目标、
- * 刷新线程池与任务、指标采集器、日志实现）都是实例字段，同一 JVM 中并存的多个
- * Runtime 各自持有独立实例，互不干扰。
- *
- * <p>{@code regex.yml} 的候选位置是 {@code config/QueQiao/} 与 {@code QueQiao/}（相对工作目录），
- * 不经过 {@code AbstractPlatformContext#getDataDirectory()}。{@code server.properties} 则由
- * {@code regex.yml} 的 {@code log_path} 推导出的服务端根目录定位，推导不出时回落到工作目录。
+ * Runtime 独占的服务器状态采集器，管理快照、刷新线程与 Ping 目标。
+ * 通过 config/QueQiao/ 或 QueQiao/ 下 regex.yml 的 log_path 推导服务端目录，失败时使用工作目录。
  */
 public final class ServerStatusCollector {
     private static final int DEFAULT_SERVER_PORT = 25565;
@@ -65,9 +58,7 @@ public final class ServerStatusCollector {
             Paths.get(BaseConstant.MODULE_NAME, REGEX_CONFIG_FILE)
     };
 
-    /**
-     * 无状态的 Ping 客户端，可安全地在所有实例间共享
-     */
+    /** 无状态的 Ping 客户端，可安全地在所有实例间共享 */
     private static final MinecraftPingClient PING_CLIENT = new MinecraftPingClient();
 
     /** 刷新调度器缺席时（尚未启动或已停止）的同步回退缓存有效期。 */
@@ -81,9 +72,7 @@ public final class ServerStatusCollector {
      */
     private final Supplier<String> serverTypeSupplier;
 
-    /**
-     * 服务端版本提供者，语义同 {@link #serverTypeSupplier}
-     */
+    /** 服务端版本提供者，语义同 {@link #serverTypeSupplier} */
     private final Supplier<String> serverVersionSupplier;
 
     /**
@@ -161,9 +150,7 @@ public final class ServerStatusCollector {
         }
     }
 
-    /**
-     * 启动状态快照定时采集。Runtime 启动完成后调用；重复调用只重设现有任务。
-     */
+    /** 启动状态快照定时采集。Runtime 启动完成后调用；重复调用只重设现有任务。 */
     public void startRefreshScheduler(int intervalSeconds) {
         synchronized (lifecycleLock) {
             refreshIntervalSeconds = Math.max(MIN_REFRESH_INTERVAL_SECONDS, intervalSeconds);
@@ -234,9 +221,7 @@ public final class ServerStatusCollector {
         }
     }
 
-    /**
-     * 重新解析工作目录下的 {@code server.properties} 并刷新探测目标。
-     */
+    /** 重新解析工作目录下的 {@code server.properties} 并刷新探测目标。 */
     public void initPingTarget() {
         Path workingDirectory = Paths.get("").toAbsolutePath().normalize();
         Path serverPropertiesPath = resolveServerPropertiesPath(workingDirectory);
@@ -411,7 +396,7 @@ public final class ServerStatusCollector {
             snapshotWaiter.result.completeExceptionally(
                     new java.util.concurrent.CancellationException("Ping target changed"));
             snapshotWaiter = new SnapshotWaiter(replacement);
-            // 目标变化后立即刷新，不等待原来的周期；旧刷新结果会因 target version 不匹配而被丢弃。
+            // 安排立即刷新，旧目标的采集结果按代次丢弃。
             if (refreshExecutor != null && !refreshExecutor.isShutdown()) {
                 scheduleRefreshLocked(0L);
             }
@@ -437,11 +422,7 @@ public final class ServerStatusCollector {
     }
 
     /**
-     * 返回最近一次定时采集的完整状态快照。
-     *
-     * <p>定时采集在运行时，此方法不执行网络 Ping 或系统指标采集，只读取已发布的快照；
-     * 只有首次采集尚未完成时，调用方才等待共享的首轮结果，等待有明确上限。
-     * 采集器尚未启动（未调用 {@link #startRefreshScheduler(int)}）时保留同步采集回退。
+     * 通常读取后台已发布快照；初次采集、缓存失效或等待失败时可能在调用线程采集本地指标。未启动调度器时同步回退。
      *
      * @return 状态快照模型
      */

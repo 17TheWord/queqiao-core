@@ -1,10 +1,7 @@
 package io.github.theword.queqiao.core.config.io;
 
 /**
- * 配置文件状态
- *
- * <p><b>必须严格区分这四种状态</b>——把 {@link #EMPTY} 与 {@link #INVALID} 混为一谈，
- * 会导致"用户配置文件语法写错 → 被当成空配置 → 用默认值覆盖原文件"这类数据丢失问题。
+ * 区分缺失、空、有效及非法配置。非法文件不得当成空配置覆盖。
  *
  * @since 0.6.11
  */
@@ -17,12 +14,7 @@ public enum ConfigFileState {
      */
     MISSING,
 
-    /**
-     * 文件存在但没有有效内容（空文件，或只有注释与空白）
-     *
-     * <p>处理：视为合法的空配置 → 使用默认值。
-     * <b>不与 {@link #INVALID} 混淆</b>。
-     */
+    /** 文件解析结果为空（空白、仅注释或显式 YAML null）；使用默认值。 */
     EMPTY,
 
     /**
@@ -32,11 +24,6 @@ public enum ConfigFileState {
      */
     VALID,
 
-    /**
-     * YAML 语法错误、结构错误、或根节点不是 Map
-     *
-     * <p>处理：<b>ERROR 日志 + 原文件保持不动</b>；
-     * 绝不把 INVALID 当成 EMPTY，绝不用默认值重新生成并覆盖原文件。
-     */
+    /** 读取/解析错误或非 Map 的非空根节点；拒绝加载，保留原文件。 */
     INVALID
 }

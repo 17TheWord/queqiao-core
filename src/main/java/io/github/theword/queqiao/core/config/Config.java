@@ -17,34 +17,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
- * 配置运行时值存储
- *
- * <p><b>职责边界</b>：本类<b>只</b>负责把 Schema 中定义的
- * {@link ConfigKey} 变成一个可靠、类型安全、隔离良好的 Runtime Value Store。
- * <b>不</b>包含 YAML 解析、文件读写、同步、命令、热加载——那些分别属于
- * {@code ConfigLoader}、{@code ConfigWriter}、{@code ConfigSynchronizer} 与命令层。
- *
- * <pre>
- * Config = Runtime Value Store   ← 本类
- * ConfigLoader  = YAML → Runtime
- * ConfigWriter  = Runtime → YAML
- * ConfigRegistry= Schema
- * </pre>
- *
- * <p><b>关键不变量</b>：
- * <ul>
- *     <li><b>不暴露可变值引用</b>：{@code get} 与 {@code set} 都经 {@link ConfigCodec#copy(Object)}，
- *         外部无法通过 {@code config.get(listKey).add(...)} 绕过校验直接改内部状态；</li>
- *     <li><b>{@code set} 失败不污染旧值</b>：先解析校验，全部通过后才写入；</li>
- *     <li><b>{@code load} 原子替换</b>：全部转换校验成功后才一次性替换状态，失败时保持原状态；</li>
- *     <li><b>Key 归属校验</b>：{@code ConfigKey} 以对象身份标识，使用其它 Registry 的 Key 会抛异常；</li>
- *     <li><b>不修改 ConfigKey</b>：Schema 不可变，运行时状态可变，二者严格分离；</li>
- *     <li><b>{@code set} 不落盘</b>：持久化由 Phase 5 的 Writer 负责，避免批量修改产生多次 I/O。</li>
- * </ul>
- *
- * <p><b>并发</b>：状态是不可变快照，持有在 {@link AtomicReference} 中。
- * {@code get} 无锁读取；{@code set}/{@code reset}/{@code load} 用 CAS 替换整份状态，
- * 因此读操作不会看到"半加载"状态。
+ * 类型安全的运行时配置值存储，不负责文件读写。Key 必须属于本 Registry；值通过 Codec 复制，状态原子发布。
+ * set/reset 使用 CAS，load 校验整份文档后整体替换，失败保留旧状态；set 不自动落盘。
  *
  * @since 0.6.12
  */
@@ -66,9 +40,7 @@ public final class Config {
         this.stateRef = new AtomicReference<>(new State(Collections.<ConfigKey<?>, ValueEntry>emptyMap()));
     }
 
-    // ------------------------------------------------------------------
     // 读取
-    // ------------------------------------------------------------------
 
     /**
      * 读取生效值
@@ -91,10 +63,7 @@ public final class Config {
     }
 
     /**
-     * 判断用户配置中是否<b>显式存在</b>该字段
-     *
-     * <p>与 {@link #get(ConfigKey)} 语义严格区分：缺失字段的 {@code get} 返回默认值，
-     * 但 {@code contains} 返回 false。
+     * 判断字段是否由用户显式提供；缺失时 get 仍返回默认值。
      *
      * @param key 配置项
      * @return true 表示值来源于用户配置
@@ -106,10 +75,7 @@ public final class Config {
     }
 
     /**
-     * 判断当前值是否<b>来源于默认值</b>
-     *
-     * <p><b>不是</b>简单的 {@code value.equals(defaultValue)}：
-     * 用户显式写了与默认值相同的值，仍然属于 {@code USER}，本方法返回 false。
+     * 判断值是否来自默认值，而非比较值是否等于默认值。
      *
      * @param key 配置项
      * @return true 表示值来源于默认值
@@ -120,17 +86,10 @@ public final class Config {
         return entry == null || entry.source == ConfigValueSource.DEFAULT;
     }
 
-    // ------------------------------------------------------------------
     // 修改
-    // ------------------------------------------------------------------
 
     /**
-     * 设置运行时值
-     *
-     * <p>流程：<b>归属校验 → codec 解析（类型一致性）→ validator → copy → 写入</b>。
-     * 任何一步失败都抛 {@link ConfigValidationException}，且<b>旧值保持不变</b>。
-     *
-     * <p><b>不会自动落盘</b>——持久化由调用方显式触发（未来命令层 {@code set → save}）。
+     * 按 Key 归属、Codec 与 Validator 校验后保存值；失败保留旧值，不自动落盘。
      *
      * @param key   配置项
      * @param value 新值
@@ -145,11 +104,7 @@ public final class Config {
     }
 
     /**
-     * 恢复为默认值
-     *
-     * <p>结果与"用户配置中不存在该字段"一致：{@code get} 返回默认值副本，
-     * {@code contains} 为 false，{@code isDefault} 为 true。
-     * 每次 reset 都经 codec 复制，因此多次 reset 得到的可变默认值互不影响。
+     * 恢复默认值副本及 DEFAULT 来源，contains 返回 false。
      *
      * @param key 配置项
      * @param <T> 值类型
@@ -160,22 +115,10 @@ public final class Config {
         update(entries -> entries.put(key, new ValueEntry(defaultValue, ConfigValueSource.DEFAULT)));
     }
 
-    // ------------------------------------------------------------------
     // 批量加载（原子）
-    // ------------------------------------------------------------------
 
     /**
-     * 用一份<b>已解析</b>的配置文档原子替换运行时状态
-     *
-     * <p><b>YAML 解析不在这里</b>：由 {@code ConfigFileReader} 负责把文件解析成
-     * {@code Map<String, Object>}（或 {@link ConfigDocument}）后调用本方法。
-     *
-     * <p><b>原子性</b>：先对全部已注册的 Key 完成"取值 → codec 解析 → validator"，
-     * 全部成功后才一次性替换状态；任何一项失败都会抛异常并<b>保持 load 之前的状态</b>，
-     * 绝不会出现"一半新一半旧"。
-     *
-     * <p><b>缺失即默认</b>：文档中没有的字段不算错误，记为
-     * {@link ConfigValueSource#DEFAULT}；只有"存在但类型错误 / 校验失败"才是配置错误。
+     * 从已解析文档整体加载配置。缺失字段使用默认值，存在但非法的字段使本次加载失败并保留旧状态。
      *
      * @param document 已解析的配置文档，可为 null（等价于空文档）
      * @throws ConfigValidationException 存在类型错误或校验失败的字段
@@ -233,18 +176,9 @@ public final class Config {
         return new ConfigSnapshot(values, userKeys);
     }
 
-    // ------------------------------------------------------------------
     // 内部实现
-    // ------------------------------------------------------------------
 
-    /**
-     * 为一个 Key 构建值条目
-     *
-     * <p><b>null 的统一语义</b>：字段<b>缺失</b> → 默认值；字段<b>存在但值为 null</b> →
-     * 视为无效配置（非 Optional 配置项不接受 null）。该规则集中在这里，
-     * 不让各 codec 各自决定（避免出现 BooleanCodec 认为 null=false、
-     * StringCodec 认为 null="" 这类隐式行为）。
-     */
+    /** 为 Key 构建值条目：缺失使用默认值；显式 null 不接受。 */
     private <T> ValueEntry buildEntry(ConfigKey<T> key, ConfigDocument document) {
         if (!document.has(key.getPath())) {
             return new ValueEntry(key.defaultValue(), ConfigValueSource.DEFAULT);
@@ -261,21 +195,14 @@ public final class Config {
         return new ValueEntry(key.getCodec().copy(normalized), ConfigValueSource.USER);
     }
 
-    /**
-     * codec 解析（类型一致性）+ validator 校验；任何失败都抛异常且不改状态
-     */
+    /** codec 解析（类型一致性）+ validator 校验；任何失败都抛异常且不改状态 */
     private <T> T normalizeAndValidate(ConfigKey<T> key, T value) {
         T normalized = key.getCodec().read(key.getPath(), value);
         key.validate(normalized);
         return normalized;
     }
 
-    /**
-     * 校验 Key 是否属于本 Runtime 使用的 Registry
-     *
-     * <p>{@code ConfigKey} 以<b>对象身份</b>标识，因此这里用 {@code ==} 比较：
-     * 其它 Registry 中 path 相同的 Key 会被拒绝，避免跨 Runtime 污染。
-     */
+    /** 按对象身份校验 Key 属于当前 Registry，不支持仅路径相同的其他 Key。 */
     private void requireRegistered(ConfigKey<?> key) {
         if (key == null) {
             throw new IllegalArgumentException("配置项不能为 null");
@@ -285,9 +212,7 @@ public final class Config {
         }
     }
 
-    /**
-     * CAS 替换状态（无锁）
-     */
+    /** CAS 替换状态（无锁） */
     private void update(Consumer<Map<ConfigKey<?>, ValueEntry>> mutator) {
         while (true) {
             State current = stateRef.get();
@@ -317,9 +242,7 @@ public final class Config {
         return result;
     }
 
-    /**
-     * 不可变运行时状态
-     */
+    /** 不可变运行时状态 */
     private static final class State {
 
         private final Map<ConfigKey<?>, ValueEntry> entries;
@@ -329,9 +252,7 @@ public final class Config {
         }
     }
 
-    /**
-     * 单个配置项的值条目
-     */
+    /** 单个配置项的值条目 */
     private static final class ValueEntry {
 
         private final Object value;

@@ -19,19 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link WsClient} 停止后的消息与连接语义
- *
- * <p>覆盖两个只在竞态下才会出现、但后果明确的行为：
- * <ol>
- *     <li>停止后仍有迟到帧到达时，不得进入协议处理；</li>
- *     <li>停止与 {@code super.reconnect()} 并发时连接可能仍然建立成功，
- *         此时 {@code onOpen} 必须主动丢弃该连接（{@code generation} 拦不住已开始的重连）。</li>
- * </ol>
- *
- * <p>这里不启动真实 socket：{@code onOpen} / {@code onMessage} 都是库的公开回调，
- * 直接调用即可确定性地复现"竞态发生后的状态"，避免用线程调度去赌时序。
- */
+/** 验证停止后迟到消息不派发，迟到连接不保留。 */
 class WsClientStopTest {
 
     static {

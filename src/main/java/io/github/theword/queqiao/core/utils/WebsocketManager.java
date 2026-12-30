@@ -25,58 +25,22 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
- * WebSocket 生命周期管理器
- *
- * <p>所有权模型（单向、不允许跨层 shutdown）：
- * <pre>
- * WebsocketManager
- *     owns  →  reconnectScheduler（共享重连调度器）
- * WsClient
- *     owns  →  reconnectFuture / generation / retry state / reconnectInProgress
- * Java-WebSocket
- *     owns  →  socket / read thread / write thread / connectionLostChecker
- * </pre>
- *
- * <p>调度器在构造阶段创建（{@link ScheduledThreadPoolExecutor} 的 core 线程在首次提交任务时才启动，
- * 因此即使未启用 Client 也无实际线程开销），只在 {@link #stop(int, String)} 这一永久销毁路径
- * 关闭；{@code stopClients()} / {@code restartClients()} / {@link #suspend()} / {@link #restart(Config)}
- * 绝不触碰它。
+ * WebSocket 生命周期管理器，独占共享重连调度器。Client 拥有重连任务与代次；底层连接由 Java-WebSocket 管理。仅永久 stop 销毁调度器，暂停和重启保留。
  *
  * @since 0.6.11
  */
 public class WebsocketManager {
 
-    /**
-     * 共享重连调度器核心线程数
-     *
-     * <p>取 2 而非 1：{@code WebSocketClient.reconnect()} 内部会走 {@code reset() → closeBlocking()}，
-     * 而 {@code closeBlocking()} 没有超时。单 worker 会被一个卡住的 Client 拖住，
-     * 导致其它 Client 的重连全部停滞。
-     */
+    /** 重连调度器核心线程数。使用两个 worker，避免单个阻塞重连拖住全部客户端。 */
     private static final int RECONNECT_SCHEDULER_CORE_POOL_SIZE = 2;
 
-    /**
-     * 正常关闭使用的关闭码
-     */
+    /** 正常关闭使用的关闭码 */
     private static final int CLOSE_CODE_NORMAL = 1000;
 
-    /**
-     * 重连调度器线程名前缀
-     */
+    /** 重连调度器线程名前缀 */
     private static final String RECONNECT_THREAD_NAME_PREFIX = "QueQiao-WebSocket-Reconnect-";
 
-    /**
-     * 停止 WebSocket Server 时等待 selector 线程退出的上限（毫秒）
-     *
-     * <p>Java-WebSocket 的 {@code stop(timeout, closeMessage)} 内部是
-     * {@code selectorthread.join(timeout)}，<b>传 0 等于无限等待</b>。而 selector 线程
-     * 可能阻塞在缓冲区等待或同步回调里，此时"等它退出"会变成死锁：主线程等 selector，
-     * selector 等主线程。
-     *
-     * <p>正常关闭时该线程会在 {@code isclosed} 后的 5 次 5ms 轮询内退出（约 25ms），
-     * 1 秒是它的 40 倍，足够吸收调度抖动；超时后由 {@link WsServer#stopBounded(int, String)}
-     * 补一次中断，避免线程卡住导致端口一直处于监听状态。
-     */
+    /** 首次等待 selector 线程退出的预算（毫秒），避免无限 join；超时后 stopBounded 另有中断宽限时间。 */
     private static final int SERVER_STOP_JOIN_TIMEOUT_MILLIS = 1_000;
 
     private final Object lifecycleLock = new Object();
@@ -85,23 +49,10 @@ public class WebsocketManager {
     private final Logger logger;
     private final Gson gson;
 
-    /**
-     * 协议分发入口，由 QueQiaoRuntime 创建并注入
-     *
-     * <p>所有 Client 与 Server 共用同一实例：该对象构造后不可变、无每请求状态，
-     * 可安全并发使用。详见 {@link HandleProtocolMessage}。
-     */
+    /** Runtime 注入并由所有 Client 与 Server 共用的协议分发入口。 */
     private final HandleProtocolMessage handleProtocolMessage;
 
-    /**
-     * 当前配置快照
-     *
-     * <p>由 {@code QueQiaoRuntime} 注入；reload 时通过 {@link #restart(Config)} 整体替换。
-     * 标记 {@code volatile}：reload 线程写入，WebSocket 读写线程与游戏线程读取。
-     *
-     * <p>配置与 Runtime 作用域辅助能力均由外部注入，
-     * 因此可以脱离全局上下文独立构造与测试。
-     */
+    /** 当前 Config 引用；restart 可替换，volatile 保证跨线程可见。 */
     private volatile Config config;
 
     /**
@@ -112,19 +63,13 @@ public class WebsocketManager {
      */
     private final RuntimeUtils utils;
 
-    /**
-     * 共享重连调度器：本 Manager 独占持有，Client 只使用不销毁
-     */
+    /** 共享重连调度器：本 Manager 独占持有，Client 只使用不销毁 */
     private final ScheduledThreadPoolExecutor reconnectScheduler;
 
-    /**
-     * 是否已启动（保证 {@link #start()} 幂等）
-     */
+    /** 是否已启动（保证 {@link #start()} 幂等） */
     private boolean started = false;
 
-    /**
-     * 是否已永久销毁（保证 {@link #stop(int, String)} 幂等）
-     */
+    /** 是否已永久销毁（保证 {@link #stop(int, String)} 幂等） */
     private boolean destroyed = false;
 
     /**
@@ -135,17 +80,10 @@ public class WebsocketManager {
      */
     private volatile Consumer<String> connectionCloseListener;
 
-    /**
-     * 是否暂缓通知连接关闭（停止 / 重启连接期间）
-     *
-     * <p>停止连接时调用方可能正持有 {@code lifecycleLock} 等待 selector 线程退出；
-     * 若 onClose 回调直接同步平台会与等待方互锁。因此期间先入队，停止结束后由调用线程补发。
-     */
+    /** 停止/重启期间暂缓连接关闭通知，避免等待 selector 时回调同步平台造成互锁。 */
     private volatile boolean deferConnectionCloseNotifications = false;
 
-    /**
-     * 暂缓期间的连接关闭标识队列
-     */
+    /** 暂缓期间的连接关闭标识队列 */
     private final java.util.concurrent.ConcurrentLinkedQueue<String> deferredConnectionCloseIds =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -181,16 +119,12 @@ public class WebsocketManager {
         }
     }
 
-    /**
-     * 停止连接前暂缓关闭通知
-     */
+    /** 停止连接前暂缓关闭通知 */
     private void beginDeferConnectionCloseNotifications() {
         this.deferConnectionCloseNotifications = true;
     }
 
-    /**
-     * 补发暂缓的连接关闭通知并恢复直接通知
-     */
+    /** 补发暂缓的连接关闭通知并恢复直接通知 */
     private void drainDeferredConnectionCloseNotifications() {
         try {
             String connectionId;
@@ -220,8 +154,7 @@ public class WebsocketManager {
         this.logger = logger;
         this.gson = gson;
         this.utils = Objects.requireNonNull(utils, "utils");
-        // 内部不变量：这些依赖由 QueQiaoRuntime 注入，为 null 属接线缺陷。
-        // 快速失败，避免在 stop() 中途（客户端已全部停止、调度器尚未关闭）才抛 NPE。
+        // 装配时检查必需依赖。
         this.handleProtocolMessage = Objects.requireNonNull(handleProtocolMessage, "handleProtocolMessage");
         this.config = Objects.requireNonNull(config, "config");
         this.wsClientList = new ArrayList<>();
@@ -351,7 +284,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 构造 URL 错误提示（已脱敏）
+     * 构造 URL 错误提示（遮蔽 query 与 userinfo）
      *
      * @param websocketUrl 原始 URL
      * @return 可直接返回给命令执行者的文本
@@ -362,15 +295,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 停止所有 Client
-     *
-     * <p>只停止 Client，<b>绝不</b>关闭共享调度器。
-     *
-     * <p>{@code reason} 是<b>纯文本</b>关闭原因，直接透传给底层；
-     * 给命令执行者的提示另行用 {@link Tool#format} 插值。
-     * 此前这里把 {@code {}} 模板直接交给 {@code String.format}，
-     * 由于该字符串不含 {@code %s}，{@code String.format} 会原样返回、参数被静默忽略，
-     * 导致<b>关闭帧的原因里带着字面 {@code {}}</b>。
+     * 停止全部 Client 并禁止重连，保留共享调度器。reason 为直接发送的纯文本关闭原因。
      *
      * @param code            关闭码
      * @param reason          关闭原因（纯文本，不作为格式模板使用）
@@ -384,19 +309,7 @@ public class WebsocketManager {
         messages.add(WebsocketConstantMessage.Client.CLEAR_WEBSOCKET_CLIENT_LIST);
     }
 
-    /**
-     * 按新配置重建所有 Client
-     *
-     * <p><b>语义：先停全部旧连接，再按新配置逐个尽力启动。</b>
-     * 单个 endpoint 失败不影响其它 endpoint；最终 {@code wsClientList} 只包含
-     * <b>成功启动</b>的客户端，失败项均有日志——最终状态可预测。
-     *
-     * <p><b>有意不做回滚</b>：回滚需要保留旧连接直到新连接全部就绪，
-     * 而旧连接是用<b>旧配置</b>（可能已变更的地址 / 凭据）建立的，
-     * 保留它会让系统停在"用旧配置运行、却声称已重载完成"的状态，比
-     * "部分启动 + 明确日志"更难排查；实现回滚还需双份连接共存与原子切换，复杂度与收益不成比例。
-     *
-     */
+    /** 先停止旧 Client，再按新配置逐个尝试启动，失败记录日志且不回滚旧配置；启动不等于已握手。 */
     private void restartClients(List<String> messages) {
         messages.add(WebsocketConstantMessage.Client.RELOADING);
         stopClients(CLOSE_CODE_NORMAL, WebsocketConstantMessage.CLOSE_BY_RELOAD, messages);
@@ -431,15 +344,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 服务端级异常回调（{@code onError(null, ...)}）
-     *
-     * <p><b>只记录，不清理引用</b>：Java-WebSocket 的服务端级异常回调（bind 失败、
-     * selector 级错误）<b>不等于</b> selector 线程已经退出，也不等于监听 Socket 已经释放。
-     * 若在这里清空引用，后续 restart 会误以为"没有旧 Server"，在端口仍被占用时 bind
-     * 一个新实例——结果是既没有服务，又失去了对旧实例的跟踪。
-     *
-     * <p>引用的清理只由 {@link #stopServer(List, String)} 在 {@code stopBounded()}
-     * 明确确认终止后进行。
+     * 服务端级异常只记录，不摘除引用；异常并不证明 selector 已退出或端口已释放。
      *
      * @param failedServer 报告异常的服务端实例
      */
@@ -449,20 +354,12 @@ public class WebsocketManager {
     }
 
     /**
-     * 停止 WebSocket Server
-     *
-     * <p><b>有界等待 + 中断兜底</b>：绝不使用 {@code stop(0, ...)}（等于无限等待 selector
-     * 线程），也不假设 {@code stop(timeout)} 已经关闭监听端口——ServerSocketChannel 是在
-     * selector 线程退出时才关闭的。具体策略见 {@link WsServer#stopBounded(int, String)}。
-     *
-     * <p><b>停止未确认时保留引用</b>：只有确认 selector 线程退出后才清空 {@code wsServer}。
-     * 否则旧实例会失去跟踪（既无法再停止、也无法判断端口是否仍被占用），
-     * 而调用方会误以为端口已释放并继续 bind。
+     * 有界等待并尝试中断 selector。仅确认线程退出后清除 Server 引用，否则保留供后续停止。
      *
      * @param messages 进度消息收集器
      * @param reason   关闭原因
      * @return true 表示没有 Server，或已确认 selector 线程退出（端口已释放）；
-     *         false 表示已中断但仍未确认线程退出，<b>引用被保留</b>，端口可能仍在监听
+     * false 表示已中断但仍未确认线程退出，<b>引用被保留</b>，端口可能仍在监听
      */
     private boolean stopServer(List<String> messages, String reason) {
         WsServer current = wsServer;
@@ -487,14 +384,7 @@ public class WebsocketManager {
         return true;
     }
 
-    /**
-     * 按新配置重建 Server
-     *
-     * <p><b>旧 Server 未确认停止时不启动新 Server</b>：此时监听端口可能仍被旧实例占用，
-     * 直接 bind 只会异步失败（{@code onError} → 清空引用），结果既没有服务、
-     * 又失去了对旧实例的跟踪。这里改为保留旧实例、明确报告失败，并让下一次
-     * {@code restart()} / {@code stop()} 再次尝试停止它。
-     */
+    /** 按新配置重建 Server；旧实例未确认终止时不启动新实例，保留引用并报告失败。 */
     private void restartServer(List<String> messages) {
         if (!stopServer(messages, WebsocketConstantMessage.Server.RELOADING)) {
             messages.add(WebsocketConstantMessage.Server.RESTART_SKIPPED);
@@ -507,12 +397,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 启动（幂等）
-     *
-     * <p>重复调用不会创建第二套 Client，也不会创建第二个调度器。
-     *
-     * <p><b>不回执</b>：本方法只负责执行生命周期操作与记录日志。
-     * WebsocketManager <b>不知道</b>命令上下文的存在，返回的进度消息由调用方决定如何处理。
+     * 幂等启动，不重复创建 Client 或调度器；返回进度消息供调用方展示。
      *
      * @return 本应展示给用户的进度消息，按发生顺序排列
      */
@@ -524,8 +409,7 @@ public class WebsocketManager {
                 return messages;
             }
             if (started) {
-                // 上次 Server 启动失败时引用会被保留（异常回调不再清引用）：只有确认其
-                // selector 线程已退出（与 stopBounded 同一判据）才清理，然后允许重试绑定。
+                // 确认旧 selector 已退出后才清除引用并允许重新绑定。
                 if (wsServer != null && wsServer.isTerminated()) {
                     stopServer(messages, WebsocketConstantMessage.Server.STALE_SERVER_CLEANED);
                 }
@@ -549,14 +433,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 永久停止（幂等）
-     *
-     * <p>这是唯一会销毁共享调度器的路径。
-     *
-     * <p>若上一次停止未能确认 Server 终止（引用被保留），重复调用本方法会<b>再次尝试</b>
-     * 停止它——否则旧实例与监听端口会永久失联。
-     *
-     * <p><b>不回执</b>：见 {@link #start()}。
+     * 永久停止并销毁共享调度器。若上次未确认 Server 终止，再次调用会重试停止。
      *
      * @param code   关闭码
      * @param reason 关闭原因
@@ -567,19 +444,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 永久停止，并返回"WebSocket Server 是否确认终止"的明确结果
-     *
-     * <p>与 {@link #stop(int, String)} 的差别只在返回值：{@code stop} 的进度消息里
-     * 虽然带有超时提示，但调用方只能靠解析文本判断成败。需要据此上报关闭结果的
-     * 调用方（例如 {@code QueQiaoRuntime#shutdownResources()}）应使用本方法。
-     *
-     * <p><b>对 WebSocket Client 的语义</b>：只发出停止请求并禁止后续自动重连
-     * （{@code WsClient#stopWithoutReconnect} → {@code close(code, reason)}），
-     * <b>不等待</b>对端关闭握手完成，也不确认底层连接已完全释放。
-     * 因此返回值中的"成功"只覆盖 Server 侧。
-     *
-     * <p><b>停止未确认时不会丢弃引用</b>：{@code wsServer} 仍被保留，
-     * 因此重复调用本方法会再次尝试停止旧实例（见 {@link #stopServer(List, String)}）。
+     * 永久停止并报告 Server 是否确认终止。Client 只发出关闭请求并禁止重连，不等待握手完成；Server 未确认终止时保留引用供重试。
      *
      * @param code   关闭码
      * @param reason 关闭原因
@@ -607,15 +472,7 @@ public class WebsocketManager {
         }
     }
 
-    /**
-     * 停止结果
-     *
-     * <p>只表达"这一次停止操作观察到的状态"，不承担历史实例管理：
-     * 失败时旧 Server 引用仍留在 Manager 内，由下一次 {@code stop} / {@code restart} 重试。
-     *
-     * <p><b>范围限定</b>：本结果只描述 WebSocket <b>Server</b>，
-     * 不描述 WebSocket Client（Client 是异步关闭，见 {@link #stopWithResult(int, String)}）。
-     */
+    /** 本次停止观察到的 Server 状态与进度消息，不包含异步关闭的 Client 状态。 */
     public static final class StopResult {
 
         private final boolean serverStopped;
@@ -627,10 +484,7 @@ public class WebsocketManager {
         }
 
         /**
-         * WebSocket Server 是否不存在或已确认终止（selector 线程已退出）
-         *
-         * <p>只覆盖 Server：<b>不</b>表示所有 WebSocket Client 已完成关闭，
-         * 也不表示它们的关闭握手已经结束。
+         * Server 不存在或 selector 已退出；不代表全部 Client 已关闭。
          *
          * @return true 表示没有 Server，或已确认 selector 线程退出（端口已释放）
          */
@@ -647,23 +501,8 @@ public class WebsocketManager {
     }
 
     /**
-     * 临时暂停所有 endpoint（幂等，不销毁共享调度器）
-     *
-     * <p>与 {@link #stop(int, String)} 的区别：本方法只停止 Client 与 Server，
-     * <b>保留</b> Manager 实例、配置能力与共享重连调度器，因此可以在配置切换过程中
-     * "先停止接入 → 换掉依赖配置的组件 → 再按新配置重启"。
-     *
-     * <p>暂停期间不会有新的协议请求进入 Runtime。调用方必须在流程结束后调用
-     * {@link #restart(Config)} 恢复（即使中间步骤失败），否则 WebSocket 会一直停服。
-     *
-     * <p><b>停止是"有界"的</b>：最多等待 {@link #SERVER_STOP_JOIN_TIMEOUT_MILLIS} 毫秒，
-     * 超时后由 {@link WsServer#stopBounded(int, String)} 中断 selector 线程。
-     * 超时不会抛出异常——调用方应继续执行后续步骤（例如强制中止 RCON），
-     * 正是那些步骤能让阻塞在协议回调里的工作线程退出。超时信息会作为一条进度消息返回，
-     * 不会静默吞掉。
-     *
-     * <p>本方法<b>不会</b>设置 {@code destroyed} 标记，也不关闭 {@code reconnectScheduler}——
-     * 那两件事只属于 {@link #stop(int, String)} 这条永久销毁路径。
+     * 暂停 endpoint 并关闭分发门控，保留 Manager 与共享调度器；已进入的请求不等待完成。Server 停止使用首次等待预算与额外中断宽限，超时返回进度消息。
+     * 调用方应在 finally 中尝试 restart。
      *
      * @return 本应展示给用户的进度消息，按发生顺序排列
      */
@@ -690,12 +529,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 重载（保留共享调度器）
-     *
-     * <p>先替换配置快照，再按新配置重建 Client 与 Server。
-     * 不允许 stop scheduler 后再复用已关闭的 scheduler。
-     *
-     * <p><b>不回执</b>：见 {@link #start()}。
+     * 替换配置并尝试重建 Client 和 Server，保留共享调度器。
      *
      * @param newConfig 新的配置快照（由 QueQiaoRuntime 在 reload 时加载）
      * @return 本应展示给用户的进度消息，按发生顺序排列
@@ -722,9 +556,7 @@ public class WebsocketManager {
         }
     }
 
-    /**
-     * 关闭共享重连调度器
-     */
+    /** 关闭共享重连调度器 */
     private void shutdownReconnectScheduler() {
         if (this.reconnectScheduler.isShutdown()) {
             return;
@@ -734,25 +566,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 分发事件到所有接收方
-     *
-     * <p><b>生命周期门控</b>：只接受"全局启用 + Manager 已启动且未销毁"时发起的事件。
-     * 全局开关（{@code ConfigKeys.ENABLE}）、生命周期状态与接收方快照在同一个
-     * {@link #lifecycleLock} 临界区内确定，因此 {@link #suspend()} /
-     * {@link #stop(int, String)} / {@link #restart(Config)} 与发送请求有明确的先后关系：
-     * <ul>
-     *     <li>发送先拿到锁并通过检查 → 该事件视为在停止之前已被接受，允许继续完成；</li>
-     *     <li>停止先拿到锁并完成状态切换 → 之后到达的发送请求一律被拒绝。</li>
-     * </ul>
-     * 本方法<b>不等待</b>已接受的发送完成，因此 {@code stop()} 返回不代表此前的事件都已发送完毕。
-     *
-     * <p>线程模型：序列化与分发都在<b>调用线程</b>上同步完成。
-     * 这是有意为之——实测单次事件序列化约 1~2.3 µs，每 tick 100 个事件仅占
-     * 50 ms tick 预算的 0.5% 左右；而改为异步会引入"队列溢出如何处理"与
-     * "同一连接内事件乱序/丢失"两个更难接受的问题。
-     *
-     * <p>低成本守卫：先取接收方快照，若既无 Client 也无 Server，直接返回，
-     * 不做无意义的序列化。
+     * 在调用线程同步分发事件。启用状态、生命周期及接收方快照在同一临界区读取；已接受的发送在锁外执行，停止不等待其完成。无接收方时不序列化。
      *
      * @param event 事件
      */
@@ -760,9 +574,7 @@ public class WebsocketManager {
         List<WsClient> wsClientSnapshot;
         WsServer wsServerSnapshot;
         synchronized (lifecycleLock) {
-            // 全局开关必须与生命周期状态、接收方快照在同一临界区确定：
-            // 若在锁外读取，reload 期间可能先读到旧配置的 enable=true，随后被挂起，
-            // 等配置已改为 false 且 restart() 恢复 started 之后再进锁，事件就会穿过门控。
+            // 全局开关、生命周期与接收方快照必须在同一临界区读取。
             if (!this.config.get(ConfigKeys.ENABLE) || !started || destroyed) {
                 utils.debugLog("WebsocketManager 未启用、未启动或已销毁，事件未分发");
                 return;
@@ -784,11 +596,7 @@ public class WebsocketManager {
     }
 
     /**
-     * 向单个 Client 发送事件
-     *
-     * <p><b>{@code isOpen()} 只是优化判断，不是线程安全保证</b>：
-     * 检查与发送之间连接可能刚好关闭（TOCTOU），
-     * 因此下面的异常捕获<b>必须保留</b>——不要因为"已经判过 isOpen 了"而删除它。
+     * 向单个 Client 发送事件。isOpen 检查与发送之间仍可能断开，必须处理发送异常。
      *
      * @param wsClient 客户端
      * @param json     已序列化的事件

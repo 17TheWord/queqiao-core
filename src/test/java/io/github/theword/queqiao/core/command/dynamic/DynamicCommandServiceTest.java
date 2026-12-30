@@ -19,9 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 动态命令服务与持久化测试
- */
+/** 动态命令服务与持久化测试 */
 class DynamicCommandServiceTest {
 
     static {

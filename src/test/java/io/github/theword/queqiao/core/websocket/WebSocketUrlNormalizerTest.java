@@ -10,13 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link WebSocketUrlNormalizer} 单元测试
- *
- * <p>回归目标：合法 URI 不等于合法 WebSocket URL。
- * {@code http://} / {@code ftp://} 都能通过 {@code new URI(...)}，
- * 必须在配置加载阶段拦截，而不是拖到 Client connect 阶段才报错。
- */
+/** 验证 URL 归一化、scheme 前缀检查、去重与日志遮蔽。 */
 class WebSocketUrlNormalizerTest {
 
     @Test

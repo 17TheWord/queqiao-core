@@ -18,27 +18,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * 命令路由：路径查找 / dispatch / tab completion
- *
- * <p><b>职责</b>：把平台传入的原始参数数组按命令树逐层匹配到目标节点并执行；
- * 以及基于同样的匹配规则给出 tab 补全候选。
- *
- * <p><b>不做 parse</b>：参数切分由平台侧的 command API（如 Brigadier）完成，
- * Core 只接收已经切分好的 {@code String[]}。因此本类叫 Router 而不是 Dispatcher。
- *
- * <p><b>依赖由构造器显式传入</b>，不从静态全局上下文获取。
- *
- * <p><b>不依赖平台上下文</b>：权限过滤与回执都已归属 {@link CommandExecutionContext}，
- * 因此本类只认识 {@link CommandExecutionContext}，不认识任何平台类型。
- *
- * <h2>注册生命周期</h2>
- * <pre>
- * 1. 构造 CommandRouter（内部构建 QueQiao 内置命令树）
- * 2. registration phase：平台可继续 addChild 注册第三方命令
- * 3. 首次 execute / tabComplete 时自动 freeze（幂等）
- * 4. dispatch phase：结构不可再修改
- * </pre>
- * 见 {@link CommandNode#freeze()}。
+ * 按预切分参数在命令树中路由执行和补全，权限与回执由 CommandExecutionContext 提供。允许装配期注册，首次派发前冻结树。
  *
  * @param <NCS> Native Command Source，平台原生命令来源类型
  */
@@ -47,12 +27,7 @@ public class CommandRouter<NCS> {
     private final RootCommand<NCS> rootCommand;
 
     /**
-     * 构造命令路由（使用空事件发布器，callback 命令不会发布事件）
-     *
-     * <p>依赖在本构造器内被包装成供应商交给命令节点 —— 节点只在执行时取值，
-     * 因此这里的 {@code config} / {@code websocketManager} 必须已经就绪（本路径要求
-     * Runtime 已 {@code start()}）。需要"Runtime 启动前建树"请改用
-     * {@code QueQiaoRuntime#createDeferredCommandTree}。
+     * 构造使用空事件发布器的路由器（callback 不发布事件）。依赖需已就绪；启动前建树使用 Runtime 的延迟命令树。
      *
      * @param logger           日志实现，不得为 null
      * @param config           配置运行时状态，不得为 null
@@ -148,9 +123,7 @@ public class CommandRouter<NCS> {
             }
         }
 
-        // 将剩余的参数传递给最终找到的命令
-        // 例如 /queqiao client list，匹配到 list 命令，剩余参数为空
-        // 例如 /queqiao client reconnect all，匹配到 reconnect 命令，剩余参数为 ["all"] (假设 reconnect 没有子命令 all)
+        // 剩余参数交给匹配到的最终命令节点。
         List<String> remainingArgs = new ArrayList<>();
         if (index < args.length) {
             remainingArgs.addAll(Arrays.asList(args).subList(index, args.length));

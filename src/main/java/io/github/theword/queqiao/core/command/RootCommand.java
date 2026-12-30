@@ -18,18 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * QueQiao 内置根命令节点
- *
- * <p>命令树的根：名字固定为 {@code queqiao}，在构造时装配 QueQiao 的全部一级内置子命令
- * （{@code help} / {@code reload} / {@code server} / {@code client} / 隐藏的 {@code callback}）。
- *
- * <p><b>不是给平台继承的</b>：平台适配器不继承本类，而是通过 {@link CommandRouter}
- * 拿到本节点、再把它映射到平台自己的命令 API（如 Brigadier 的
- * {@code LiteralArgumentBuilder}）。
- *
- * <p><b>装配说明</b>：根节点负责把子命令真正需要的窄依赖分发下去。
- * 依赖以 {@link Supplier} 形式注入，因此命令树可以在 Runtime 启动之前构建 ——
- * 只有命令真正执行时才向供应商取值（见 {@code QueQiaoRuntime#createDeferredCommandTree}）。
+ * 装配 /queqiao 根节点及内置子命令。依赖用 Supplier 延迟获取，平台通过路由器映射到原生命令系统。
  *
  * @since 0.5.0
  */

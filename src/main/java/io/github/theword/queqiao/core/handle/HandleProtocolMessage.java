@@ -20,27 +20,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * 处理协议消息
- *
- * <p>这是<b>传输无关</b>的协议分发入口：WebSocket（以及未来的 HTTP）都复用同一套解析与路由。
- *
- * <p><b>生命周期与线程安全</b>：本类由 {@code QueQiaoRuntime} 创建唯一实例并注入给各传输层
- * （{@code WebsocketManager} → 各 {@code WsClient} / {@code WsServer}），
- * 因此会被多个连接、多个线程并发调用。
- *
- * <p>本类构造后即不可变：字段全部 {@code final}，
- * {@link ProtocolRouter} 的 api 表也只在构造阶段建好、之后只读；
- * 各 Api 实现必须无状态（见 {@link Api}）。
- * 因此并发调用是安全的，且<b>不存在锁</b>——不同连接之间不会相互串行化。
- *
- * <p>顺序说明：单个连接内的请求处理顺序由该连接的读线程串行保证，
- * 与本类实例数量无关。
- *
- * <p><b>状态码语义</b>：请求体不是合法 JSON 或为 null 时返回 400（调用方错误），
- * 而不是把调用方错误伪装成服务端内部错误。
- *
- * <p><b>日志安全</b>：debug 日志会先对 token / password 等敏感字段脱敏、再按长度截断；
- * warn / error 日志不输出请求体内容，只输出长度。
+ * 传输无关的协议分发入口，由同一 Runtime 的连接共享。路由表构造后只读，分发门控使用短锁，业务在锁外执行。非法 JSON 返回 400；日志脱敏仅对已识别 JSON 字段尽力处理。
  *
  * @since 0.6.11
  */
@@ -50,23 +30,10 @@ public class HandleProtocolMessage {
     private final Logger logger;
     private final ProtocolRouter protocolRouter;
 
-    /**
-     * Runtime 作用域辅助能力（由 QueQiaoRuntime 注入）
-     *
-     * <p>本类的 debug 日志门控与输出都通过它完成，因此不再读取任何全局状态。
-     */
+    /** Runtime 注入的日志辅助工具。 */
     private final RuntimeUtils utils;
 
-    /**
-     * 分发门控
-     *
-     * <p>{@code WebsocketManager} 在暂停端点时会<b>先</b>关闭本门控、<b>再</b>停止连接，
-     * 使"暂停生效之后到达的报文"不再进入协议处理（例如 reload 切换 RCON 期间）。
-     *
-     * <p><b>原子性边界</b>：检查与"进入"在同一个临界区内完成；真正的处理在锁外执行。
-     * 因此关闭门控不会等待正在执行的请求，也就不存在"Selector 线程与 Reload 互相等待"。
-     * 一旦 {@link #closeDispatch()} 返回，就不会再有新的报文通过检查。
-     */
+    /** 暂停时先关闭分发门控再停止连接。检查与进入在同一临界区，已进入的请求在锁外继续执行，不等待其完成。 */
     private final Object dispatchGate = new Object();
 
     /** 门控是否已关闭。由 {@link #dispatchGate} 保护。 */
@@ -90,9 +57,7 @@ public class HandleProtocolMessage {
         this.protocolRouter = new ProtocolRouter(logger, apis);
     }
 
-    /**
-     * 消息来源枚举
-     */
+    /** 消息来源枚举 */
     private enum MessageSource {
         HTTP, WEBSOCKET;
 
@@ -119,10 +84,7 @@ public class HandleProtocolMessage {
     }
 
     /**
-     * 计算 WebSocket 连接标识
-     *
-     * <p>服务端连接使用远端地址（每个连接端口唯一），客户端连接使用目标 URI
-     * （同一 URI 重连复用同一标识，便于连接级命令随连接关闭清理）。
+     * 计算连接归属标识。本版本服务端使用远端 host:port，客户端使用目标 URI（重连复用）；它不是独立的握手 ID。
      *
      * @param webSocket WebSocket 实例，允许为 null
      * @return 连接标识；webSocket 为 null 时返回 null
@@ -142,12 +104,7 @@ public class HandleProtocolMessage {
     }
 
     /**
-     * Http，处理JSON字符串
-     *
-     * <p><b>保留入口</b>：当前版本尚未接入 HTTP 传输层，本方法暂无调用方。
-     * 它是有意保留的扩展点——协议分发与传输方式无关，
-     * 后续接入 HTTP 时应直接复用本入口，而不是另起一套解析与路由。
-     * 因此请勿将其当作"死代码"清理。
+     * 预留 HTTP JSON 入口，当前未接入 HTTP 传输层。
      *
      * @param rawJsonMessage 收到的JSON字符串
      * @return 响应的 JSON 字符串；分发已暂停时返回 {@code null}
@@ -169,9 +126,7 @@ public class HandleProtocolMessage {
         }
     }
 
-    /**
-     * 重新开放协议分发入口（幂等）
-     */
+    /** 重新开放协议分发入口（幂等） */
     public void openDispatch() {
         synchronized (dispatchGate) {
             dispatchClosed = false;
@@ -233,7 +188,7 @@ public class HandleProtocolMessage {
     }
 
     /**
-     * 业务处理核心：接收原始 JSON 字符串并解析与处理
+     * 将已解析的协议负载交给路由器处理。
      *
      * @return Response 处理结果
      */
@@ -257,7 +212,7 @@ public class HandleProtocolMessage {
     }
 
     /**
-     * 生成可安全写入 debug 日志的消息描述：先按字段脱敏，再按长度截断
+     * 生成调试日志的部分脱敏与截断文本，无法保证任意敏感内容均被遮蔽。
      *
      * @param rawJsonMessage 原始消息
      * @return 脱敏并截断后的文本

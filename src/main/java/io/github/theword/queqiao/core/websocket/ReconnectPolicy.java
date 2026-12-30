@@ -1,26 +1,13 @@
 package io.github.theword.queqiao.core.websocket;
 
 /**
- * 重连退避策略
- *
- * <p>纯逻辑组件：不依赖网络、线程、全局状态，可独立单元测试。
- *
- * <p>由 {@link WsClient} 在计算下一次自动重连延迟时使用。
- *
- * <p>契约（不变量）：
- * <ul>
- *     <li>返回的延迟始终满足 {@code MIN_RECONNECT_DELAY_SECONDS <= delay <= MAX_RECONNECT_DELAY_SECONDS}</li>
- *     <li>绝不产生负数延迟（负数交给 scheduler 会被当作立即执行，形成重连风暴）</li>
- *     <li>计算过程不使用位移，避免 {@code 1L << attempt} 在 attempt >= 63 时溢出为负</li>
- * </ul>
+ * 纯逻辑的指数退避策略。重连延迟限定为 1–60 秒，避免位移溢出或立即重连风暴。
  *
  * @since 0.6.11
  */
 public final class ReconnectPolicy {
 
-    /**
-     * 重连延迟上限（秒）
-     */
+    /** 重连延迟上限（秒） */
     public static final long MAX_RECONNECT_DELAY_SECONDS = 60L;
 
     /**
@@ -30,9 +17,7 @@ public final class ReconnectPolicy {
      */
     public static final long MIN_RECONNECT_DELAY_SECONDS = 1L;
 
-    /**
-     * 基础重连间隔（秒），已归一化到 [MIN, MAX]
-     */
+    /** 基础重连间隔（秒），已归一化到 [MIN, MAX] */
     private final long baseIntervalSeconds;
 
     /**
@@ -67,12 +52,7 @@ public final class ReconnectPolicy {
     }
 
     /**
-     * 计算第 attempt 次重连的延迟
-     *
-     * <p>退避方式为指数增长并封顶：{@code min(base * 2^attempt, MAX)}。
-     * 由于每步乘法前都已受 {@code MAX} 约束（{@code delay < MAX} 才继续翻倍），
-     * 因此不存在乘法溢出；循环次数上界为 {@code log2(MAX / base)}，
-     * 传入 {@code Integer.MAX_VALUE} 也不会退化。
+     * 计算第 attempt 次重连延迟，按指数增长并封顶；每次翻倍前受上限约束，不随极大 attempt 线性增长。
      *
      * @param attempt 连续失败次数，从 0 开始；负数按 0 处理
      * @return 延迟秒数，恒落在 [MIN, MAX] 内

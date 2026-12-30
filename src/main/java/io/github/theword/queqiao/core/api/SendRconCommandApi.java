@@ -11,22 +11,7 @@ import io.github.theword.queqiao.core.response.RconCommandError;
 import org.slf4j.Logger;
 
 /**
- * 通过 RCON 执行命令
- *
- * <p>协议名：{@code send_rcon_command}。
- *
- * <p>该 Api 与平台无关——它只依赖 Runtime 注入的 RCON 执行器，
- * 因此<b>不</b>继承 {@link PlatformApi}，也不要求平台上下文。
- *
- * <p>状态码语义（不同失败原因不统一归为 400）：
- * <ul>
- *     <li>命令为空 → 400（调用方请求不合法）</li>
- *     <li>Rcon 未启用 / 未连接 → 503（服务暂不可用）</li>
- *     <li>命令已下发但执行失败 → 500（服务端错误）</li>
- * </ul>
- *
- * <p>日志：不在 INFO 级别记录完整命令内容，因为命令可能包含密码、token 或玩家隐私；
- * 完整内容仅在显式开启 debug 时输出。
+ * 通过 RCON 执行命令并返回输出。空白或超长命令返回 400，禁用/断开返回 503，执行失败返回 500。完整命令仅在 debug 日志输出。
  */
 public final class SendRconCommandApi extends Api<CommandPayload, String> {
 

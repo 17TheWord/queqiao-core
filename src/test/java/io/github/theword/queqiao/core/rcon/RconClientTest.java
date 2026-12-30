@@ -33,9 +33,7 @@ class RconClientTest {
     /** 断言"某个操作没有阻塞"时使用的宽松上限（避免慢机器上的抖动） */
     private static final long NON_BLOCKING_UPPER_BOUND_MILLIS = 2_000L;
 
-    // ------------------------------------------------------------------
     // 连接
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("已连接时重复 connect 不创建第二条连接")
@@ -122,9 +120,7 @@ class RconClientTest {
                 () -> new RconClient(LOGGER, "   ", 25575, "pw", (h, p, s) -> new FakeConnection()));
     }
 
-    // ------------------------------------------------------------------
     // 命令
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("未连接时拒绝命令，空命令具有明确错误类型")
@@ -166,9 +162,7 @@ class RconClientTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 强制中止（替代旧的"关闭等待在途命令"契约）
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("stop 不等待在途命令：直接中止 Socket，在途命令以 COMMAND_FAILED 结束")
@@ -281,8 +275,7 @@ class RconClientTest {
                 (host, port, password) -> opened.incrementAndGet() == 1 ? first : second);
         client.connect();
 
-        // 在"清理旧连接"的窗口内发布新连接：模拟旧连接的迟到异常与连接替换交错。
-        // 若清理逻辑不带 identity 检查（例如无条件把 connection 置空），新连接会在这里被抹掉。
+        // 模拟旧连接的迟到异常，验证身份检查不误清新连接。
         first.onAbort = client::connect;
 
         RconException failure = assertThrows(RconException.class, () -> client.sendCommand("list"));
@@ -295,9 +288,7 @@ class RconClientTest {
         client.stop();
     }
 
-    // ------------------------------------------------------------------
     // 连接建立与停止的竞争
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("连接建立期间 stop 不等待，迟到的连接不会发布且会被中止")
@@ -385,9 +376,7 @@ class RconClientTest {
         assertFalse(client.isConnected());
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
     private static RconClient client(RconClient.ConnectionFactory factory) {
         return new RconClient(LOGGER, RconClient.DEFAULT_HOST, 25575, "test-password", factory);

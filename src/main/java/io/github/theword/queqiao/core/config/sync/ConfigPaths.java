@@ -7,15 +7,13 @@ import java.util.List;
 /**
  * 配置路径工具
  *
- * <p>Checker 与 Synchronizer 共用，避免出现两套路径遍历逻辑（Phase 6 §31/§32）。
+ * <p>Checker 与 Synchronizer 共用，避免出现两套路径遍历逻辑。
  *
  * @since 0.6.12
  */
 public final class ConfigPaths {
 
-    /**
-     * {@code addons} 扩展命名空间的首段名称
-     */
+    /** {@code addons} 扩展命名空间的首段名称 */
     public static final String ADDONS = "addons";
 
     private ConfigPaths() {

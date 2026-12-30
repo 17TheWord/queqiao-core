@@ -10,13 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 运行时状态的<b>不可变快照</b>
- *
- * <p>Writer 只处理快照，不直接读取 {@link Config}——避免"写盘过程中运行时还在变化"
- * 导致写出混合状态。
- *
- * <p>快照创建与读取时都会通过 {@link ConfigCodec#copy(Object)} 复制可变值，
- * 因此快照与 Runtime、快照调用方彼此隔离。
+ * 运行时配置的只读快照。可变值读写依赖 Codec 复制；Writer 基于快照渲染。
  *
  * @since 0.6.12
  */

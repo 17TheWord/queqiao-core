@@ -4,34 +4,22 @@ import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 
 
-/**
- * 标题负载
- */
+/** 标题负载 */
 public class TitlePayload {
-    /**
-     * 标题消息段列表
-     */
+    /** 标题消息段列表 */
     private JsonElement title;
 
-    /**
-     * 副标题消息段列表（可为空）
-     */
+    /** 副标题消息段列表（可为空） */
     private JsonElement subtitle;
 
-    /**
-     * 淡入时间（ticks），默认 20
-     */
+    /** 淡入时间（ticks），默认 20 */
     @SerializedName("fade_in")
     private int fadeIn = 20;
 
-    /**
-     * 停留时间（ticks），默认 70
-     */
+    /** 停留时间（ticks），默认 70 */
     private int stay = 70;
 
-    /**
-     * 淡出时间（ticks），默认 20
-     */
+    /** 淡出时间（ticks），默认 20 */
     @SerializedName("fade_out")
     private int fadeOut = 20;
 

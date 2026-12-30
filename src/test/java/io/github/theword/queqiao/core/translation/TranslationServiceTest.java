@@ -15,14 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link TranslationService} 的行为基线
- *
- * <p>本类是该服务<b>首次</b>获得测试覆盖（迁移前的 {@code LanguageService} 没有任何对应用例），
- * 因此这里锁定的是"迁移前后必须一致"的行为：
- * 构造不加载、多文件合并与文件名排序、重复键后者覆盖、占位符格式化、缺失键回退、
- * 无效内容跳过，以及 I/O 失败时保留上一份完整快照。
- */
+/** 验证懒加载、排序合并、格式化、缺失回退、非法内容隔离和目录 I/O 失败保留快照。 */
 @DisplayName("TranslationService：目录驱动的翻译加载与查询")
 class TranslationServiceTest {
 
@@ -40,9 +33,7 @@ class TranslationServiceTest {
         Files.write(directory.resolve(fileName), json.getBytes(StandardCharsets.UTF_8));
     }
 
-    // ------------------------------------------------------------------
     // 构造与停用
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("构造不加载：未 reload 时服务关闭，translate 原样返回 key")
@@ -102,9 +93,7 @@ class TranslationServiceTest {
         assertEquals("a", service.translate("a", new Object[0]));
     }
 
-    // ------------------------------------------------------------------
     // 加载语义
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("多文件按文件名排序加载，后加载文件覆盖同名键")
@@ -141,8 +130,7 @@ class TranslationServiceTest {
     @DisplayName("损坏文件被隔离：不影响其它文件，也不贡献任何条目")
     void brokenFileDoesNotAffectOtherFiles() throws IOException {
         writeJson(tempDir, "a.json", "{\"from_a\": \"甲\"}");
-        // 未闭合的 JSON（Gson 2.8.0 会抛 JsonSyntaxException）。里面刻意先写一个
-        // 合法样式的条目，用来验证"失败文件不会泄漏已解析出的半份结果"。
+        // 先写合法条目再故意破坏 JSON，验证失败文件不泄漏部分结果。
         writeJson(tempDir, "b.json", "{\"b_only\": \"乙\", ");
         writeJson(tempDir, "c.json", "{\"from_c\": \"丙\"}");
         TranslationService service = serviceOver(tempDir);
@@ -161,8 +149,7 @@ class TranslationServiceTest {
     void brokenFileDoesNotParticipateInOverride() throws IOException {
         writeJson(tempDir, "a.json", "{\"shared\": \"甲\"}");
         writeJson(tempDir, "b.json", "{\"shared\": \"乙\", ");
-        // c.json 刻意<b>不再</b>提供 shared：否则它会把 b.json 的（可能的）覆盖再盖回去，
-        // 断言就无论如何都成立，等于没验证 b 究竟有没有参与覆盖。
+        // c.json 不覆盖 shared，确保断言覆盖 b.json 的失败隔离。
         writeJson(tempDir, "c.json", "{\"other\": \"丙\"}");
         TranslationService service = serviceOver(tempDir);
 
@@ -188,9 +175,7 @@ class TranslationServiceTest {
         assertEquals("新增", service.translate("added", new Object[0]));
     }
 
-    // ------------------------------------------------------------------
     // 查询语义
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("占位符：%s 与 %1$s 位置参数都能格式化")
@@ -216,9 +201,7 @@ class TranslationServiceTest {
         assertEquals("unknown.key", service.translate("unknown.key", new Object[] {"x"}));
     }
 
-    // ------------------------------------------------------------------
     // 故障语义
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("目录读取失败时保留上一份完整快照，不清空翻译")

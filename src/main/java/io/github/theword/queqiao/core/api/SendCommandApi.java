@@ -13,36 +13,11 @@ import io.github.theword.queqiao.core.platform.PlatformResult;
 import org.slf4j.Logger;
 
 /**
- * 发送控制台命令
- *
- * <p>协议名：{@code send_command}。
- *
- * <p>该 Api 依赖平台上下文执行控制台命令，受配置项 {@code command.enable} 控制，
- * <b>默认关闭</b>：关闭时统一返回 503。开启后不额外检查监听地址或 {@code access_token}，
- * 与 {@code send_rcon_command} 保持一致：监听地址、访问令牌与网络暴露面由使用者自行负责
- * （默认仅监听回环地址；WebSocket Server 在非回环地址且无 token 时会在启动阶段输出告警）。
- *
- * <p>通过启用开关后：
- * <ul>
- *     <li>命令为空（去除首尾空白后，或仅剩前导 {@code /}）→ 400；</li>
- *     <li>命令文本会先去首尾空白，再去掉一个前导 {@code /}，然后交给平台执行；</li>
- *     <li>平台不支持控制台命令 → 503；平台执行失败 → 500；</li>
- *     <li>成功只表示命令已提交执行且未抛出异常，<b>不返回执行输出</b>，也不保证命令业务成功；</li>
- * </ul>
- *
- * <p>需要命令输出或真实执行结果时请使用 {@code send_rcon_command}。
- *
- * <p><b>重试语义</b>：本接口不提供幂等键，也不会对重复请求去重；客户端在响应丢失后重试可能
- * 让带副作用的命令执行两次，调用方需自行避免盲目重试。
- *
- * <p>日志：不在 INFO 级别记录完整命令内容（可能含密码、token 或玩家隐私）；
- * 与 {@code send_rcon_command} 一致，完整内容仅在显式开启 debug 时输出。
+ * 发送控制台命令（send_command），默认关闭（503）。去除首尾空白和一个前导斜杠，空命令返回 400。成功无执行输出，不保证命令业务成功；重复请求不去重。完整命令仅在 debug 日志输出。
  */
 public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
 
-    /**
-     * 配置来源；返回 null 表示未启用（兼容旧的无配置构造）
-     */
+    /** 配置来源；返回 null 表示未启用（兼容旧的无配置构造） */
     private final Supplier<Config> configSupplier;
 
     /**

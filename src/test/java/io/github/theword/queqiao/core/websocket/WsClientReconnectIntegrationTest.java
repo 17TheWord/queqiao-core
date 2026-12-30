@@ -28,16 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * WsClient 重连生命周期集成测试
- *
- * <p>用真实 socket 而非 mock：{@code WsClient} 的 connect/reconnect/reset/closeBlocking
- * 强依赖真实线程与网络，mock 库内部行为无法覆盖本批修复的缺陷。
- *
- * <p>核心回归用例：<b>endpoint 未监听（ECONNREFUSED）时仍能自动重连</b>。
- * 修复前 {@code onClose} 中的 {@code if (remote && !stopped)} 判定为 false，
- * 自动重连完全依赖 {@code onError} 兜底；一旦调整 onError 语义就会彻底失效。
- */
+/** 使用真实 Socket 验证重连、客户端隔离与线程数量控制。 */
 class WsClientReconnectIntegrationTest {
 
     static {
@@ -48,9 +39,7 @@ class WsClientReconnectIntegrationTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(WsClientReconnectIntegrationTest.class);
     private static final Gson GSON = new Gson();
 
-    /**
-     * 与生产一致：所有 Client 共用同一个协议分发入口
-     */
+    /** 与生产一致：所有 Client 共用同一个协议分发入口 */
     private static final HandleProtocolMessage HANDLE_PROTOCOL_MESSAGE = PlatformStubs.newDispatcher(LOGGER, GSON);
 
     private static final String RECONNECT_THREAD_PREFIX = "QueQiao-WebSocket-Reconnect-";
@@ -84,9 +73,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 创建与 WebsocketManager 配置一致的共享调度器
-     */
+    /** 创建与 WebsocketManager 配置一致的共享调度器 */
     private static ScheduledThreadPoolExecutor newSharedScheduler() {
         ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(2, new ThreadFactory() {
             private final AtomicInteger counter = new AtomicInteger(1);
@@ -134,13 +121,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 强制让协议处理阶段抛 {@link NullPointerException} 的 WsClient
-     *
-     * <p>{@code HandleProtocolMessage.handleWebsocketJson} 会在进入 try 之前先调用
-     * {@code webSocket.getRemoteSocketAddress().toString()}；返回 null 即可稳定复现该异常，
-     * 用于验证异常被 {@code onMessage} 拦截而不会逃出 callback。
-     */
+    /** 返回 null 远端地址以稳定触发协议入口 NPE，验证 onMessage 隔离异常。 */
     private static final class ThrowingWsClient extends WsClient {
 
         private ThrowingWsClient(URI uri, Logger logger, ScheduledThreadPoolExecutor scheduler, ReconnectPolicy policy) {
@@ -154,9 +135,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 接受任意客户端的测试端点（不做任何握手校验）
-     */
+    /** 接受任意客户端的测试端点（不做任何握手校验） */
     private static final class AcceptAllEndpoint extends WebSocketServer {
 
         private AcceptAllEndpoint(int port) {
@@ -185,9 +164,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 统计当前存活的、名称以指定前缀开头的线程
-     */
+    /** 统计当前存活的、名称以指定前缀开头的线程 */
     private static List<Thread> liveThreads(String prefix) {
         List<Thread> threads = new ArrayList<>();
         for (Thread thread : Thread.getAllStackTraces().keySet()) {
@@ -198,9 +175,7 @@ class WsClientReconnectIntegrationTest {
         return threads;
     }
 
-    /**
-     * 核心回归：endpoint 未监听 → 自动重连 → endpoint 上线 → 最终连接成功
-     */
+    /** 核心回归：endpoint 未监听 → 自动重连 → endpoint 上线 → 最终连接成功 */
     @Test
     @DisplayName("ECONNREFUSED 后仍能自动重连，并在 endpoint 上线后连接成功")
     void reconnectsAfterEndpointBecomesAvailable() throws Exception {
@@ -231,9 +206,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 停止后绝不再自动重连
-     */
+    /** 停止后绝不再自动重连 */
     @Test
     @DisplayName("stopWithoutReconnect 后不再安排任何重连")
     void stopWithoutReconnectPreventsFurtherReconnect() throws Exception {
@@ -259,9 +232,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 多客户端隔离：停止 A 不影响 B、C，且不会关闭共享调度器
-     */
+    /** 多客户端隔离：停止 A 不影响 B、C，且不会关闭共享调度器 */
     @Test
     @DisplayName("停止单个 Client 不影响其它 Client，也不关闭共享调度器")
     void stoppingOneClientDoesNotAffectOthers() throws Exception {
@@ -300,9 +271,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 多个 Client 共用同一个调度器，线程数不超过 corePoolSize
-     */
+    /** 多个 Client 共用同一个调度器，线程数不超过 corePoolSize */
     @Test
     @DisplayName("多 Client 共用共享调度器，重连线程数不超过 corePoolSize")
     void sharedSchedulerThreadCountIsBounded() throws Exception {
@@ -319,18 +288,13 @@ class WsClientReconnectIntegrationTest {
                     () -> clients.get(0).getReconnectAttempts() >= 1, 15_000L,
                     "至少一个 Client 应已安排重连");
 
-            // 上面那个条件只能说明"已决定重连"：WsClient 在决定重连时就自增计数，
-            // 而"把任务投递给调度器"发生在其后，"线程池真正 start 线程"又更晚。
-            // 因此必须按下面三步分开等待，不能拿"计数已自增"当作"调度线程已存在"的证据——
-            // 否则在慢机器（CI）上会偶发地枚举不到线程而失败。
+            // 依次等待重连决策、worker 登记及线程启动，避免竞态断言。
 
             // ① 任务确实被提交到"这个"共享调度器（而不是某个 Client 自建的调度器）
             awaitCondition(
                     () -> scheduler.getTaskCount() >= 1, 15_000L,
                     "重连任务应已提交到共享调度器");
-            // ② 调度器确实登记了 worker。注意 ThreadPoolExecutor.addWorker 是
-            //    先在 mainLock 内 workers.add(w)、再在锁外 t.start()，
-            //    所以这一步只保证"线程已登记"，不保证"线程已启动"。
+            // worker 已登记不等于线程已启动。
             awaitCondition(
                     () -> scheduler.getPoolSize() >= 1, 15_000L,
                     "共享调度器应创建调度线程");
@@ -358,14 +322,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * WS-A2 回归：业务层异常不得逃出 WebSocket callback
-     *
-     * <p>Java-WebSocket 的读循环会捕获 {@code RuntimeException} 并执行
-     * {@code closeConnection(ABNORMAL_CLOSE)}，因此一旦异常逃出 {@code onMessage}，
-     * 一条异常消息就能把连接打掉并触发无意义的连接抖动。
-     * 本用例通过强制协议处理阶段抛 NPE 来验证异常被拦截。
-     */
+    /** 验证业务 RuntimeException 不逃出 WebSocket 消息回调。 */
     @Test
     @DisplayName("onMessage 吞掉业务层 RuntimeException，不让其逃出 callback（WS-A2 回归）")
     void onMessageSwallowsBusinessRuntimeException() throws Exception {
@@ -382,9 +339,7 @@ class WsClientReconnectIntegrationTest {
         }
     }
 
-    /**
-     * 畸形消息不得打断已建立的连接
-     */
+    /** 畸形消息不得打断已建立的连接 */
     @Test
     @DisplayName("畸形消息不会断开已建立的连接")
     void malformedMessageDoesNotDropConnection() throws Exception {

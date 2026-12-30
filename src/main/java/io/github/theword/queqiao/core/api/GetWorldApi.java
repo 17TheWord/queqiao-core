@@ -9,15 +9,7 @@ import io.github.theword.queqiao.core.payload.WorldQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import org.slf4j.Logger;
 
-/**
- * 查询单个世界统计
- *
- * <p>协议名：{@code get_world}。按 {@code name}（与 {@code get_world_list} 返回的世界名一致）查询。
- *
- * <p>空名称/纯空白 → 400；找不到对应世界 → 404；平台不支持世界查询 → 503。
- * 实现复用 {@link AbstractPlatformContext#getWorlds()} 并在 Core 侧按名称匹配，
- * 避免为平台增加一套只查单个世界的接口。
- */
+/** 按 get_world_list 的世界名称查询单个世界。空名称返回 400，不存在返回 404，不支持返回 503。 */
 public final class GetWorldApi extends PlatformApi<WorldQueryPayload, WorldModel> {
 
     public GetWorldApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {

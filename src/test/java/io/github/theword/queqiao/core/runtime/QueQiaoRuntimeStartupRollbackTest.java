@@ -27,31 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * Runtime 启动失败回滚测试
- *
- * <p>验证 {@link QueQiaoRuntime#start()} 的失败语义：
- * <ol>
- *     <li>抛出的必须是<b>原始异常</b>，不被包装；</li>
- *     <li>状态落到 {@link RuntimeState#FAILED}（而不是 {@code STOPPED}）；</li>
- *     <li>已创建的资源被清理，不留残留；</li>
- *     <li>{@code FAILED} 状态下不允许再次 {@code start()}；</li>
- *     <li>{@code FAILED} 状态下 {@code shutdown()} 为 no-op，状态保持 FAILED；</li>
- *     <li>{@code FAILED} 状态下不允许 {@code reload()}；</li>
- *     <li>启动失败的 Runtime 不会被平台发布（按 create → start → publish 顺序）。</li>
- * </ol>
- *
- * <p><b>失败注入方式</b>：当前启动序列中唯一会同步抛异常的阶段是配置加载
- * （配置非法时抛出 {@link ConfigValidationException}）。由于 Runtime 只能启动一次
- * （{@code NEW → STARTING → RUNNING/FAILED}），失败必须在<b>首次</b> start 时注入。
- *
- * <p>"正常启动后资源被释放"这条性质由 {@link QueQiaoRuntimeLifecycleTest} 覆盖——
- * 启动失败回滚与正常关闭走的是同一个 {@code shutdownResources()}，因此覆盖等价。
- *
- * <p><b>断言对象是实例自身状态</b>：直接检查该 Runtime 的资源引用与其采集器持有的
- * executor，而不是按线程名统计 JVM 内线程数——后者会被其它用例正在退出的线程污染，
- * 导致断言不稳定。
- */
+/** 验证启动失败保留原异常、进入 FAILED、清理已创建资源，并拒绝再次启动或重载。 */
 @Isolated
 class QueQiaoRuntimeStartupRollbackTest {
 
@@ -61,9 +37,7 @@ class QueQiaoRuntimeStartupRollbackTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeStartupRollbackTest.class);
 
-    /**
-     * 空平台上下文：本用例只关心 Runtime 的启动失败语义，不需要平台行为
-     */
+    /** 空平台上下文：本用例只关心 Runtime 的启动失败语义，不需要平台行为 */
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
@@ -155,27 +129,21 @@ class QueQiaoRuntimeStartupRollbackTest {
         return QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
     }
 
-    /**
-     * 通过反射读取采集器的私有调度器，避免为测试污染生产 API
-     */
+    /** 通过反射读取采集器的私有调度器，避免为测试污染生产 API */
     private static ScheduledThreadPoolExecutor readRefreshExecutor(ServerStatusCollector collector) throws Exception {
         Field field = ServerStatusCollector.class.getDeclaredField("refreshExecutor");
         field.setAccessible(true);
         return (ScheduledThreadPoolExecutor) field.get(collector);
     }
 
-    /**
-     * 配置文件夹具：写入非法配置以触发启动失败，结束时还原原文件
-     */
+    /** 配置文件夹具：写入非法配置以触发启动失败，结束时还原原文件 */
     private static final class ConfigFixture implements AutoCloseable {
 
         private static final Path CONFIG_PATH = ConfigStore.resolveConfigPath(
                 PlatformStubs.noopPlatformContext().getDataDirectory());
         private static final Path BACKUP_PATH = CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".bak");
 
-        /**
-         * 根节点不是 Mapping，会被判定为 INVALID（而非 EMPTY），从而让配置加载抛异常
-         */
+        /** 根节点不是 Mapping，会被判定为 INVALID（而非 EMPTY），从而让配置加载抛异常 */
         private static final String INVALID_CONFIG = "this-is-not-a-mapping";
 
         private final byte[] previousContent;

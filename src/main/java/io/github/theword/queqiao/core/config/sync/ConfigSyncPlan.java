@@ -7,12 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 配置同步计划
- *
- * <p><b>纯计算结果</b>：只描述"要做什么"，不修改任何输入。
- * {@code --dry-run} 直接展示本对象；真实同步再交给
- * {@link ConfigSynchronizer#apply(ConfigSyncPlan, ConfigDocument)}
- * 生成新文档——两者共用同一份计划，因此 diff 必然一致。
+ * 配置同步计划，只记录待执行的结构变更，不修改输入；由 ConfigSynchronizer.apply 生成新文档。
  *
  * @since 0.6.12
  */

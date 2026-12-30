@@ -30,13 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 生产 WsClient 对本地远端端点的连接集成测试。
- *
- * <p>测试端点只负责记录握手、消息和连接事件，不运行生产 WsServer。
- * 这模拟了另一个 QueQiao 实例：生产客户端发送的 {@code minecraft} 来源标识
- * 在生产 WsServer 上会被自连保护拒绝，因此两种生产端点不能直接配对做成功连接测试。
- */
+/** 真实客户端连接本地测试对端，记录握手和消息；不使用生产 WsServer 的来源拒绝规则。 */
 class WsClientPeerIntegrationTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WsClientPeerIntegrationTest.class);

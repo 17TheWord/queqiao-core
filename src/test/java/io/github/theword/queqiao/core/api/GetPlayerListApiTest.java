@@ -22,15 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code get_player_list} 协议测试
- *
- * <p>除常规成功/边界路径外，重点锁定<b>精简模型这条分界</b>：
- * 列表元素只允许出现 {@code nickname} 与 {@code uuid}，不得携带
- * {@code address} / {@code is_op} 等完整快照字段。
- * 测试桩的 {@code getPlayerModel} 刻意填了 {@code address}，
- * 因此若实现改回复用 {@code PlayerModel}，本测试会失败。
- */
+/** 验证在线玩家列表只包含昵称和 UUID，不泄露完整模型字段。 */
 class GetPlayerListApiTest {
 
     static {
@@ -55,9 +47,7 @@ class GetPlayerListApiTest {
         return (List<Map<String, Object>>) data;
     }
 
-    // ------------------------------------------------------------------
     // 成功路径
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("返回全部在线玩家 → 200 + 摘要数组")
@@ -111,9 +101,7 @@ class GetPlayerListApiTest {
         assertTrue(playersOf(response).isEmpty(), "无在线玩家时应返回空数组");
     }
 
-    // ------------------------------------------------------------------
     // 负载：与 get_status 一致，data 被忽略
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("data 为对象 / null / 缺失都不影响结果")

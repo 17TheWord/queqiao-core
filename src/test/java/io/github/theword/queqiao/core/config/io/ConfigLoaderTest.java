@@ -27,12 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigLoader} 测试
- *
- * <p>覆盖 Phase 4 补充约束 §24 的测试矩阵：文件状态、类型、配置状态、错误、
- * 未知字段、原子性、多 Runtime。
- */
+/** 验证配置加载的文件状态、校验、未知字段、原子性与 Runtime 隔离。 */
 class ConfigLoaderTest {
 
     private static final ConfigKey<Boolean> ENABLE = ConfigKey.builder("websocket_server.enable", BooleanCodec.INSTANCE)
@@ -74,9 +69,7 @@ class ConfigLoaderTest {
         return (Map<String, Object>) new Yaml().load(yaml);
     }
 
-    // ------------------------------------------------------------------
-    // 文件状态（§3）
-    // ------------------------------------------------------------------
+    // 文件状态
 
     @Test
     @DisplayName("MISSING：全部使用默认值，且不算错误")
@@ -111,9 +104,7 @@ class ConfigLoaderTest {
         assertEquals(19132, runtime.get(PORT));
     }
 
-    // ------------------------------------------------------------------
-    // 配置状态（§11 / §12）
-    // ------------------------------------------------------------------
+    // 配置状态
 
     @Test
     @DisplayName("VALID：全部字段存在 → 全部为 USER")
@@ -152,9 +143,7 @@ class ConfigLoaderTest {
         assertFalse(runtime.isDefault(PORT), "isDefault 看来源，不看值");
     }
 
-    // ------------------------------------------------------------------
-    // 类型与校验（§9 / §21）
-    // ------------------------------------------------------------------
+    // 类型与校验
 
     @Test
     @DisplayName("类型错误：抛错且带完整路径与期望类型，状态不变")
@@ -228,9 +217,7 @@ class ConfigLoaderTest {
         assertTrue(e.getMessage().contains("字符串"), e.getMessage());
     }
 
-    // ------------------------------------------------------------------
-    // 未知字段（§14 / §15 / §16 / §17 / §20）
-    // ------------------------------------------------------------------
+    // 未知字段
 
     @Test
     @DisplayName("未知核心字段：记录但阻止不了提交，且不进入 Runtime")
@@ -287,9 +274,7 @@ class ConfigLoaderTest {
         assertFalse(runtime.contains(PORT));
     }
 
-    // ------------------------------------------------------------------
-    // 原子性与多 Runtime（§19 / §24）
-    // ------------------------------------------------------------------
+    // 原子性与多 Runtime
 
     @Test
     @DisplayName("原子性：一个字段合法、另一个非法 → 整次 load 失败，状态完全不变")

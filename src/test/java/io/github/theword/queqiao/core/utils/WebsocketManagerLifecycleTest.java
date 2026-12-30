@@ -41,17 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * WebsocketManager 生命周期与启动健壮性测试
- *
- * <p>WS-F 之后 {@code WebsocketManager} 通过构造器接收 {@code Config}，
- * 因此可以用<b>内存构造的配置</b>直接实例化，无需写配置文件、无需任何全局上下文。
- * 这也让此前只能靠代码审查的两个验收项得以自动化：
- * <ul>
- *     <li><b>WS-A #14</b>：{@code start()} 幂等</li>
- *     <li><b>WS-A #23</b>：单个 endpoint 启动失败不阻断其它 endpoint</li>
- * </ul>
- */
+/** 使用内存配置和真实端点验证 Manager 生命周期及启动失败。 */
 class WebsocketManagerLifecycleTest {
 
     static {
@@ -61,21 +51,15 @@ class WebsocketManagerLifecycleTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(WebsocketManagerLifecycleTest.class);
     private static final Gson GSON = new Gson();
 
-    /**
-     * 与生产一致：协议分发入口由上层创建后注入 Manager
-     */
+    /** 与生产一致：协议分发入口由上层创建后注入 Manager */
     private static final HandleProtocolMessage HANDLE_PROTOCOL_MESSAGE = PlatformStubs.newDispatcher(LOGGER, GSON);
 
-    /**
-     * 基础配置：全部传输层禁用——不绑端口、不建连接
-     */
+    /** 基础配置：全部传输层禁用——不绑端口、不建连接 */
     private static Config disabledTransportsConfig() {
         return runtimeOf("websocket_server:\n  enable: false\nwebsocket_client:\n  enable: false\n");
     }
 
-    /**
-     * 启用 Client，并指定 URL 列表
-     */
+    /** 启用 Client，并指定 URL 列表 */
     private static Config clientConfig(List<String> urlList) {
         StringBuilder yaml = new StringBuilder(
                 "websocket_server:\n  enable: false\nwebsocket_client:\n  enable: true\n  url_list:\n");
@@ -85,9 +69,7 @@ class WebsocketManagerLifecycleTest {
         return runtimeOf(yaml.toString());
     }
 
-    /**
-     * 用 YAML 构造一个已加载的运行时（Schema 来自 ConfigKeys）
-     */
+    /** 用 YAML 构造一个已加载的运行时（Schema 来自 ConfigKeys） */
     private static Config runtimeOf(String yaml) {
         ConfigRegistry registry = new ConfigRegistry();
         ConfigKeys.registerAll(registry);
@@ -101,9 +83,7 @@ class WebsocketManagerLifecycleTest {
         return (Map<String, Object>) new Yaml().load(yaml);
     }
 
-    /**
-     * 启用 WebSocket Server（Client 关闭）
-     */
+    /** 启用 WebSocket Server（Client 关闭） */
     private static Config serverConfig(int port) {
         return runtimeOf("websocket_server:\n  enable: true\n  host: \"127.0.0.1\"\n  port: " + port
                 + "\nwebsocket_client:\n  enable: false\n");
@@ -125,9 +105,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 调度器所有权
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("构造阶段即创建共享调度器，且未提交任务")
@@ -192,9 +170,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 临时暂停（reload 协调）
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("suspend() 停止 Client 与 Server，但保留共享调度器，且可重复调用")
@@ -444,9 +420,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // WS-A #14：start() 幂等
-    // ------------------------------------------------------------------
+    // start() 幂等
 
     @Test
     @DisplayName("start() 幂等：重复调用不会创建第二套 Client（WS-A #14）")
@@ -466,9 +440,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // WS-A #23：单个 endpoint 失败不阻断其它 endpoint
-    // ------------------------------------------------------------------
+    // 单个 endpoint 失败不阻断其它 endpoint
 
     @Test
     @DisplayName("单个 endpoint 启动失败不阻断其它 endpoint（WS-A #23）")
@@ -491,9 +463,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 出站事件的生命周期门控
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("未启动时 sendEvent 不分发")
@@ -568,8 +538,7 @@ class WebsocketManagerLifecycleTest {
             sender.setDaemon(true);
             sender.start();
             sender.join(300L);
-            // 说明发送路径必须先进入 lifecycleLock 才能取快照/分发；
-            // "检查与快照在同一临界区"由实现中的单个 synchronized 块保证，无法在不加生产钩子的前提下单独观测
+            // 验证分发先获取 lifecycleLock；不单独观察临界区内部快照。
             assertTrue(sender.isAlive(), "sendEvent 必须阻塞在 lifecycleLock 上");
             assertEquals(0, server.broadcastCount(), "持锁期间不应完成分发");
         }
@@ -608,16 +577,9 @@ class WebsocketManagerLifecycleTest {
         assertEquals(0, server.broadcastCount(), "配置已禁用时不得分发，即使发送请求先到达");
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
-    /**
-     * 等待 selector 线程退出
-     *
-     * <p>端口是否释放由 {@code WsServerStopTest} 用确定性场景覆盖：本类的端口来自
-     * {@code findFreePort()}，与真正的 bind 之间存在竞态，不适合作为断言依据。
-     */
+    /** 等待 selector 退出；端口释放的确定性验证由 WsServerStopTest 覆盖。 */
     private static boolean awaitTerminated(WsServer server, long timeoutMillis) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
         while (System.nanoTime() < deadline) {
@@ -629,21 +591,14 @@ class WebsocketManagerLifecycleTest {
         return server.isTerminated();
     }
 
-    /**
-     * 把测试构造的 WsServer 放进 Manager
-     *
-     * <p>Manager 自己创建 WsServer，无法注入；而"停止超时"这一失败路径必须有一个
-     * 卡住的 selector 线程才能触发，因此这里通过反射替换引用。
-     */
+    /** 反射注入测试 Server，以制造生产 Manager 的停止超时路径。 */
     private static void setWsServer(WebsocketManager manager, WsServer server) throws Exception {
         Field field = WebsocketManager.class.getDeclaredField("wsServer");
         field.setAccessible(true);
         field.set(manager, server);
     }
 
-    /**
-     * 触发 Manager 的服务端级异常回调（等价于 {@code onError(null, ...)}）
-     */
+    /** 触发 Manager 的服务端级异常回调（等价于 {@code onError(null, ...)}） */
     private static void invokeServerFailure(WebsocketManager manager, WsServer server) throws Exception {
         Method method = WebsocketManager.class.getDeclaredMethod("onServerFailure", WsServer.class);
         method.setAccessible(true);
@@ -696,30 +651,22 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    /**
-     * 全局启用、但两个传输层都禁用：验证出站事件门控不需要真实端点
-     */
+    /** 全局启用、但两个传输层都禁用：验证出站事件门控不需要真实端点 */
     private static Config eventConfig() {
         return runtimeOf("enable: true\nwebsocket_server:\n  enable: false\nwebsocket_client:\n  enable: false\n");
     }
 
-    /**
-     * 全局禁用：用于验证"配置开关与生命周期状态同临界区确定"
-     */
+    /** 全局禁用：用于验证"配置开关与生命周期状态同临界区确定" */
     private static Config disabledByGlobalSwitchConfig() {
         return runtimeOf("enable: false\nwebsocket_server:\n  enable: false\nwebsocket_client:\n  enable: false\n");
     }
 
-    /**
-     * 用于触发 sendEvent 的最小事件
-     */
+    /** 用于触发 sendEvent 的最小事件 */
     private static PlayerChatEvent chatEvent() {
         return new PlayerChatEvent(null, "", "", "hello");
     }
 
-    /**
-     * 读取 Manager 的 lifecycleLock（验证"发送必须先取得该锁"）
-     */
+    /** 读取 Manager 的 lifecycleLock（验证"发送必须先取得该锁"） */
     private static Object lifecycleLockOf(WebsocketManager manager) throws Exception {
         Field field = WebsocketManager.class.getDeclaredField("lifecycleLock");
         field.setAccessible(true);
@@ -755,9 +702,7 @@ class WebsocketManagerLifecycleTest {
         }
     }
 
-    /**
-     * 最小 WebSocket 客户端：用于验证端点真的能完成握手
-     */
+    /** 最小 WebSocket 客户端：用于验证端点真的能完成握手 */
     private static final class ProbeClient extends WebSocketClient {
         private final CountDownLatch openLatch = new CountDownLatch(1);
 

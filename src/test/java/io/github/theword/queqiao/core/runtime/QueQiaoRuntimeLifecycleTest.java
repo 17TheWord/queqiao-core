@@ -29,26 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link QueQiaoRuntime} 生命周期测试
- *
- * <p>本测试由原静态全局上下文门面的生命周期测试迁移而来。归属变化说明：
- * <ul>
- *     <li><b>E1（参数不变量）</b>：由原门面的 {@code init} 迁移到 {@link QueQiaoRuntime#create}，
- *         因为它是 Runtime 的构造不变量。</li>
- *     <li><b>G2（重复初始化关闭旧实例）</b>：<b>不再由 Core 承担</b>。
- *         该策略属于"当前平台实例的 Runtime 管理"，由平台适配器负责；
- *         Core 只保证 Runtime 自身的 create / start / shutdown 与启动失败清理。
- *         因此原"重复初始化"用例已随门面一并移除。</li>
- *     <li><b>G3（空对象语义）</b>：{@code QueQiaoRuntime.empty()} 已删除。
- *         新语义是"没有 Runtime 就是真的没有 Runtime"，
- *         原 empty-runtime 专用用例（默认忽略命令、默认字段可读）随之删除。</li>
- * </ul>
- *
- * <p><b>测试隔离说明</b>：涉及 {@code start()} 的用例会读取工作目录下的
- * {@code plugins/queqiao/config.yml}，因此通过写入"全部禁用"的配置夹具
- * （并在结束时还原原文件）来避免绑定端口或产生网络副作用。
- */
+/** 验证 Runtime 构造、启动、关闭与启动失败的状态迁移。 */
 class QueQiaoRuntimeLifecycleTest {
 
     static {
@@ -57,9 +38,7 @@ class QueQiaoRuntimeLifecycleTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeLifecycleTest.class);
 
-    /**
-     * 空平台上下文：本用例只关心 Runtime 的生命周期，不需要平台行为
-     */
+    /** 空平台上下文：本用例只关心 Runtime 的生命周期，不需要平台行为 */
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
@@ -79,9 +58,7 @@ class QueQiaoRuntimeLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 创建期不变量
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("create 返回独立 Runtime，且 utils / 状态采集器均已就绪")
@@ -123,9 +100,7 @@ class QueQiaoRuntimeLifecycleTest {
         assertEquals("default-model", created.getConfig().get(addonKey));
     }
 
-    // ------------------------------------------------------------------
     // 未启动状态：不再是"空对象"，但入口仍需安全
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("NEW 状态 shutdown 为 no-op：状态保持 NEW，之后仍可正常启动")
@@ -169,9 +144,7 @@ class QueQiaoRuntimeLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 启动 / 关闭
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("start 后可得到 WebsocketManager，shutdown 关闭调度器、清空引用且幂等")
@@ -206,9 +179,7 @@ class QueQiaoRuntimeLifecycleTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 生命周期状态机
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("重复 start 被拒，且不重建 WebSocket / 采集器资源")
@@ -272,9 +243,7 @@ class QueQiaoRuntimeLifecycleTest {
         }
     }
 
-    /**
-     * 通过反射读取 Manager 的私有调度器，避免为测试污染生产 API
-     */
+    /** 通过反射读取 Manager 的私有调度器，避免为测试污染生产 API */
     private static ScheduledThreadPoolExecutor readReconnectScheduler(WebsocketManager manager) throws Exception {
         Field field = WebsocketManager.class.getDeclaredField("reconnectScheduler");
         field.setAccessible(true);

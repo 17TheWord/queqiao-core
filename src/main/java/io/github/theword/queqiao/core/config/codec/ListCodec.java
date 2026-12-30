@@ -7,12 +7,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 字符串列表编解码器
- *
- * <p>{@link #copy(List)} 返回<b>新列表</b>——这是"默认值不在多个 {@code Config} 实例之间共享
- * 同一个可变对象"的保证。
- *
- * <p><b>null 视为无效配置</b>：非 Optional 配置项不接受 null；需要空列表请显式写 {@code []}。
+ * 字符串列表编解码器。复制时返回新列表；需要空列表请使用 []。
  *
  * @since 0.6.12
  */

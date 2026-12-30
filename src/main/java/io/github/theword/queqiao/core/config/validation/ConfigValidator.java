@@ -3,11 +3,7 @@ package io.github.theword.queqiao.core.config.validation;
 import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
 
 /**
- * 配置值校验器
- *
- * <p><b>独立于 {@code ConfigKey} 的核心结构</b>：范围、非空、枚举等约束都实现为校验器，
- * 这样将来出现 {@code URL} / {@code Token} / {@code Duration} / {@code Regex} 等新约束时，
- * <b>不需要修改 {@code ConfigKey} 本身</b>。
+ * 配置项的独立取值校验契约。
  *
  * @param <T> 目标类型
  * @since 0.6.12

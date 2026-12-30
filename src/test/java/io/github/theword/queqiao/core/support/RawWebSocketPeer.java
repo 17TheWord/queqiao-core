@@ -16,17 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 最小 WebSocket 对端（仅服务端侧、仅文本/关闭帧）
- *
- * <p>存在的理由：{@code WebSocketClient.reconnect()} 的实现是 {@code reset(); connect();}，
- * 其中 {@code reset()} 会调用无超时的 {@code closeBlocking()}。要让"重连正在执行"这个窗口
- * <b>可控且可重复</b>，必须由对端决定何时回应 close 帧——Java-WebSocket 自带的
- * {@code WebSocketServer} 会立即回应，窗口短到无法稳定观测。
- *
- * <p>因此本类只做三件事：完成握手、记录收到的 close 帧、<b>在测试显式要求时才回应 close</b>。
- * 不解析业务消息、不实现 ping/pong，也不用于任何生产路径。
- */
+/** 最小真实 WebSocket 对端，完成握手、记录关闭帧并受控回复，稳定制造重连阻塞窗口。 */
 public final class RawWebSocketPeer implements AutoCloseable {
 
     private static final String WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -135,9 +125,7 @@ public final class RawWebSocketPeer implements AutoCloseable {
         }
     }
 
-    // ------------------------------------------------------------------
     // 内部实现
-    // ------------------------------------------------------------------
 
     private Connection connectionAt(int index) {
         synchronized (connections) {
@@ -233,9 +221,7 @@ public final class RawWebSocketPeer implements AutoCloseable {
         }
     }
 
-    /**
-     * 单条连接：完成握手后只关心 close 帧
-     */
+    /** 单条连接：完成握手后只关心 close 帧 */
     private final class Connection implements Runnable {
 
         private final Socket socket;
@@ -288,8 +274,7 @@ public final class RawWebSocketPeer implements AutoCloseable {
         }
 
         private void closeQuietly() {
-            // 先释放等待中的帧循环，再关闭 Socket：Socket 关闭不会唤醒 CountDownLatch，
-            // 若测试断言失败后直接 close()，连接线程会永久卡在 awaitRelease() 上。
+            // 先释放 latch；关闭 Socket 本身不能唤醒等待线程。
             closeReleased.countDown();
             RawWebSocketPeer.closeQuietly(socket);
         }

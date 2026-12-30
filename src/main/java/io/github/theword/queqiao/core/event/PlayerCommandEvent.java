@@ -17,7 +17,7 @@ public final class PlayerCommandEvent extends PlayerMessageEvent {
      *
      * @param playerModel 触发事件的玩家
      * @param messageId   消息ID
-     * @param rawMessage  原始消息内容
+     * @param rawMessage  平台提供的原始命令表示
      * @param command     命令内容
      */
     public PlayerCommandEvent(PlayerModel playerModel, String messageId, String rawMessage, String command) {

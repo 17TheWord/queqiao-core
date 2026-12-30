@@ -5,16 +5,7 @@ import io.github.theword.queqiao.core.event.player.PlayerNoticeEvent;
 
 import java.util.Objects;
 
-/**
- * 玩家点击回调事件
- *
- * <p>由隐藏命令 {@code /queqiao callback <token>} 触发。
- * 外部对接端在可点击消息的 {@code clickEvent.run_command} 中携带该 token，
- * 玩家点击后服务端把事件以 {@code notice / player_callback} 推送给对接端，
- * 由对接端自行校验 token（绑定玩家、过期、一次性消费）并执行对应动作。
- *
- * <p>QueQiao 只负责透传 token 与玩家快照，不解释 token 内容，也不执行任何动作。
- */
+/** 隐藏回调命令触发的 player_callback 事件，携带玩家快照和 token。token 绑定、有效期、一次性消费均由对接端校验。 */
 public final class PlayerCallbackEvent extends PlayerNoticeEvent {
 
     private final String token;

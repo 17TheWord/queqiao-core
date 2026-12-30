@@ -11,17 +11,7 @@ import org.slf4j.Logger;
 import java.util.Objects;
 
 /**
- * 注销动态命令
- *
- * <p>协议名：{@code unregister_command}。
- *
- * <p>状态码：
- * <ul>
- *     <li>200 —— 注销成功，data 为命令名；</li>
- *     <li>400 —— 命令名为空；</li>
- *     <li>404 —— 命令不存在；</li>
- *     <li>503 —— 平台同步 / 持久化失败。</li>
- * </ul>
+ * 注销动态命令（unregister_command）。成功返回命令名（200），空名称 400，不存在 404，同步或持久化失败 503。
  *
  * @since 0.9.0
  */

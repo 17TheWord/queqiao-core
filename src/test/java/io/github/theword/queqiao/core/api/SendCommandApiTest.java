@@ -22,12 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code send_command} 协议测试
- *
- * <p>锁定：默认关闭 → 503；开启后规范化命令并委托平台，不额外做 token/监听地址拦截；
- * 空命令 400；平台 UNSUPPORTED → 503 / FAILED → 500；成功不返回执行输出；配置实时生效与替换生效。
- */
+/** 验证命令开关、规范化、平台映射、无输出响应及配置实时生效。 */
 class SendCommandApiTest {
 
     static {

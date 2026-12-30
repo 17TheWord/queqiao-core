@@ -19,11 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigKey} 测试
- *
- * <p>覆盖方案 §53 要求的：path、default、comment、codec、validator。
- */
+/** 验证配置项的路径、默认值、注释、Codec 和 Validator。 */
 class ConfigKeyTest {
 
     @Test

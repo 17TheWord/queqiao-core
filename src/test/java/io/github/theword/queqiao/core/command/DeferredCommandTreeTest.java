@@ -28,28 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 提前构建的命令树（{@code QueQiaoRuntime.createDeferredCommandTree}）契约测试
- *
- * <p>覆盖方案 §四 要求的七点：
- * <ol>
- *     <li>Runtime 尚不存在时可完整构造与遍历；</li>
- *     <li>构造与结构读取不触发依赖供应商；</li>
- *     <li>Runtime 启动后 {@code info} / {@code list} / {@code reload} / {@code reconnect} 正常；</li>
- *     <li>Runtime 未运行时安全失败（不抛异常）；</li>
- *     <li>更换 Runtime 后使用新 Runtime 的依赖；</li>
- *     <li>重复执行不重建节点；</li>
- *     <li>树已冻结，晚到的注册被拒绝。</li>
- * </ol>
- *
- * <p><b>关于路径解析</b>：{@code CommandNode.execute} 只执行<b>该节点自身</b>，
- * 逐层匹配是平台命令 API（Fabric 的 Brigadier 递归字面量注册）的职责 ——
- * 这正是本轮"命令树提前构建"要换来的东西。因此本测试先用 {@link #execute} 按路径解析到目标
- * 节点、再以空参数执行，与 Fabric 侧 {@code CommandExecutor} 的行为一致。
- *
- * <p>用例 3、5 走真实启动路径，因此与 {@code CommandLayerTest} 一样写工作目录下的配置文件
- * （由 {@link DisabledConfigFixture} 备份与还原），并标记 {@link Isolated} 避免并发写同一文件。
- */
+/** 验证提前装配的冻结命令树、依赖延迟获取及 Runtime 启停后的行为。 */
 @Isolated
 class DeferredCommandTreeTest {
 
@@ -57,9 +36,7 @@ class DeferredCommandTreeTest {
 
     private static final Object NATIVE_SOURCE = new Object();
 
-    // ------------------------------------------------------------------
     // 1. 无 Runtime 也能构造与遍历
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Runtime 不存在时可构造并完整遍历命令树")
@@ -88,9 +65,7 @@ class DeferredCommandTreeTest {
                 find(find(find(tree, "client"), "reconnect"), "all").getFullPath());
     }
 
-    // ------------------------------------------------------------------
     // 2. 构造与结构读取不解析依赖
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("构造命令树与读取结构不调用任何依赖供应商")
@@ -127,9 +102,7 @@ class DeferredCommandTreeTest {
         assertTrue(tree.isFrozen());
     }
 
-    // ------------------------------------------------------------------
     // 3. Runtime 启动后命令正常
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Runtime 启动后 info / list / reconnect / reload / help 均正常执行")
@@ -185,9 +158,7 @@ class DeferredCommandTreeTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 4. 未就绪时安全失败
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Runtime 为 null 时依赖运行状态的命令回执未就绪且不抛异常")
@@ -245,9 +216,7 @@ class DeferredCommandTreeTest {
                 "help 不需要 Runtime，实际=" + help.getReplies());
     }
 
-    // ------------------------------------------------------------------
     // 5. 更换 Runtime
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("更换 Runtime 后使用新 Runtime 的依赖，无需重建命令树")
@@ -285,9 +254,7 @@ class DeferredCommandTreeTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 6. 重复执行不重建节点
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("同一棵树重复执行不会重建节点")
@@ -313,9 +280,7 @@ class DeferredCommandTreeTest {
         assertSame(reconnectBefore, find(clientBefore, "reconnect"));
     }
 
-    // ------------------------------------------------------------------
     // 7. 冻结与重复注册
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("工厂返回的树已冻结，晚到的 addChild 被拒绝（含深层节点）")
@@ -340,9 +305,7 @@ class DeferredCommandTreeTest {
                 "根节点构造时已注册 help，重复注册必须被拒绝");
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
     /**
      * 按路径解析到目标节点后执行 —— 与平台命令 API（Brigadier 递归注册）的行为一致：
