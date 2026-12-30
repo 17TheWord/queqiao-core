@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /**
  * 不可变动态命令节点。参数与子树互斥，均为空时可无参执行。名称 1–32 位小写字母、数字、_ 或 -；同层名称唯一，每节点最多 8 个必填参数，每参数最多 64 个候选。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandNode {
 

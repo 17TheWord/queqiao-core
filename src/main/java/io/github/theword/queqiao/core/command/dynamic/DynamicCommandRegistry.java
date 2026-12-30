@@ -11,10 +11,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 维护动态命令内存定义、名称冲突与归属。保留名不可注册；连接级命令只允许归属连接更新；SESSION/PERSISTENT 可跨连接接管。当前注销按名称移除，不检查归属。
- * 公开方法同步，跨平台与磁盘事务由 Service 编排。
+ * 维护动态命令内存定义、名称冲突和归属。保留名不可注册；连接级命令仅归属连接可更新或注销；SESSION/PERSISTENT 可跨连接接管。
+ * 公开方法同步，平台同步与持久化由 Service 编排。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandRegistry {
 
@@ -104,14 +104,31 @@ public final class DynamicCommandRegistry {
     /**
      * 注销命令
      *
-     * @param name 命令名
+     * <p>仅 {@link CommandLifecycle#CONNECTION} 命令校验归属：其他连接不得注销当前连接持有的命令；
+     * {@link CommandLifecycle#SESSION} 与 {@link CommandLifecycle#PERSISTENT} 不绑定连接，
+     * 任意连接均可注销。
+     *
+     * @param name                  命令名
+     * @param requesterConnectionId 请求注销的连接标识；CONNECTION 命令必须与持有者一致
      * @return 被移除的注册项；不存在时返回 null
+     * @throws DynamicCommandException 命令由其他连接持有
      */
-    public synchronized RegisteredCommand remove(String name) {
+    public synchronized RegisteredCommand remove(String name, String requesterConnectionId) {
         if (name == null) {
             return null;
         }
-        return commands.remove(keyOf(name));
+        String key = keyOf(name);
+        RegisteredCommand existing = commands.get(key);
+        if (existing == null) {
+            return null;
+        }
+        if (existing.definition.getLifecycle() == CommandLifecycle.CONNECTION
+                && (requesterConnectionId == null
+                || !requesterConnectionId.equals(existing.ownerConnectionId))) {
+            throw DynamicCommandException.conflict("命令名已被其他连接占用：" + existing.definition.getName());
+        }
+        commands.remove(key);
+        return existing;
     }
 
     /**

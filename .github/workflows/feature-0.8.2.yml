@@ -1,0 +1,26 @@
+name: Core 0.8.2 feature check
+
+on:
+  push:
+    branches: [feature/core-0.8.2, feature/core-0.8.2-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run check
+        run: ./gradlew check --console=plain
+      - name: Run compile
+        run: ./gradlew compileJava --console=plain
+      - name: Generate Javadoc and candidate artifact
+        run: ./gradlew javadoc publishToMavenLocal -PprojectVersion=0.8.2-candidate-${GITHUB_SHA} -PsigningRequired=false --console=plain

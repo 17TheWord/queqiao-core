@@ -5,7 +5,7 @@ package io.github.theword.queqiao.core.command.dynamic;
  *
  * <p>携带失败类别，由协议层映射为对应状态码（400 / 404 / 409 / 503）。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandException extends RuntimeException {
 

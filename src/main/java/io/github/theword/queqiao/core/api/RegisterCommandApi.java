@@ -16,7 +16,7 @@ import java.util.Objects;
  * 在 /queqiao 下注册或更新动态命令（register_command）。业务由对接端处理，player_command 是平台监听事件，不是执行成功凭证。
  * 成功 200，定义非法 400，名称冲突 409，不支持或同步/持久化失败 503。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class RegisterCommandApi extends Api<RegisterCommandPayload, String> {
 

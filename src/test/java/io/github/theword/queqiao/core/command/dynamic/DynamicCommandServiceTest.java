@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.command.ArgumentSpec;
 import io.github.theword.queqiao.core.command.ArgumentType;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.utils.GsonUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,9 +34,20 @@ class DynamicCommandServiceTest {
     @TempDir
     Path tempDir;
 
+    private final List<DynamicCommandService> services = new ArrayList<>();
+
+    @AfterEach
+    void closeServices() {
+        for (DynamicCommandService service : services) {
+            service.stop();
+        }
+    }
+
     private DynamicCommandService newService(PlatformStubs.RecordingPlatformContext platform) {
         DynamicCommandStore store = new DynamicCommandStore(tempDir.resolve("custom-commands.json"), GSON, LOGGER);
-        return new DynamicCommandService(LOGGER, platform, store);
+        DynamicCommandService service = new DynamicCommandService(LOGGER, platform, store);
+        services.add(service);
+        return service;
     }
 
     private static DynamicCommandDefinition definition(String name, CommandLifecycle lifecycle) {
@@ -163,6 +176,62 @@ class DynamicCommandServiceTest {
                 () -> service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1"));
         assertEquals(DynamicCommandException.Kind.UNAVAILABLE, error.getKind());
         assertTrue(service.snapshot().isEmpty());
+    }
+
+    @Test
+    @DisplayName("其他连接注销 CONNECTION 命令返回冲突且命令保留；持有者可以注销")
+    void unregisterOwnershipConflict() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.CONNECTION), "conn-1");
+
+        DynamicCommandException conflict = assertThrows(DynamicCommandException.class,
+                () -> service.unregister("qqmsg", "conn-2"));
+        assertEquals(DynamicCommandException.Kind.CONFLICT, conflict.getKind());
+        assertEquals(1, service.snapshot().size(), "冲突注销不得移除命令");
+        assertEquals(1, platform.getSyncedDynamicCommands().size());
+
+        service.unregister("qqmsg", "conn-1");
+        assertTrue(service.snapshot().isEmpty());
+        assertTrue(platform.getSyncedDynamicCommands().isEmpty());
+    }
+
+    @Test
+    @DisplayName("SESSION 命令不绑定连接，任意连接均可注销")
+    void sessionUnregisterByOtherConnectionAllowed() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1");
+
+        service.unregister("qqmsg", "conn-2");
+        assertTrue(service.snapshot().isEmpty());
+    }
+
+    @Test
+    @DisplayName("平台同步抛出异常时注册回滚并返回不可用")
+    void syncExceptionRollsBackRegister() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        platform.setDynamicSyncThrowNext(true);
+
+        DynamicCommandException error = assertThrows(DynamicCommandException.class,
+                () -> service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1"));
+        assertEquals(DynamicCommandException.Kind.UNAVAILABLE, error.getKind());
+        assertTrue(service.snapshot().isEmpty());
+    }
+
+    @Test
+    @DisplayName("平台同步抛出异常时注销回滚并返回不可用")
+    void syncExceptionRollsBackUnregister() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        DynamicCommandService service = newService(platform);
+        service.register(definition("qqmsg", CommandLifecycle.SESSION), "conn-1");
+        platform.setDynamicSyncThrowNext(true);
+
+        DynamicCommandException error = assertThrows(DynamicCommandException.class,
+                () -> service.unregister("qqmsg", "conn-1"));
+        assertEquals(DynamicCommandException.Kind.UNAVAILABLE, error.getKind());
+        assertEquals(1, service.snapshot().size(), "同步异常时注销必须回滚");
     }
 
     @Test

@@ -647,7 +647,7 @@ public final class QueQiaoRuntime {
         }
     }
 
-    /** 依次停止状态采集器、WebSocket、RCON 并停用翻译，单项失败不阻断后续步骤。仅确认各组件已观察到的停止结果，客户端异步关闭不等待握手。 */
+    /** 依次停止状态采集器、动态命令、WebSocket、RCON 并停用翻译。单项失败不阻断后续步骤，客户端异步关闭不等待握手。 */
     private void shutdownResources() {
         List<String> failures = new ArrayList<>();
 
@@ -655,6 +655,18 @@ public final class QueQiaoRuntime {
             serverStatusCollector.stopRefreshScheduler();
         } catch (RuntimeException | Error e) {
             recordShutdownFailure(failures, "ServerStatusCollector", e);
+        }
+
+        // 先停用动态命令执行与重试，避免 WebSocket 关闭回调或旧的主线程任务重建命令表。
+        try {
+            PlatformResult<Void> result = dynamicCommandService.stop();
+            if (!result.isSuccess()) {
+                String detail = result.getMessage();
+                failures.add("DynamicCommandService: " + detail);
+                logger.error("关闭资源失败：DynamicCommandService - {}", detail);
+            }
+        } catch (RuntimeException | Error e) {
+            recordShutdownFailure(failures, "DynamicCommandService", e);
         }
 
         WebsocketManager manager = websocketManager;

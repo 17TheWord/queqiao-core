@@ -34,6 +34,13 @@ public class WsClient extends WebSocketClient {
     /** 连接关闭监听器（由 WebsocketManager 注入） */
     private volatile java.util.function.Consumer<String> connectionCloseListener;
 
+    // Java-WebSocket 在 reconnect 时复用客户端对象，每次握手成功后另分配归属标识。
+    private volatile String connectionId = "client:" + java.util.UUID.randomUUID();
+
+    public String getConnectionId() {
+        return connectionId;
+    }
+
     /**
      * 设置连接关闭监听器
      *
@@ -119,6 +126,7 @@ public class WsClient extends WebSocketClient {
      */
     @Override
     public void onOpen(ServerHandshake serverHandshake) {
+        connectionId = "client:" + java.util.UUID.randomUUID();
         // stop 与重连可能竞争；已停止实例的迟到连接应关闭。
         if (this.stopped) {
             this.logger.warn(WebsocketConstantMessage.Client.STOPPED_DISCARD_CONNECTION, getURI());

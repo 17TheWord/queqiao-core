@@ -78,6 +78,17 @@ class WsClientStopTest {
         assertEquals(0, handled.get(), "竞态建立的连接也不得进入协议处理");
     }
 
+    @Test
+    @DisplayName("同一客户端再次握手不继承上一连接的命令归属")
+    void reconnectUsesFreshOwner() {
+        client = newClient(new AtomicInteger());
+        client.onOpen(null);
+        String first = HandleProtocolMessage.connectionIdOf(client);
+        assertEquals(first, HandleProtocolMessage.connectionIdOf(client));
+        client.onOpen(null);
+        org.junit.jupiter.api.Assertions.assertNotEquals(first, HandleProtocolMessage.connectionIdOf(client));
+    }
+
     private WsClient newClient(AtomicInteger handled) {
         scheduler = new ScheduledThreadPoolExecutor(1);
         HandleProtocolMessage dispatcher = new HandleProtocolMessage(

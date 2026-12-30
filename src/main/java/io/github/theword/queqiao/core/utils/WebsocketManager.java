@@ -80,8 +80,8 @@ public class WebsocketManager {
      */
     private volatile Consumer<String> connectionCloseListener;
 
-    /** 停止/重启期间暂缓连接关闭通知，避免等待 selector 时回调同步平台造成互锁。 */
-    private volatile boolean deferConnectionCloseNotifications = false;
+    /** 停止/重启期间暂缓关闭通知；由 deferredConnectionCloseIds 监视器保护。 */
+    private boolean deferConnectionCloseNotifications = false;
 
     /** 暂缓期间的连接关闭标识队列 */
     private final java.util.concurrent.ConcurrentLinkedQueue<String> deferredConnectionCloseIds =
@@ -100,9 +100,11 @@ public class WebsocketManager {
         if (connectionId == null) {
             return;
         }
-        if (this.deferConnectionCloseNotifications) {
-            this.deferredConnectionCloseIds.add(connectionId);
-            return;
+        synchronized (deferredConnectionCloseIds) {
+            if (deferConnectionCloseNotifications) {
+                deferredConnectionCloseIds.add(connectionId);
+                return;
+            }
         }
         invokeConnectionCloseListener(connectionId);
     }
@@ -121,18 +123,23 @@ public class WebsocketManager {
 
     /** 停止连接前暂缓关闭通知 */
     private void beginDeferConnectionCloseNotifications() {
-        this.deferConnectionCloseNotifications = true;
+        synchronized (deferredConnectionCloseIds) {
+            deferConnectionCloseNotifications = true;
+        }
     }
 
-    /** 补发暂缓的连接关闭通知并恢复直接通知 */
+    /** 每个连接有独立归属；队列判空与恢复直发必须原子完成，回调在锁外执行。 */
     private void drainDeferredConnectionCloseNotifications() {
-        try {
+        while (true) {
             String connectionId;
-            while ((connectionId = this.deferredConnectionCloseIds.poll()) != null) {
-                invokeConnectionCloseListener(connectionId);
+            synchronized (deferredConnectionCloseIds) {
+                connectionId = deferredConnectionCloseIds.poll();
+                if (connectionId == null) {
+                    deferConnectionCloseNotifications = false;
+                    return;
+                }
             }
-        } finally {
-            this.deferConnectionCloseNotifications = false;
+            invokeConnectionCloseListener(connectionId);
         }
     }
 

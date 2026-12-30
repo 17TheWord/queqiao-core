@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p>描述命令树中的普通节点（子命令或根命令节点）。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public class CommandNodePayload {
 

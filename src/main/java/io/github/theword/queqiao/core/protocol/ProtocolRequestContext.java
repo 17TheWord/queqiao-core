@@ -3,7 +3,7 @@ package io.github.theword.queqiao.core.protocol;
 /**
  * 传输无关的请求来源信息，目前仅记录连接标识；无连接时使用 EMPTY。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class ProtocolRequestContext {
 
