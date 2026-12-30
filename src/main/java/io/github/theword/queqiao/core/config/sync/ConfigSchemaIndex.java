@@ -14,12 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Schema 索引
- *
- * <p>把 {@link ConfigTree} 展平成"区块路径集合 + 配置项路径 → Key"，
- * 供 Checker 与 Synchronizer <b>共用</b>——避免出现两套 Schema 遍历逻辑（Phase 6 §31）。
- *
- * <p>构造后不可变，可安全并发使用。
+ * 将 Schema 展平为区块及 Key 路径索引，供 Checker 和 Synchronizer 共用。
  *
  * @since 0.6.12
  */

@@ -17,14 +17,10 @@ import java.util.function.Supplier;
 
 public class ListCommand<NCS> extends CommandNode<NCS> {
 
-    /**
-     * 配置运行时状态供应商（与 Runtime 共用同一实例，reload 后自动生效）
-     */
+    /** 配置运行时状态供应商（与 Runtime 共用同一实例，reload 后自动生效） */
     private final Supplier<Config> configSupplier;
 
-    /**
-     * WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建）
-     */
+    /** WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建） */
     private final Supplier<WebsocketManager> websocketSupplier;
 
     public ListCommand(
@@ -57,16 +53,7 @@ public class ListCommand<NCS> extends CommandNode<NCS> {
     }
 
     /**
-     * 获取 WebSocket 客户端状态 整合游戏内命令调用
-     *
-     * <p>两处修正：
-     * <ol>
-     *     <li>配置的 URL 列表<b>只读取一次</b>——此前在循环条件里反复调用
-     *         {@code getConfig().getWebsocketClient().getUrlList()}（每轮两次），
-     *         并发 reload 时甚至可能中途换掉列表</li>
-     *     <li>编号<b>统一从 1 开始</b>——此前"未启用"分支用 {@code i + 1}（从 1 起），
-     *         而"已启用"分支用 {@code i}（从 0 起），同一条命令的编号规则随配置变化</li>
-     * </ol>
+     * 列出 WebSocket 客户端状态，配置 URL 仅读一次，编号从 1 开始。
      *
      * @param context 命令执行上下文
      * @param args            命令参数

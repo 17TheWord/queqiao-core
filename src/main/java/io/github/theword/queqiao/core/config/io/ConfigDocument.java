@@ -10,26 +10,13 @@ import java.util.Map;
 import java.util.Date;
 
 /**
- * 已解析的配置文档
- *
- * <p>它是"YAML 解析结果"的唯一承载者，并<b>独占</b>路径解析逻辑——
- * 这样 Loader、Checker、Synchronizer 都不必各自维护第二套路径遍历（避免行为漂移）。
- *
- * <p><b>职责</b>：
- * <ul>
- *     <li>校验根节点必须是 Mapping、且所有 key 必须是 String（否则明确报错，而不是抛 ClassCastException）；</li>
- *     <li>提供<b>完整段匹配</b>的路径查找：{@code websocket_server.port} 不会误匹配 {@code websocket_server.port_backup}；</li>
- *     <li>枚举全部叶子路径，供未知字段检测使用；</li>
- *     <li>保留<b>未知字段</b>——未知字段属于文档层，不进入 {@code Config}。</li>
- * </ul>
+ * 已解析的配置文档，提供分段路径查找与叶子枚举；保留未知字段，并校验映射键为字符串。
  *
  * @since 0.6.12
  */
 public final class ConfigDocument {
 
-    /**
-     * 根路径（根节点自身）
-     */
+    /** 根路径（根节点自身） */
     public static final String ROOT_PATH = "";
 
     private final Map<String, Object> root;
@@ -161,14 +148,10 @@ public final class ConfigDocument {
         return value;
     }
 
-    /**
-     * 表示"路径不存在"的哨兵
-     */
+    /** 表示"路径不存在"的哨兵 */
     private static final Object ABSENT = new Object();
 
-    /**
-     * 逐级下钻定位（完整段匹配，不做任何模糊匹配）
-     */
+    /** 逐级下钻定位（完整段匹配，不做任何模糊匹配） */
     @SuppressWarnings("unchecked")
     private Object locate(String path) {
         if (path == null || path.isEmpty()) {

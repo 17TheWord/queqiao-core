@@ -6,13 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 配置树节点
- *
- * <p>节点的公共部分：<b>名称 + 完整路径 + 注释</b>。
- *
- * <p><b>不保存 parent 引用</b>：节点自带完整 {@code path} 就足够了，
- * 遍历时由上层维护路径即可。这样避免了 parent ↔ child 双向引用带来的
- * 生命周期与一致性问题。
+ * 配置树基类，保存名称、完整路径和注释，不持有父节点引用。
  *
  * @since 0.6.12
  */

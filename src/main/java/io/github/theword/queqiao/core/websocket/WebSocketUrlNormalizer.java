@@ -8,21 +8,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * WebSocket URL 归一化与日志脱敏
- *
- * <p>纯逻辑组件：无网络、无线程、无全局状态依赖。
- *
- * <p>归一化规则（顺序固定）：
- * <ol>
- *     <li>trim</li>
- *     <li>丢弃空串</li>
- *     <li>校验 scheme，仅接受 {@code ws://} 与 {@code wss://}</li>
- *     <li>去重（保留首次出现的顺序）</li>
- * </ol>
- *
- * <p>为什么必须校验 scheme：合法 URI 不等于合法 WebSocket URL。
- * {@code http://} / {@code ftp://} 都能通过 {@code new URI(...)}，
- * 若不在此处拦截，错误会一直拖到 Client 连接阶段才暴露。
+ * WebSocket URL 归一化与部分日志遮蔽：trim、去空、检查 ws/wss 前缀、按首次出现顺序去重。不验证连接可用性。
  *
  * @since 0.6.11
  */
@@ -38,9 +24,7 @@ public final class WebSocketUrlNormalizer {
     private WebSocketUrlNormalizer() {
     }
 
-    /**
-     * 归一化结果
-     */
+    /** 归一化结果 */
     public static final class Result {
 
         private final List<String> accepted;
@@ -61,7 +45,7 @@ public final class WebSocketUrlNormalizer {
         }
 
         /**
-         * 因 scheme 非法被拒绝的 URL（已脱敏，可安全写日志）
+         * 因 scheme 非法而拒绝的 URL 列表，已遮蔽 query 和 userinfo。
          *
          * @return 不可变列表
          */
@@ -118,16 +102,10 @@ public final class WebSocketUrlNormalizer {
     }
 
     /**
-     * 脱敏 URL 以便安全写入日志
-     *
-     * <p>移除两处可能承载凭据的内容：
-     * <ul>
-     *     <li>query string —— 例如 {@code ?Authorization=Bearer%20xxx}</li>
-     *     <li>user info —— 例如 {@code ws://user:password@host}</li>
-     * </ul>
+     * 遮蔽 URL 的 query 与 userinfo；路径等其他位置的敏感内容无法保证去除。
      *
      * @param url 原始 URL，允许为 null
-     * @return 可安全记录的文本
+     * @return 部分遮蔽后的 URL
      */
     public static String sanitizeForLog(String url) {
         if (url == null) {

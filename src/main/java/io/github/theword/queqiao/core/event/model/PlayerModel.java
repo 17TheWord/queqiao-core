@@ -4,101 +4,60 @@ import com.google.gson.annotations.SerializedName;
 
 import java.util.UUID;
 
-/**
- * 玩家模型
- */
+/** 玩家模型 */
 public class PlayerModel {
 
-    /**
-     * 昵称
-     */
+    /** 昵称 */
     private String nickname;
 
-    /**
-     * UUID
-     */
+    /** UUID */
     private UUID uuid;
 
-    /**
-     * 玩家所在世界标识（与 {@link WorldModel#getName()} 对应；平台不支持时可为 null）
-     *
-     * <p>Bukkit 多世界下为世界名；Fabric/Forge 下通常为维度 key 或平台世界标识。
-     * 该字段只用于定位玩家所在世界，跨平台传送前请结合 {@code get_world_list} 解析。
-     */
+    /** 平台世界标识，与 WorldModel.name 对应。不支持时为 null；Bukkit 为世界名，模组端通常为维度 key。 */
     private String world;
 
-    /**
-     * 网络地址
-     */
+    /** 网络地址 */
     private String address;
 
-    /**
-     * 血量
-     */
+    /** 血量 */
     private Double health;
 
-    /**
-     * 最大血量
-     *
-     * <p>不支持的服务端：Folia、Spigot、Paper
-     */
+    /** 最大血量。平台未提供时为 null；部分 Bukkit 适配器读取属性基础值。 */
     @SerializedName("max_health")
     private Double maxHealth;
 
-    /**
-     * 经验值
-     */
+    /** 经验等级。 */
     @SerializedName("experience_level")
     private Integer experienceLevel;
 
-    /**
-     * 经验进度
-     */
+    /** 经验进度 */
     @SerializedName("experience_progress")
     private Double experienceProgress;
 
-    /**
-     * 经验总值
-     */
+    /** 经验总值 */
     @SerializedName("total_experience")
     private Integer totalExperience;
 
 
-    /**
-     * 是否OP
-     */
+    /** 是否OP */
     @SerializedName("is_op")
     private Boolean isOp;
 
-    /**
-     * 行走速度
-     */
+    /** 行走速度 */
     @SerializedName("walk_speed")
     private Double walkSpeed;
 
-    /**
-     * X轴
-     */
+    /** X轴 */
     private Double x;
 
-    /**
-     * Y轴
-     */
+    /** Y轴 */
     private Double y;
 
-    /**
-     * Z轴
-     */
+    /** Z轴 */
     private Double z;
 
     /**
-     * 判断两个玩家是否为同一个玩家
-     *
-     * <p>玩家对象中，nickname 和 uuid 至少有一个不为空
-     *
-     * <p>首先 判断 uuid 是否相等，若相等则返回 true
-     *
-     * <p>若不相等，则判断 nickname 是否相等，若相等则返回 true
+     * 按 UUID 或昵称匹配：任意一项非空且相等即返回 true。
      *
      * @param o 对比对象
      * @return 是否为同一个玩家

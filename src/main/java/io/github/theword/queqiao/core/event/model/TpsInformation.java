@@ -2,12 +2,7 @@ package io.github.theword.queqiao.core.event.model;
 
 import com.google.gson.annotations.SerializedName;
 
-/**
- * TPS 信息模型
- *
- * <p>对应 {@code get_status} 响应中的 {@code tps} 字段，包含常见的 1 / 5 / 15 分钟滑动窗口。
- * 某些平台只能提供部分窗口时，未提供的窗口保持 {@code null}。
- */
+/** 1、5、15 分钟 TPS 窗口；不支持的窗口为 null。 */
 public final class TpsInformation {
 
     @SerializedName("1m")

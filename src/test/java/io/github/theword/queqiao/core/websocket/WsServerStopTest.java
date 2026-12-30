@@ -20,20 +20,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link WsServer} 有界停止语义测试
- *
- * <p>Java-WebSocket 1.5.3 的 {@code stop(timeout, closeMessage)} 有两个陷阱：
- * <ol>
- *     <li>内部是 {@code selectorthread.join(timeout)}，<b>传 0 等于无限等待</b>；</li>
- *     <li>它<b>不</b>关闭 ServerSocketChannel——那发生在 selector 线程退出时的
- *         {@code doServerShutdown()} 里（{@code DefaultWebSocketServerFactory#close()}
- *         只关闭解码线程池）。因此线程卡住时端口会一直可连。</li>
- * </ol>
- *
- * <p>本类用<b>确定性</b>方式制造"selector 线程被占住"：在 {@code onStart()}（由 selector
- * 线程回调）里阻塞，分别覆盖"可中断"与"不可中断"两种阻塞。
- */
+/** 验证 selector 有界停止与端口释放，避免无限 join。 */
 class WsServerStopTest {
 
     static {

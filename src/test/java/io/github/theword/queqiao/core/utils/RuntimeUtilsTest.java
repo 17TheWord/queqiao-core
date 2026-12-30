@@ -15,13 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link RuntimeUtils} 单元测试
- *
- * <p><b>测试隔离</b>：这里注入一份<b>不触碰文件系统</b>的默认配置
- * （由 {@link ConfigKeys} 的 Schema 直接构造），因此不读写工作目录下的
- * {@code plugins/queqiao/config.yml}。
- */
+/** 使用内存默认配置验证命令过滤与日志工具，不写真实配置文件。 */
 class RuntimeUtilsTest {
 
     private static Config defaultConfig() {
@@ -34,9 +28,7 @@ class RuntimeUtilsTest {
         return new RuntimeUtils(config, NOPLogger.NOP_LOGGER);
     }
 
-    // ------------------------------------------------------------------
     // isIgnoredCommand：返回语义必须保持 String
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("忽略命令判定：默认忽略注册与登录命令，且返回 String 语义")
@@ -81,9 +73,7 @@ class RuntimeUtilsTest {
         assertEquals("tp Steve", utils.isIgnoredCommand("tp Steve"), "配置移除 tp 后应立即失效");
     }
 
-    // ------------------------------------------------------------------
     // debug 门控
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("debug 默认关闭，且关闭时 debugLog 不抛异常")
@@ -108,9 +98,7 @@ class RuntimeUtilsTest {
         assertFalse(utils.isDebugEnabled(), "配置关闭 debug 后应立即失效");
     }
 
-    // ------------------------------------------------------------------
     // 构造器不变量
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("构造器拒绝 null 依赖")

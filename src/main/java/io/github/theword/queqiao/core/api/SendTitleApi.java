@@ -6,15 +6,7 @@ import io.github.theword.queqiao.core.payload.TitlePayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import org.slf4j.Logger;
 
-/**
- * 发送标题
- *
- * <p>协议名：{@code send_title}。
- *
- * <p>平台未实现时 {@code AbstractPlatformContext#sendTitleComponent} 返回
- * {@code PlatformResultCode.UNSUPPORTED}，由 {@link Api#mapPlatformResult} 统一映射为 503
- * ——与迁移前直接抛出 503 的行为一致。
- */
+/** 发送标题（send_title），平台不支持返回 503。 */
 public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
 
     /**

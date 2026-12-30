@@ -16,21 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * 极简 RCON 测试对端
- *
- * <p>用于 <b>Runtime 级</b>生命周期测试：需要一条真实的 TCP RCON 服务，以便观察
- * "Runtime 是否真的建立了连接、命令发到了哪个实例、旧连接是否被中止"。
- *
- * <p>与 {@code RconClientProtocolIntegrationTest} 内的对端相比，本类不做逐字段的
- * 线级断言，只提供生命周期测试需要的观察点：
- * <ul>
- *     <li>{@link #awaitAuthenticationStarted()} / {@link #releaseAuthentication()}：
- *         让认证过程"卡住"，从而在外部观察启动与重载的中间状态；</li>
- *     <li>{@link #awaitCommand()}：命令是否到达本实例；</li>
- *     <li>{@link #awaitClosedConnections(int)}：对端是否关闭了连接（EOF）。</li>
- * </ul>
- */
+/** 真实 TCP RCON 测试对端，可控制认证与命令响应并观察连接及命令。 */
 public final class FakeRconServer implements AutoCloseable {
 
     private static final int TYPE_AUTH = 3;

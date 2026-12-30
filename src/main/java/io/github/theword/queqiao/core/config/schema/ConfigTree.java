@@ -6,10 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 配置树——某个时刻的<b>不可变 Schema 快照</b>
- *
- * <p>{@link ConfigRegistry} 是可变的注册中心；{@link ConfigTree} 是它的只读快照。
- * 写盘等长时间操作应当基于快照进行，这样不必长时间持有锁（见方案 §21）。
+ * ConfigRegistry 的只读 Schema 快照，供遍历和写盘使用。
  *
  * @since 0.6.12
  */

@@ -36,13 +36,9 @@ public class CommandConstant {
      */
     public static final int MOD_PERMISSION_LEVEL = 2;
 
-    /**
-     * 命令执行成功信号
-     */
+    /** 命令执行成功信号 */
     public static final int SUCCESS_SIGNAL = 1;
 
-    /**
-     * 命令执行失败信号
-     */
+    /** 命令执行失败信号 */
     public static final int FAIL_SIGNAL = 0;
 }

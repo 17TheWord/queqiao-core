@@ -10,43 +10,22 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * 动态命令树节点
- *
- * <p>不可变值对象：描述一个命令节点（名称、描述、参数或子命令）。节点要么通过
- * {@code children} 向下分支，要么声明 {@code arguments} 作为终端参数链，两者互斥；
- * 也可以两者皆无，表示无参可执行命令。
- *
- * <p><b>结构约束</b>：
- * <ul>
- *     <li>节点名 1~32 位，只允许小写字母、数字、下划线与连字符；</li>
- *     <li>同一父节点下子命令名不得重复（忽略大小写）；</li>
- *     <li>同一节点内参数名不得重复（忽略大小写）；</li>
- *     <li>每个节点最多 8 个参数，且 v1 只支持必填参数；</li>
- *     <li>每个参数最多 64 个补全候选。</li>
- * </ul>
+ * 不可变动态命令节点。参数与子树互斥，均为空时可无参执行。名称 1–32 位小写字母、数字、_ 或 -；同层名称唯一，每节点最多 8 个必填参数，每参数最多 64 个候选。
  *
  * @since 0.9.0
  */
 public final class DynamicCommandNode {
 
-    /**
-     * 命令节点名称格式：1~32 位小写字母、数字、下划线或连字符
-     */
+    /** 命令节点名称格式：1~32 位小写字母、数字、下划线或连字符 */
     public static final Pattern NAME_PATTERN = Pattern.compile("[a-z0-9_-]{1,32}");
 
-    /**
-     * 单个节点最大参数数量
-     */
+    /** 单个节点最大参数数量 */
     public static final int MAX_ARGUMENTS = 8;
 
-    /**
-     * 单个参数最大补全候选数量
-     */
+    /** 单个参数最大补全候选数量 */
     public static final int MAX_SUGGESTIONS = 64;
 
-    /**
-     * 描述最大长度
-     */
+    /** 描述最大长度 */
     public static final int MAX_DESCRIPTION_LENGTH = 256;
 
     private final String name;
@@ -139,7 +118,7 @@ public final class DynamicCommandNode {
                         "参数补全候选过多（最多 " + MAX_SUGGESTIONS + " 个）：" + argument.getName());
             }
             if (argument.getType() == ArgumentType.GREEDY_STRING && argument != arguments.get(arguments.size() - 1)) {
-                // ArgumentSpec 已校验贪婪参数位置；这里保持防御性检查，避免未来绕过构造器
+                // 贪婪参数必须位于参数链末尾。
                 throw new IllegalArgumentException("贪婪参数必须是最后一个参数：" + argument.getName());
             }
             copy.add(argument);

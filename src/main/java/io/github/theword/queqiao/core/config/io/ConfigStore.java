@@ -13,23 +13,13 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 
 /**
- * 配置文件的路径解析与写入。
- *
- * <p>只接收调用方给出的路径，不推断模组端 / 插件端 —— 数据目录由
- * {@code AbstractPlatformContext#getDataDirectory()} 决定。
- *
- * <p>写入保证：原子替换（临时文件 → fsync → {@code ATOMIC_MOVE}，文件系统不支持时降级为
- * 普通替换并记录日志），以及最多 {@value #MAX_BACKUPS} 份的轮换备份。
- *
- * <p>正常启动只读不写 {@code config.yml}；写入路径服务于显式覆盖用户文件的场景。
+ * 解析配置文件路径并写盘。调用方提供数据目录；先轮换备份，再写临时文件并 fsync，优先原子替换，不支持时降级普通替换。
  *
  * @since 0.6.11
  */
 public final class ConfigStore {
 
-    /**
-     * 备份最多保留份数
-     */
+    /** 备份最多保留份数 */
     public static final int MAX_BACKUPS = 5;
 
     private static final String BACKUP_SUFFIX = ".bak";
@@ -100,16 +90,7 @@ public final class ConfigStore {
     }
 
     /**
-     * 轮换备份
-     *
-     * <p>命名与轮换方向（最多 {@value #MAX_BACKUPS} 份）：
-     * <pre>
-     * config.yml.bak.4  ← 最旧，将被删除
-     * config.yml.bak.3
-     * config.yml.bak.2
-     * config.yml.bak.1
-     * config.yml.bak    ← 最新，即本次写入前的内容
-     * </pre>
+     * 轮换至多 MAX_BACKUPS 份备份：.bak 最新，编号越大越旧。
      *
      * @param target 目标文件；不存在时直接返回
      * @param logger 日志实现，可为 null

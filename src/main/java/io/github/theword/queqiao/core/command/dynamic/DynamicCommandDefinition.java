@@ -5,35 +5,16 @@ import io.github.theword.queqiao.core.command.ArgumentSpec;
 import java.util.List;
 
 /**
- * 动态命令定义
- *
- * <p>一个完整的根命令定义：命令树（根节点 + 子命令 / 参数）、展示与权限元数据以及生命周期。
- * 根节点挂在 QueQiao 主命令 {@code /queqiao} 下，不占用顶层命令名，因此不会与原版或其它
- * mod / 插件命令冲突。
- *
- * <p><b>限制</b>：
- * <ul>
- *     <li>根节点以下最多再嵌套 3 层（含根节点共 4 层）；</li>
- *     <li>单个定义最多 32 个节点；</li>
- *     <li>节点与参数约束见 {@link DynamicCommandNode}。</li>
- * </ul>
- *
- * <p><b>业务边界</b>：动态命令只负责让命令在服务端存在（补全、权限、描述），执行时不做任何
- * 业务处理，也不主动广播事件；玩家执行命令时由平台原有的 {@code player_command} 事件照常广播，
- * 对接端自行解析与处理。
+ * 挂在 /queqiao 下的完整动态命令定义，包含命令树、展示/权限元数据和生命周期。最多 4 层（含根）、32 个节点；命令业务由对接端处理。
  *
  * @since 0.9.0
  */
 public final class DynamicCommandDefinition {
 
-    /**
-     * 根节点以下允许的最大嵌套层数
-     */
+    /** 根节点以下允许的最大嵌套层数 */
     public static final int MAX_DEPTH = 3;
 
-    /**
-     * 单个定义允许的最大节点数量（含根节点）
-     */
+    /** 单个定义允许的最大节点数量（含根节点） */
     public static final int MAX_NODES = 32;
 
     private final DynamicCommandNode root;

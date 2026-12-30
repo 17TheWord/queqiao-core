@@ -3,42 +3,25 @@ package io.github.theword.queqiao.core.event.base;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * BaseEvent
- *
- * <p>基础事件
- *
- * <p>所有事件的基类
- *
- * <p><b>不依赖全局状态</b>：服务器上下文（服务器名 / 版本 / 类型）不再在字段初始化器中
- * 从任何静态全局状态读取，而是由发布方通过
- * {@link #fillServerContext(String, String, String)} 在序列化前填充。
- * 这样事件的<b>构造</b>是纯粹的数据组装，可在无全局上下文的环境下独立构造与测试。
+ * 所有事件的基类；服务器名、版本和类型由发布方在序列化前填充。
  *
  * @since 0.6.11
  */
 public class BaseEvent {
 
-    /**
-     * 事件名称
-     */
+    /** 事件名称 */
     @SerializedName("event_name")
     private final String eventName;
 
-    /**
-     * 事件类型，如 message、notice、request 等
-     */
+    /** 事件类型，如 message、notice、request 等 */
     @SerializedName("post_type")
     private final String postType;
 
-    /**
-     * 事件子类型，如 chat、join、quit 等
-     */
+    /** 事件子类型，如 chat、join、quit 等 */
     @SerializedName("sub_type")
     private final String subType;
 
-    /**
-     * 时间戳，秒级
-     */
+    /** 时间戳，秒级 */
     private final int timestamp = (int) (System.currentTimeMillis() / 1000);
 
     /**
@@ -79,11 +62,7 @@ public class BaseEvent {
     }
 
     /**
-     * 填充服务器上下文
-     *
-     * <p>由发布方在序列化前调用。平台应通过 {@code QueQiaoRuntime.sendEvent(...)} 发布事件，
-     * 该路径会自动完成填充；若绕过发布路径直接序列化事件，
-     * 这三个字段将保持为 {@code null}。
+     * 填充服务器上下文。Runtime.sendEvent 会自动调用；直接序列化未填充的事件时这些字段为 null。
      *
      * @param serverName    服务器名
      * @param serverVersion 服务器版本号

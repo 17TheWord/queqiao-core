@@ -11,13 +11,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link RawWebSocketPeer} 的清理路径
- *
- * <p>重点：连接线程在收到 close 帧后会阻塞等待 {@code releaseClose()}。
- * 若测试断言失败走 {@link RawWebSocketPeer#close()}，必须能唤醒该线程——
- * 仅关闭 Socket 不会唤醒 CountDownLatch，线程会一直挂到 JVM 退出。
- */
+/** 验证清理时释放等待关闭帧的 latch，单纯关闭 Socket 无法唤醒等待线程。 */
 class RawWebSocketPeerTest {
 
     @Test

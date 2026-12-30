@@ -192,8 +192,7 @@ class RconClientProtocolIntegrationTest {
                 long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
                 assertTrue(elapsedMillis < 2000L, "stop 不应等待服务端响应，实际耗时 " + elapsedMillis + "ms");
 
-                // 命令线程必须自行退出：只有 Socket 被真正关闭，阻塞中的读才会立即抛异常；
-                // 否则这里会一直等到 SO_TIMEOUT（10 秒），也意味着底层 RCON 锁仍被占用。
+                // 命令线程须在 Socket 关闭后退出，而非等待读超时。
                 command.get(5, TimeUnit.SECONDS);
                 assertNotNull(failure.get(), "在途命令应因连接被中止而失败");
                 assertEquals(RconException.Kind.COMMAND_FAILED, ((RconException) failure.get()).getKind());

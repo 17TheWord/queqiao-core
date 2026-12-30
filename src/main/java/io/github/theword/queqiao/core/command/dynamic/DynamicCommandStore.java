@@ -15,14 +15,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 动态命令持久化存储
- *
- * <p>把 {@link CommandLifecycle#PERSISTENT} 命令保存到数据目录下的
- * {@code custom-commands.json}，启动时加载。文件内容为注册负载数组，与协议
- * {@code register_command} 的 {@code data} 结构一致。
- *
- * <p>加载采取"尽力恢复"策略：单条非法定义记录告警并跳过，不影响其它命令与服务器启动；
- * 写入复用 {@link ConfigStore#writeAtomically(Path, String, Logger)} 的原子替换保证。
+ * 读写 custom-commands.json 中的持久化命令。跳过非法单条定义；写入复用 ConfigStore 的临时文件替换策略（不支持原子替换时降级）。
  *
  * @since 0.9.0
  */
@@ -46,9 +39,7 @@ public final class DynamicCommandStore {
     }
 
     /**
-     * 加载持久化命令
-     *
-     * <p>文件不存在、为空、格式错误或单条定义非法时返回空列表 / 跳过非法项，不抛异常。
+     * 读取持久化定义；文件缺失、IO 或 JSON 解析失败时返回空列表，单条非法定义跳过。
      *
      * @return 合法的持久化命令定义列表
      */

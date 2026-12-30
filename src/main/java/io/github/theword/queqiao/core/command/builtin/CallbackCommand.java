@@ -14,29 +14,14 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * 内部点击回调命令：{@code /queqiao callback <token>}
- *
- * <p>该命令用于承接可点击消息中的 {@code clickEvent.run_command}：
- * <ul>
- *     <li>不出现在帮助与 Tab 补全中（{@link #isListed()} 为 false）；</li>
- *     <li>静默执行，不向聊天栏输出任何自动回执；</li>
- *     <li>所有玩家均可执行（{@link #requiresPermission()} 为 false）；</li>
- *     <li>只接受一个 token 参数，格式为 1~256 个非空白可见 ASCII 字符。</li>
- * </ul>
- *
- * <p>命令本身不解释 token，也不校验其业务有效性；它只把 token 与玩家快照包装成
- * {@link PlayerCallbackEvent} 交给事件发布器，由对接端决定绑定、过期与一次性消费。
+ * 内部点击回调 /queqiao callback：Core 中隐藏、静默并跳过权限检查。校验 token 后发布玩家回调事件，不解释 token 的业务含义；实际可输入字符与权限仍受平台约束。
  */
 public final class CallbackCommand<NCS> extends CommandNode<NCS> {
 
-    /**
-     * 命令名
-     */
+    /** 命令名 */
     public static final String NAME = "callback";
 
-    /**
-     * token 最大长度
-     */
+    /** token 最大长度 */
     public static final int MAX_TOKEN_LENGTH = 256;
 
     private final Consumer<BaseEvent> eventPublisher;

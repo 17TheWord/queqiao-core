@@ -7,10 +7,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 常用校验器工厂
- *
- * <p>校验器属于 {@code ConfigKey}，而不是集中在一个庞大的规则表里——
- * 因此将来出现新约束时只需在这里加一个工厂方法，<b>不必改 {@code ConfigKey} 的核心结构</b>。
+ * 创建常用配置项校验器。
  *
  * @since 0.6.12
  */
@@ -85,13 +82,7 @@ public final class ConfigValidators {
     }
 
     /**
-     * 字符串非空白（{@code trim()} 后仍非空）
-     *
-     * <p>与 {@link #nonEmpty()} 的区别：本校验器同时拒绝<b>纯空白</b>（{@code "   "}）。
-     * 用于"空白值无法被使用、只会在更晚的阶段以更难懂的错误暴露"的配置项，
-     * 例如主机地址——{@code "  "} 会在建立连接时变成 {@code UnknownHostException}。
-     *
-     * <p>与 {@link #nonEmpty()} 一致，{@code null} 交给 codec 决定语义，此处不校验。
+     * 拒绝空串和纯空白；null 由 Codec 处理。
      *
      * @return 校验器
      */

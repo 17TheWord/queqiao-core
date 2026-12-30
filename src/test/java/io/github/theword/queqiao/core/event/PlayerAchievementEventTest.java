@@ -87,11 +87,11 @@ class PlayerAchievementEventTest {
 
         PlayerAchievementEvent event = new PlayerAchievementEvent(player, achievement);
 
-        // 验证事件基础属性，serverName 会从 config.yml 的默认值中获取
+        // 验证事件基础属性与发布前后的服务器上下文。
         assertEquals("PlayerAchievementEvent", event.getEventName());
         assertEquals("notice", event.getPostType());
         assertEquals("player_achievement", event.getSubType());
-        // WS-F：服务器上下文由发布时填充，构造不再依赖全局状态
+        // 服务器上下文由发布时填充，构造不再依赖全局状态
         assertNull(event.getServerName(), "构造后尚未填充");
         event.fillServerContext("TestServer", "1.20.1", "spigot");
         assertEquals("TestServer", event.getServerName());

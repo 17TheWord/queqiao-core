@@ -9,17 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * "全部禁用"配置夹具
- *
- * <p>把 WebSocket Server / Client / Rcon 全部关闭，使 {@code QueQiaoRuntime.start()}
- * 不绑定端口、不建立任何连接 —— 于是可以在测试里安全地走完真实的启动路径。
- *
- * <p>构造时备份原配置文件，{@link #close()} 时还原（原本不存在则删除）。
- *
- * <p>从 {@code QueQiaoRuntimeLifecycleTest} 的内嵌夹具提取而来，
- * 供多个测试类共用。
- */
+/** 禁用 WebSocket Server/Client 和 RCON 的配置夹具；close 还原旧配置或删除新建文件。 */
 public final class DisabledConfigFixture implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DisabledConfigFixture.class);

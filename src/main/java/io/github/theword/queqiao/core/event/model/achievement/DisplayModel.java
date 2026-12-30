@@ -2,9 +2,7 @@ package io.github.theword.queqiao.core.event.model.achievement;
 
 import io.github.theword.queqiao.core.event.model.TranslateModel;
 
-/**
- * 成就展示信息的数据载体。
- */
+/** 成就展示信息的数据载体。 */
 public class DisplayModel {
 
     /**
@@ -21,9 +19,7 @@ public class DisplayModel {
      */
     private TranslateModel description;
 
-    /**
-     * 展示信息类型
-     */
+    /** 展示信息类型 */
     private String frame;
 
     public TranslateModel getDescription() {

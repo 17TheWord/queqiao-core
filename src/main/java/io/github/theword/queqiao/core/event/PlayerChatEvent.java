@@ -18,7 +18,7 @@ public final class PlayerChatEvent extends PlayerMessageEvent {
      *
      * @param playerModel 触发事件的玩家
      * @param messageId   消息ID
-     * @param rawMessage  原始消息内容
+     * @param rawMessage  平台提供的原始消息表示
      * @param message     消息内容
      */
     public PlayerChatEvent(PlayerModel playerModel, String messageId, String rawMessage, String message) {

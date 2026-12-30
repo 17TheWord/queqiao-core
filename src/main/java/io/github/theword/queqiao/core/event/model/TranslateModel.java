@@ -1,23 +1,16 @@
 package io.github.theword.queqiao.core.event.model;
 
 /**
- * 翻译组件的数据载体：翻译键、递归参数与最终文本。
- *
- * <p>对应 Minecraft 的 Translation Component 结构。三个字段都是可选的 ——
- * 只提供原始显示文本的平台可以只填 {@link #text}。
+ * 翻译组件的键、递归参数及最终文本；字段可为空，纯文本平台仅需提供 text。
  *
  * @since 0.6.0
  */
 public class TranslateModel {
 
-    /**
-     * 翻译键，例如 {@code death.attack.player}。
-     */
+    /** 翻译键，例如 {@code death.attack.player}。 */
     private String key;
 
-    /**
-     * 翻译键的参数列表，元素本身也可以带翻译键（递归嵌套）。
-     */
+    /** 翻译键的参数列表，元素本身也可以带翻译键（递归嵌套）。 */
     private TranslateModel[] args;
 
     /**
@@ -28,9 +21,7 @@ public class TranslateModel {
      */
     private String text;
 
-    /**
-     * 供序列化框架（Gson）使用。
-     */
+    /** 供序列化框架（Gson）使用。 */
     public TranslateModel() {
     }
 

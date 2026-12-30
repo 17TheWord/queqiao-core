@@ -25,9 +25,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/**
- * {@code register_command} / {@code unregister_command} 协议测试
- */
+/** {@code register_command} / {@code unregister_command} 协议测试 */
 class DynamicCommandApiTest {
 
     static {

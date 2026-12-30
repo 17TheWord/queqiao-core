@@ -9,14 +9,7 @@ import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import org.slf4j.Logger;
 
-/**
- * 查询世界列表与统计
- *
- * <p>协议名：{@code get_world_list}。无负载，与 {@code get_player_list} 一样忽略 {@code data}。
- *
- * <p>返回 {@link WorldModel} 数组；不支持的平台由 {@link AbstractPlatformContext#getWorlds()}
- * 返回 {@code UNSUPPORTED}，映射为 503。空列表是正常结果（不是 404）。
- */
+/** 查询世界列表（get_world_list），忽略 data。平台不支持返回 503，空列表为正常结果。 */
 public final class GetWorldListApi extends PlatformApi<EmptyPayload, List<WorldModel>> {
 
     public GetWorldListApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {

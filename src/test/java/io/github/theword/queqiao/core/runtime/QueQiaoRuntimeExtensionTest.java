@@ -30,22 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Extension SPI 契约测试（0.7.0-beta.3）
- *
- * <p>验证"外部附属模块在不创建第二个 Runtime / 第二套 WebSocket 的前提下，
- * 把自己的 API 接入 QueQiao 已有协议系统"这条链路。
- *
- * <p><b>如何在不反射内部字段的前提下验证 dispatch</b>：Extension 注册用的
- * {@code apiConfigurer} 回调与 Runtime 交给 {@code HandleProtocolMessage} 的是
- * <b>同一份</b> API 列表引用。因此测试用 {@code apiConfigurer} 捕获这份列表，
- * 既证明了"Extension API 已进入 Runtime 装配出的最终集合"，又可以用它构造协议入口
- * 验证真实 dispatch —— 不需要触碰 Runtime 的私有字段。
- *
- * <p><b>关于 {@code start()}</b>：Extension 注册完全发生在构造阶段，与 {@code start()}
- * 无关；旧 3 参 {@code create} 的启动兼容性由 {@link QueQiaoRuntimeLifecycleTest} 覆盖
- * （它同样使用 3 参 {@code create} 并调用 {@code start()}）。
- */
+/** 通过 apiConfigurer 捕获装配的 API 集合，验证扩展注册、路由分发与失败契约。 */
 class QueQiaoRuntimeExtensionTest {
 
     static {
@@ -58,9 +43,7 @@ class QueQiaoRuntimeExtensionTest {
     private static final AbstractPlatformContext<?, ?, ?> PLATFORM =
             PlatformStubs.noopPlatformContext();
 
-    /**
-     * Core 默认 API 批次的名字（{@code DefaultApis}）
-     */
+    /** Core 默认 API 批次的名字（{@code DefaultApis}） */
     private static final Set<String> DEFAULT_API_NAMES = new HashSet<>(Arrays.asList(
             ProtocolConstants.Api.BROADCAST,
             ProtocolConstants.Api.SEND_TITLE,
@@ -74,9 +57,7 @@ class QueQiaoRuntimeExtensionTest {
             ProtocolConstants.Api.GET_WORLD_LIST,
             ProtocolConstants.Api.GET_WORLD));
 
-    // ------------------------------------------------------------------
     // 核心链路：注册 → 进入最终集合 → 经既有协议栈 dispatch
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Extension API 进入 Runtime 最终集合，并经既有协议链成功 dispatch（echo 原样回传）")
@@ -92,8 +73,7 @@ class QueQiaoRuntimeExtensionTest {
                 apis.stream().anyMatch(api -> "extension_test".equals(api.name())),
                 "Extension 注册的 API 应出现在 Runtime 装配的最终 API 集合中");
 
-        // 用 Runtime 装配出来的同一份集合构造协议入口：
-        // Extension API 走的必须是既有 ProtocolRouter / Response / echo，而不是旁路
+        // 扩展 API 与内置 API 使用同一协议入口。
         HandleProtocolMessage dispatcher = PlatformStubs.newDispatcher(LOGGER, GSON, apis);
         Response response = GSON.fromJson(
                 dispatcher.handleHttpJson("{\"api\":\"extension_test\",\"echo\":\"extension-echo\"}"),
@@ -118,9 +98,7 @@ class QueQiaoRuntimeExtensionTest {
         assertEquals(200, dispatch(dispatcher, "api_b").getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // 装配失败：fail-fast，不产生部分可用的 Runtime
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("extensions 含 null 元素时 fail-fast，不静默跳过")
@@ -159,9 +137,7 @@ class QueQiaoRuntimeExtensionTest {
                 "错误信息应指明注册失败的 Extension，实际=" + thrown.getMessage());
     }
 
-    // ------------------------------------------------------------------
     // Context seal：注册阶段结束后不可再注册
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("注册阶段结束后 Context 被 seal，扩展再 registerApi 抛 IllegalStateException")
@@ -182,9 +158,7 @@ class QueQiaoRuntimeExtensionTest {
                 "装配结束后再注册必须失败");
     }
 
-    // ------------------------------------------------------------------
     // RuntimeExtensionContext 直接契约（同包可见）
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("RuntimeExtensionContext.registerApi(null) 抛 NullPointerException")
@@ -218,9 +192,7 @@ class QueQiaoRuntimeExtensionTest {
         assertThrows(IllegalStateException.class, () -> context.registerApi(new NamedApi("x", LOGGER)));
     }
 
-    // ------------------------------------------------------------------
     // 重复名：由 ProtocolRouter 单一真相来源拒绝，不静默覆盖
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Extension 不能静默覆盖内置 API：重名导致 Runtime 构造失败")
@@ -244,9 +216,7 @@ class QueQiaoRuntimeExtensionTest {
                 () -> QueQiaoRuntime.create(null, PLATFORM, null, Arrays.asList(first, second)));
     }
 
-    // ------------------------------------------------------------------
     // 向后兼容：旧 3 参 create
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("旧 create（3 参，无 extensions）保持 source-compatible，默认 API 批次不变")
@@ -264,21 +234,14 @@ class QueQiaoRuntimeExtensionTest {
                 "默认 API 批次应保持不变，实际=" + names);
     }
 
-    // ------------------------------------------------------------------
     // 测试辅助
-    // ------------------------------------------------------------------
 
     private static Response dispatch(HandleProtocolMessage dispatcher, String api) {
         return GSON.fromJson(
                 dispatcher.handleHttpJson("{\"api\":\"" + api + "\"}"), Response.class);
     }
 
-    /**
-     * 测试用 API：名字可配置，成功时返回 {@code <name>-ok}
-     *
-     * <p>刻意实现为一个普通的 {@link Api} —— Extension 注册的 API 与内置 API 没有类型差异，
-     * 这正是"天然进入现有协议系统"的体现。
-     */
+    /** 可配置名称的普通测试 API，成功返回名称加 -ok。 */
     private static final class NamedApi extends Api<EmptyPayload, String> {
 
         private final String apiName;

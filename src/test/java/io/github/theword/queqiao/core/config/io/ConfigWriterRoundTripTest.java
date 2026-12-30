@@ -25,12 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 金丝雀闭环测试：<b>write → read → load</b>
- *
- * <p>这是 Phase 5 最重要的测试——只要写出的 YAML 有任何一处不能被自己读回，
- * 这里就会失败。尤其覆盖"看起来像其它类型的字符串"这类 YAML 序列化最容易出错的地方。
- */
+/** 验证 YAML 写出、读回和加载闭环，特别是含特殊字符或类似其他类型的字符串。 */
 class ConfigWriterRoundTripTest {
 
     private final ConfigWriter writer = new ConfigWriter();
@@ -44,9 +39,7 @@ class ConfigWriterRoundTripTest {
         return (Map<String, Object>) new Yaml().load(yaml);
     }
 
-    // ------------------------------------------------------------------
     // 核心闭环
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("闭环：写入 → 读回 → 加载，逐 Key 取值一致")
@@ -96,9 +89,7 @@ class ConfigWriterRoundTripTest {
         assertFalse(reloaded.isDefault(ConfigKeys.DEBUG));
     }
 
-    // ------------------------------------------------------------------
-    // 特殊字符串（§29）
-    // ------------------------------------------------------------------
+    // 特殊字符串
 
     @Test
     @DisplayName("闭环：特殊字符串原样回读（含 true / 123 / null 这类歧义值）")
@@ -153,9 +144,7 @@ class ConfigWriterRoundTripTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 未知字段闭环（§21 / §22）
-    // ------------------------------------------------------------------
+    // 未知字段闭环
 
     @Test
     @DisplayName("闭环：addons 下未加载 Addon 的配置必须存活（load → save → load）")
@@ -239,9 +228,7 @@ class ConfigWriterRoundTripTest {
         assertEquals(first.getDocument().get("addons"), written.get("addons"));
     }
 
-    // ------------------------------------------------------------------
-    // 首次生成（§27）
-    // ------------------------------------------------------------------
+    // 首次生成
 
     @Test
     @DisplayName("首次生成：生成的文档必须是合法 YAML 且能被 Loader 正常加载")

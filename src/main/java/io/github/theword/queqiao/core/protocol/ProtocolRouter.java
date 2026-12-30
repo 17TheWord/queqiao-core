@@ -15,20 +15,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 协议路由器
- *
- * <p>把请求的 {@code api} 字段映射到对应的 {@link Api} 并分发。
- *
- * <p><b>注册由外部决定</b>：本类不再自己构造 Api，而是接收一个 Api 集合。
- * 因此"注册哪些 api"是装配方的自由选择（core 提供 {@code DefaultApis} 作为默认批次），
- * 本类只负责查表与分发。
- *
- * <p><b>线程安全</b>：api 表在构造阶段一次性建好，之后<b>不可变</b>
- * （{@link Collections#unmodifiableMap}），因此本类可被多连接并发使用，且<b>不含任何锁</b>。
- * 把集合作为构造入参而不是提供 {@code register} 方法，正是为了让这一不变量
- * 由类型系统保证，而不是靠调用方自觉。
- *
- * <p><b>不依赖全局状态</b>：日志实现与 Api 集合均由构造器注入。
+ * 按 api 字段查找并调用 API。由装配方提供实例，构造时建立不可变路由表，可并发分发；API 不得保存请求状态。
  *
  * @since 0.6.11
  */
@@ -36,9 +23,7 @@ public class ProtocolRouter {
 
     private final Logger logger;
 
-    /**
-     * api 名 → Api 实例（含别名），构造后只读
-     */
+    /** api 名 → Api 实例（含别名），构造后只读 */
     private final Map<String, Api<?, ?>> apis;
 
     /**
@@ -81,15 +66,7 @@ public class ProtocolRouter {
     }
 
     /**
-     * 路由并处理一个请求
-     *
-     * <p>状态码语义：
-     * <ul>
-     *     <li>{@code 400} —— 请求本身不合法（payload 为 null、缺少 api 字段、负载解析失败）</li>
-     *     <li>{@code 404} —— api 未注册</li>
-     *     <li>Api 抛出的 {@link ProtocolException} —— 使用其自带状态码（如 400 / 500 / 503）</li>
-     *     <li>{@code 500} —— 真正的服务端未预期异常</li>
-     * </ul>
+     * 分发请求：非法请求 400，API 不存在 404，ProtocolException 使用其状态码，未预期异常 500。
      *
      * @param payload 请求负载，允许为 null
      * @return 响应，永不为 null

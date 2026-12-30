@@ -14,33 +14,13 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 架构边界守卫测试
- *
- * <p>把方案中的"泛型红线"变成可执行的断言，防止后续重构无意中把 {@code NCS}
- * 或命令上下文泄漏到 Command 子系统之外。
- *
- * <p>红线（来自方案 §2 / §6 / §13 / §33）：
- * <pre>
- * Runtime        × CommandExecutionContext / CommandNode / CommandRouter
- * WebsocketManager × 同上
- * AbstractPlatformContext × 同上
- * </pre>
- *
- * <p>实现方式：直接读取源码文本做静态断言。测试工作目录为项目根目录
- * （与 {@code ConfigStore} 的路径解析约定一致）。
- */
+/** 验证 NCS 与命令执行上下文仅在命令子系统内传播，Runtime 方法级工厂除外。 */
 class CommandArchitectureBoundaryTest {
 
     private static final String COMMAND_PACKAGE_DIR =
             "src/main/java/io/github/theword/queqiao/core/command";
 
-    /**
-     * 定位项目根目录：从当前工作目录逐级向上查找含 {@code src/main/java} 的目录
-     *
-     * <p>不直接依赖测试的工作目录 —— 不同 Gradle 配置下 cwd 可能不是项目根目录，
-     * 用相对路径读源码会直接 NoSuchFileException。
-     */
+    /** 从工作目录向上寻找 src/main/java，避免依赖 Gradle 的测试工作目录。 */
     private static Path projectRoot() {
         Path current = Paths.get("").toAbsolutePath();
         for (int i = 0; i < 8 && current != null; i++) {
@@ -58,9 +38,7 @@ class CommandArchitectureBoundaryTest {
                 Files.readAllBytes(projectRoot().resolve(relativePath)), StandardCharsets.UTF_8);
     }
 
-    /**
-     * 去掉注释，避免 javadoc 里"提到"某个类型被误判为"依赖"该类型
-     */
+    /** 去掉注释，避免 javadoc 里"提到"某个类型被误判为"依赖"该类型 */
     private static String stripComments(String source) {
         return source
                 .replaceAll("(?s)/\\*.*?\\*/", "")
@@ -123,20 +101,10 @@ class CommandArchitectureBoundaryTest {
                 "平台上下文不属于 Command 子系统");
     }
 
-    /**
-     * NCS 允许出现的唯一例外文件（相对 {@code src/main/java}）
-     *
-     * <p>{@code QueQiaoRuntime.createCommandRouter()} 是<b>方法级</b>泛型工厂：
-     * 它把 Runtime 已持有的协作者（Logger / Config / WebsocketManager / reload）
-     * 转发给 {@code CommandRouter}，让平台不必手工组装。
-     * Runtime 自身<b>不</b>被 NCS 参数化 —— 该不变量由
-     * {@link #runtimeIsNotParameterizedByNcs()} 单独断言。
-     */
+    /** Runtime 的方法级泛型工厂是允许使用 NCS 的唯一例外。 */
     private static final String NCS_FACTORY_EXCEPTION = "runtime/QueQiaoRuntime.java";
 
-    /**
-     * 形如 {@code private final CommandRouter<NCS> xxx;} 的字段声明
-     */
+    /** 形如 {@code private final CommandRouter<NCS> xxx;} 的字段声明 */
     private static final java.util.regex.Pattern NCS_FIELD =
             java.util.regex.Pattern.compile(
                     "(?m)^\\s*(?:private|protected|public)\\s+(?:static\\s+)?(?:final\\s+)?[\\w.]*<NCS>\\s+\\w+\\s*[;=]");
@@ -174,13 +142,7 @@ class CommandArchitectureBoundaryTest {
                 "QueQiaoRuntime 不得持有 NCS 类型的字段");
     }
 
-    /**
-     * 强制转换的形态：{@code (CommandExecutionContext)} 或 {@code (CommandExecutionContext<...>)}
-     *
-     * <p>注意不能简单搜索 {@code "(CommandExecutionContext"} ——
-     * 方法参数声明 {@code onExecute(CommandExecutionContext<NCS> context, ...)} 也包含该子串，
-     * 那是签名而不是强转。
-     */
+    /** 匹配 CommandExecutionContext 强制转换，不误将方法参数声明视为转换。 */
     private static final java.util.regex.Pattern CONTEXT_CAST =
             java.util.regex.Pattern.compile("\\(\\s*CommandExecutionContext(\\s*<[^>]*>)?\\s*\\)");
 

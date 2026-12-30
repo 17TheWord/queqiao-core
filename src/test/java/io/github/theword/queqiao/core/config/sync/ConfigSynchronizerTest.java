@@ -27,21 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigSynchronizer} 测试
- *
- * <p>覆盖 Phase 6 §43 的 Sync 矩阵，以及 §48（幂等）、§49（dry-run 只读）、
- * §50（save ≠ sync 边界）、§51（不改 Runtime）等硬要求。
- */
+/** 验证同步计划、幂等、只读及 save 与 sync 的职责边界。 */
 class ConfigSynchronizerTest {
 
     private final ConfigSynchronizer synchronizer = new ConfigSynchronizer();
     private final ConfigChecker checker = new ConfigChecker();
     private final ConfigWriter writer = new ConfigWriter();
 
-    /**
-     * 配置项总数（用于测试空文档补齐默认值）
-     */
+    /** 配置项总数（用于测试空文档补齐默认值） */
     private final Integer configSize = 26;
 
     private static ConfigRegistry newRegistry() {
@@ -62,9 +55,7 @@ class ConfigSynchronizerTest {
         return new Yaml().load(new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
     }
 
-    // ------------------------------------------------------------------
     // 三个基本操作
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("缺失字段 → ADD（使用 Schema 默认值）")
@@ -190,9 +181,7 @@ class ConfigSynchronizerTest {
         assertEquals(2, next.get("addons.custom.foo"));
     }
 
-    // ------------------------------------------------------------------
     // 边界场景
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("空文档 → 补齐全部默认值，且不产生未知扩展")
@@ -220,9 +209,7 @@ class ConfigSynchronizerTest {
         assertTrue(result.getPlan().getRemovals().isEmpty());
     }
 
-    // ------------------------------------------------------------------
-    // 幂等 / 只读 / dry-run（§48 / §49 / §51）
-    // ------------------------------------------------------------------
+    // 幂等 / 只读 / dry-run
 
     @Test
     @DisplayName("同步幂等：sync(sync(d)) == sync(d)")
@@ -311,9 +298,7 @@ class ConfigSynchronizerTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // save ≠ sync 边界（§50）
-    // ------------------------------------------------------------------
+    // save ≠ sync 边界
 
     @Test
     @DisplayName("save ≠ sync：save 保留未知字段，sync 才删除核心未知（addons 始终保留）")

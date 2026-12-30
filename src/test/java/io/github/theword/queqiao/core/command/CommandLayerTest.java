@@ -39,23 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 命令层测试（WS-E：E5 / E6 / E7）
- *
- * <p>
- * 覆盖三条直接读取 Manager 状态的命令：{@code server info}、{@code client list}、
- * {@code client reconnect}。
- *
- * <p>
- * <b>测试方式</b>：写一份配置夹具到 {@code plugins/queqiao/config.yml}（结束时还原原文件），
- * 其中服务端端口使用测试时选定的空闲端口、客户端 URL 指向一个无人监听的端口，
- * 然后创建并启动 {@code QueQiaoRuntime} —— 即可得到"活的" Manager 与真实监听的服务端。
- * 命令对象所需的依赖（命令返回服务、Logger、Config、Manager）全部从该 Runtime 显式取得。
- *
- * <p>
- * <b>已知代价</b>：本类会写工作目录下的配置文件并绑定端口（属评审记录的测试隔离欠债）；
- * 端口用"绑定 0 号端口取空闲端口再释放"获取，存在极小竞态窗口。
- */
+/** 验证 server info、client list、client reconnect；使用真实 Manager 与可还原的配置夹具。 */
 @Isolated
 class CommandLayerTest {
 
@@ -67,9 +51,7 @@ class CommandLayerTest {
 
     private static final String SERVER_NAME = "TestServer";
 
-    /**
-     * 测试用的平台原生命令来源占位对象
-     */
+    /** 测试用的平台原生命令来源占位对象 */
     private static final Object NATIVE_SOURCE = new Object();
 
     /**
@@ -80,14 +62,10 @@ class CommandLayerTest {
     private final PlatformStubs.RecordingPlatformContext PLATFORM =
             PlatformStubs.recordingPlatformContext();
 
-    /**
-     * 当前用例的 Runtime（由 {@link #startRuntime()} 创建并启动）
-     */
+    /** 当前用例的 Runtime（由 {@link #startRuntime()} 创建并启动） */
     private QueQiaoRuntime runtime;
 
-    /**
-     * 创建并启动 Runtime；命令树所需的 Manager 只有在 start() 之后才存在
-     */
+    /** 创建并启动 Runtime；命令树所需的 Manager 只有在 start() 之后才存在 */
     private void startRuntime() {
         runtime = QueQiaoRuntime.create(null, PLATFORM, null);
         runtime.start();
@@ -102,9 +80,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // E5：server info 只读一次连接集合
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("server info 列出全部连接且编号连续（E5）")
@@ -115,10 +91,7 @@ class CommandLayerTest {
         try (ConfigFixture ignored = new ConfigFixture(serverPort, deadPort)) {
             startRuntime();
 
-            // 必须先等到端口真正可连：WebSocketServer#start() 只是起一个 selector 线程，
-            // 真正的 bind 在该线程里异步完成。若客户端抢在 bind 之前 connect，会拿到
-            // ECONNREFUSED，而 Java-WebSocket 客户端不会自动重连，onOpen 永远不会触发
-            // ——表现为 awaitOpen 干等 10 秒后失败（CI 上就是这样挂的）。
+            // 服务端异步 bind，先等待端口就绪再连接。
             awaitCondition(() -> isPortAccepting(serverPort), 10_000L, "WebSocket Server 应完成监听");
 
             ProbeClient first = new ProbeClient(serverPort);
@@ -149,9 +122,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // E6：client list 取一次配置副本 + 编号从 1 开始
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("client list 编号从 1 开始且数量正确（E6）")
@@ -176,9 +147,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // E7：reconnect 措辞与语义
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("client reconnect 提示为“已安排重连”而非“已重新连接”（E7）")
@@ -207,13 +176,9 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 路由（§26.6）
-    // ------------------------------------------------------------------
 
-    /**
-     * 构造命令路由：依赖全部来自当前 Runtime（与平台侧装配方式一致）
-     */
+    /** 构造命令路由：依赖全部来自当前 Runtime（与平台侧装配方式一致） */
     private CommandRouter<Object> newRouter() {
         return new CommandRouter<>(
                 LOGGER, runtime.getConfig(), runtime.getWebsocketManager(), runtime::reload);
@@ -293,9 +258,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 格式化占位符（§6）
-    // ------------------------------------------------------------------
+    // 格式化占位符
 
     @Test
     @DisplayName("client reconnect 的回执包含实际 WebSocket URI，且无残留占位符")
@@ -324,9 +287,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 注册生命周期：首次 dispatch 自动冻结（§4）
-    // ------------------------------------------------------------------
+    // 注册生命周期：首次 dispatch 自动冻结
 
     @Test
     @DisplayName("首次 execute 后命令树被冻结，结构不可再修改")
@@ -351,18 +312,9 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // Locale 无关性（§7 / §8）
-    // ------------------------------------------------------------------
+    // Locale 无关性
 
-    /**
-     * 名称含大写 {@code I} 的探针节点
-     *
-     * <p>在 Turkish locale 下 {@code "INFO".toLowerCase()} 会变成 {@code "ınfo"}（无点 ı），
-     * 而用户输入的 {@code "i"} 仍是有点 i —— 若补全用默认 Locale 匹配，两者对不上，
-     * {@code INFO} 就会从候选里消失。命令名含大写 I 才暴露这个问题，
-     * 而内置命令恰好全是小写，所以必须用探针节点来固定这条回归。
-     */
+    /** 含大写 I 的探针，验证 Turkish locale 下的命令匹配与补全。 */
     private static final class UpperCaseProbeNode extends CommandNode<Object> {
 
         private UpperCaseProbeNode() {
@@ -516,9 +468,7 @@ class CommandLayerTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 测试辅助
-    // ------------------------------------------------------------------
 
     private static boolean containsAny(List<String> messages, String fragment) {
         return messages.stream().anyMatch(message -> message.contains(fragment));
@@ -544,11 +494,7 @@ class CommandLayerTest {
     }
 
     /**
-     * 探测端口是否已经可以建立 TCP 连接
-     *
-     * <p>只做一次短超时的 {@code connect}：连接成功即说明服务端已完成 bind。
-     * 这条裸 TCP 连接不会污染 {@code getConnections()}——Java-WebSocket 只在
-     * <b>握手成功</b>后才把连接登记进去，探测连接在握手前就关闭了。
+     * 用短超时 TCP connect 检测监听端口，不建立 WebSocket 握手。
      *
      * @param port 端口
      * @return true 表示端口已在监听
@@ -562,9 +508,7 @@ class CommandLayerTest {
         }
     }
 
-    /**
-     * 连接到测试服务端的探测客户端
-     */
+    /** 连接到测试服务端的探测客户端 */
     private static final class ProbeClient extends WebSocketClient {
 
         private final CountDownLatch openLatch = new CountDownLatch(1);
@@ -597,9 +541,7 @@ class CommandLayerTest {
         }
     }
 
-    /**
-     * 配置夹具：服务端监听空闲端口、客户端指向无人监听的端口；结束时还原原配置
-     */
+    /** 配置夹具：服务端监听空闲端口、客户端指向无人监听的端口；结束时还原原配置 */
     private static final class ConfigFixture implements AutoCloseable {
 
         private static final Path CONFIG_PATH = ConfigStore.resolveConfigPath(

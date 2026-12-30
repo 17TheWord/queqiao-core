@@ -12,10 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 动态命令负载与领域对象转换
- *
- * <p>协议请求与持久化文件共用 {@link RegisterCommandPayload} 结构；本类负责在负载与
- * {@link DynamicCommandDefinition} 之间转换，并在转换时完成全部结构校验。
+ * 在注册协议负载与动态命令定义之间转换并校验结构，持久化共用该格式。
  *
  * @since 0.9.0
  */

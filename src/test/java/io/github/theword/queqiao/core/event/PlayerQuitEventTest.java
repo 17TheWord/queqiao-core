@@ -60,7 +60,7 @@ class PlayerQuitEventTest {
         assertEquals("notice", event.getPostType());
         assertEquals("player_quit", event.getSubType());
         assertTrue(event.getTimestamp() > 0);
-        // WS-F：服务器上下文由发布时填充，构造不再依赖全局状态
+        // 服务器上下文由发布时填充，构造不再依赖全局状态
         assertNull(event.getServerName(), "构造后尚未填充");
         event.fillServerContext("TestServer", "1.20.1", "spigot");
         assertEquals("TestServer", event.getServerName());

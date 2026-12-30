@@ -11,29 +11,19 @@ import io.github.theword.queqiao.core.exception.QueQiaoException;
  */
 public class RconException extends QueQiaoException {
 
-    /**
-     * 失败性质
-     */
+    /** 失败性质 */
     public enum Kind {
 
-        /**
-         * Rcon 功能未在配置中启用
-         */
+        /** Rcon 功能未在配置中启用 */
         DISABLED,
 
-        /**
-         * Rcon 客户端未连接或已关闭
-         */
+        /** Rcon 客户端未连接或已关闭 */
         DISCONNECTED,
 
-        /**
-         * 命令为空或仅包含空白
-         */
+        /** 命令为空白或超过 RCON 命令字节限制。 */
         INVALID_COMMAND,
 
-        /**
-         * 命令已下发但执行失败
-         */
+        /** 命令已下发但执行失败 */
         COMMAND_FAILED
     }
 

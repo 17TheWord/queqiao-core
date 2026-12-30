@@ -30,28 +30,18 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 协议层与平台层的测试替身
- *
- * <p>协议层通过构造器接收"Api 集合"与"平台上下文"，
- * 因此测试可以注入替身来验证<b>成功路径</b>——
- * 这在依赖静态全局状态的时期是做不到的（平台实现为 null，只能落到 500）。
- */
+/** 协议与平台能力的可注入测试替身。 */
 public final class PlatformStubs {
 
     private PlatformStubs() {
     }
 
-    /**
-     * 不做任何事、不记录任何内容的平台上下文
-     */
+    /** 不做任何事、不记录任何内容的平台上下文 */
     public static AbstractPlatformContext<?, ?, ?> noopPlatformContext() {
         return new RecordingPlatformContext();
     }
 
-    /**
-     * 记录所有调用的平台上下文
-     */
+    /** 记录所有调用的平台上下文 */
     public static RecordingPlatformContext recordingPlatformContext() {
         return new RecordingPlatformContext();
     }
@@ -86,39 +76,29 @@ public final class PlatformStubs {
         };
     }
 
-    /**
-     * 构造一份不触碰文件系统的默认配置（默认值只来自 {@link ConfigKeys} 的 Schema）
-     */
+    /** 构造一份不触碰文件系统的默认配置（默认值只来自 {@link ConfigKeys} 的 Schema） */
     public static Config defaultConfig() {
         ConfigRegistry registry = new ConfigRegistry();
         ConfigKeys.registerAll(registry);
         return new Config(registry);
     }
 
-    /**
-     * 构造 Runtime 作用域辅助能力（默认配置 + 给定日志实现）
-     */
+    /** 构造 Runtime 作用域辅助能力（默认配置 + 给定日志实现） */
     public static RuntimeUtils newRuntimeUtils(Logger logger) {
         return new RuntimeUtils(defaultConfig(), logger);
     }
 
-    /**
-     * 构造未启动的状态采集器（未调用 startRefreshScheduler，走同步采集回退分支）
-     */
+    /** 构造未启动的状态采集器（未调用 startRefreshScheduler，走同步采集回退分支） */
     public static ServerStatusCollector newStatusCollector(Logger logger) {
         return new ServerStatusCollector(null, null, logger);
     }
 
-    /**
-     * 构造协议分发入口（使用空平台上下文与空 RCON 执行器，铺默认 Api 批次）
-     */
+    /** 构造协议分发入口（使用空平台上下文与空 RCON 执行器，铺默认 Api 批次） */
     public static HandleProtocolMessage newDispatcher(Logger logger, Gson gson) {
         return newDispatcher(logger, gson, noopPlatformContext(), rconExecutorReturning(""));
     }
 
-    /**
-     * 构造协议分发入口（指定平台上下文与 RCON 执行器，铺默认 Api 批次）
-     */
+    /** 构造协议分发入口（指定平台上下文与 RCON 执行器，铺默认 Api 批次） */
     public static HandleProtocolMessage newDispatcher(
             Logger logger, Gson gson,
             AbstractPlatformContext<?, ?, ?> platformContext,
@@ -126,9 +106,7 @@ public final class PlatformStubs {
         return newDispatcher(logger, gson, platformContext, rconCommandExecutor, defaultConfig());
     }
 
-    /**
-     * 构造协议分发入口（指定平台上下文、RCON 执行器与配置）
-     */
+    /** 构造协议分发入口（指定平台上下文、RCON 执行器与配置） */
     public static HandleProtocolMessage newDispatcher(
             Logger logger, Gson gson,
             AbstractPlatformContext<?, ?, ?> platformContext,
@@ -155,15 +133,7 @@ public final class PlatformStubs {
         return new HandleProtocolMessage(logger, gson, apis, newRuntimeUtils(logger));
     }
 
-    /**
-     * 记录调用的平台上下文
-     *
-     * <p>记录发生在<b>平台原语层</b>（{@code broadcast(C)} / {@code sendMessage(P, C)} 等），
-     * 因此它验证的是"请求确实穿透到了平台边界"，而不是某一层中间状态。
-     *
-     * <p>默认在线玩家包含 {@code Player1} / {@code Player2} / {@code Steve}，
-     * 以便私聊成功路径能被验证（{@code findPlayer} 依赖 {@code getPlayers()}）。
-     */
+    /** 记录平台原语调用；包含预设在线玩家以覆盖私聊成功路径。 */
     public static final class RecordingPlatformContext
             extends AbstractPlatformContext<TestServer, TestComponent, TestPlayer> {
 
@@ -179,9 +149,7 @@ public final class PlatformStubs {
         private final List<TestPlayer> players = Collections.synchronizedList(new ArrayList<>());
         private final List<WorldModel> worlds = Collections.synchronizedList(new ArrayList<>());
 
-        /**
-         * 平台是否支持标题；false 时 {@code sendTitleComponent} 交回基类默认实现（UNSUPPORTED）
-         */
+        /** 平台是否支持标题；false 时 {@code sendTitleComponent} 交回基类默认实现（UNSUPPORTED） */
         private volatile boolean titleSupported = true;
 
         /**
@@ -189,49 +157,31 @@ public final class PlatformStubs {
          */
         private volatile boolean actionBarSupported = true;
 
-        /**
-         * 强制 broadcast 失败的结果码；null 表示不强制失败
-         */
+        /** 强制 broadcast 失败的结果码；null 表示不强制失败 */
         private volatile PlatformResultCode broadcastFailure;
 
-        /**
-         * 强制 sendMessage 失败的结果码；null 表示不强制失败
-         */
+        /** 强制 sendMessage 失败的结果码；null 表示不强制失败 */
         private volatile PlatformResultCode sendFailure;
 
-        /**
-         * 平台是否支持控制台命令；false 时交回基类默认实现（UNSUPPORTED）
-         */
+        /** 平台是否支持控制台命令；false 时交回基类默认实现（UNSUPPORTED） */
         private volatile boolean commandSupported = true;
 
-        /**
-         * 强制 executeConsoleCommand 失败的结果码；null 表示不强制失败
-         */
+        /** 强制 executeConsoleCommand 失败的结果码；null 表示不强制失败 */
         private volatile PlatformResultCode commandFailure;
 
-        /**
-         * 平台是否支持世界查询；false 时交回基类默认实现（UNSUPPORTED）
-         */
+        /** 平台是否支持世界查询；false 时交回基类默认实现（UNSUPPORTED） */
         private volatile boolean worldsSupported = true;
 
-        /**
-         * 世界查询是否返回成功但 data 为 null（用于验证防御性处理）
-         */
+        /** 世界查询是否返回成功但 data 为 null（用于验证防御性处理） */
         private volatile boolean worldsNullData = false;
 
-        /**
-         * 平台是否支持动态命令同步；false 时交回基类默认实现（UNSUPPORTED）
-         */
+        /** 平台是否支持动态命令同步；false 时交回基类默认实现（UNSUPPORTED） */
         private volatile boolean dynamicCommandsSupported = true;
 
-        /**
-         * 下一次动态命令同步是否强制失败；触发后自动复位
-         */
+        /** 下一次动态命令同步是否强制失败；触发后自动复位 */
         private volatile boolean dynamicSyncFailNext = false;
 
-        /**
-         * 最近一次成功同步到平台的动态命令定义快照
-         */
+        /** 最近一次成功同步到平台的动态命令定义快照 */
         private volatile List<DynamicCommandDefinition> syncedDynamicCommands = Collections.emptyList();
 
         public RecordingPlatformContext() {
@@ -390,44 +340,32 @@ public final class PlatformStubs {
 
         // ---- 测试辅助 ----
 
-        /**
-         * 追加一个在线玩家（例如为私聊用例准备目标玩家）
-         */
+        /** 追加一个在线玩家（例如为私聊用例准备目标玩家） */
         public void addPlayer(String name, UUID uuid) {
             players.add(new TestPlayer(name, uuid));
         }
 
-        /**
-         * 移除全部在线玩家（用于验证"空列表"等边界场景）
-         */
+        /** 移除全部在线玩家（用于验证"空列表"等边界场景） */
         public void clearPlayers() {
             players.clear();
         }
 
-        /**
-         * 设置平台是否支持标题（false → UNSUPPORTED → 503）
-         */
+        /** 设置平台是否支持标题（false → UNSUPPORTED → 503） */
         public void setTitleSupported(boolean supported) {
             this.titleSupported = supported;
         }
 
-        /**
-         * 设置平台是否支持 ActionBar（false → UNSUPPORTED → 503）
-         */
+        /** 设置平台是否支持 ActionBar（false → UNSUPPORTED → 503） */
         public void setActionBarSupported(boolean supported) {
             this.actionBarSupported = supported;
         }
 
-        /**
-         * 设置平台是否支持控制台命令（false → UNSUPPORTED → 503）
-         */
+        /** 设置平台是否支持控制台命令（false → UNSUPPORTED → 503） */
         public void setCommandSupported(boolean supported) {
             this.commandSupported = supported;
         }
 
-        /**
-         * 设置测试桩返回的世界列表
-         */
+        /** 设置测试桩返回的世界列表 */
         public void setWorlds(List<WorldModel> worldModels) {
             worlds.clear();
             if (worldModels != null) {
@@ -435,30 +373,22 @@ public final class PlatformStubs {
             }
         }
 
-        /**
-         * 设置平台是否支持世界查询（false → UNSUPPORTED → 503）
-         */
+        /** 设置平台是否支持世界查询（false → UNSUPPORTED → 503） */
         public void setWorldsSupported(boolean supported) {
             this.worldsSupported = supported;
         }
 
-        /**
-         * 设置世界查询返回成功但 data 为 null（用于验证受控 500）
-         */
+        /** 设置世界查询返回成功但 data 为 null（用于验证受控 500） */
         public void setWorldsNullData(boolean nullData) {
             this.worldsNullData = nullData;
         }
 
-        /**
-         * 强制 executeConsoleCommand 返回指定失败码；传 null 恢复成功
-         */
+        /** 强制 executeConsoleCommand 返回指定失败码；传 null 恢复成功 */
         public void failCommandWith(PlatformResultCode code) {
             this.commandFailure = code;
         }
 
-        /**
-         * 强制 broadcast 返回指定失败码；传 null 恢复成功
-         */
+        /** 强制 broadcast 返回指定失败码；传 null 恢复成功 */
         public void failBroadcastWith(PlatformResultCode code) {
             this.broadcastFailure = code;
         }
@@ -503,9 +433,7 @@ public final class PlatformStubs {
             }
         }
 
-        /**
-         * 清空全部录制内容（便于用例之间复用同一个上下文实例）
-         */
+        /** 清空全部录制内容（便于用例之间复用同一个上下文实例） */
         public void clearRecordings() {
             broadcasts.clear();
             actionBars.clear();

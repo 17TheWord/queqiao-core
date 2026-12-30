@@ -19,14 +19,10 @@ import java.util.function.Supplier;
 
 public class InfoCommand<NCS> extends CommandNode<NCS> {
 
-    /**
-     * 配置运行时状态供应商（与 Runtime 共用同一实例，reload 后自动生效）
-     */
+    /** 配置运行时状态供应商（与 Runtime 共用同一实例，reload 后自动生效） */
     private final Supplier<Config> configSupplier;
 
-    /**
-     * WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建）
-     */
+    /** WebSocket 管理器供应商（命令执行时才取值，因此命令树可在 Runtime 启动前构建） */
     private final Supplier<WebsocketManager> websocketSupplier;
 
     public InfoCommand(
@@ -59,11 +55,7 @@ public class InfoCommand<NCS> extends CommandNode<NCS> {
     }
 
     /**
-     * 获取 WebSocket 服务端状态 整合游戏内命令调用
-     *
-     * <p><b>连接集合只读取一次</b>：此前 {@code getConnections()} 被调用三次
-     * （判空 / 取数量 / 遍历），三次之间集合可能变化，
-     * 会出现"显示 N 个连接、却列出 M 条"的自相矛盾输出。
+     * 获取 WebSocket 服务端状态，连接列表仅读一次以保持数量与列表一致。
      *
      * @param context 命令执行上下文
      * @param args            命令参数

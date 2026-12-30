@@ -8,13 +8,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * 记录型命令执行上下文测试替身
- *
- * <p>记录收到的每一条回执，并可用固定值回答权限判定；
- * 同时把 {@code nativeSource} 原样保存，用于验证"命令内取到的就是同一个对象"。
- *
- * <p>权限返回固定值（而不是按节点判断）是有意的：命令层只需要一个可控的布尔结果，
- * 按节点判断属于平台实现细节，由平台自己的测试覆盖。
+ * 记录回执、使用固定权限结果并保存原生命令来源的测试替身。
  *
  * @param <NCS> Native Command Source，平台原生命令来源类型
  */
@@ -94,9 +88,7 @@ public final class FakeCommandExecutionContext<NCS> extends CommandExecutionCont
         }
     }
 
-    /**
-     * 清空已记录的回执
-     */
+    /** 清空已记录的回执 */
     public void clearReplies() {
         replies.clear();
     }

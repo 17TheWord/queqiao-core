@@ -3,11 +3,7 @@ package io.github.theword.queqiao.core.config.codec;
 import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
 
 /**
- * 字符串编解码器
- *
- * <p><b>null 视为无效配置</b>：非 Optional 配置项不接受 null。
- * 需要"空字符串"请显式写 {@code key: ""}，而不是 {@code key:}。
- * 这条规则统一由 Loader/Runtime 层保证，codec 不再自行决定 null 的语义。
+ * 字符串编解码器。配置中的空字符串应显式写成 ""，而非 null。
  *
  * @since 0.6.12
  */

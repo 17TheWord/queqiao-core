@@ -24,10 +24,7 @@ public final class PlayerDeathEvent extends PlayerNoticeEvent {
     private final TranslateModel death;
 
     /**
-     * 构造函数
-     * <p>
-     * <b>重大变更：</b> 自 0.6.0 起，参数 {@code deathModel} 的类型由 {@code DeathModel} 变更为 {@link TranslateModel}。
-     * </p>
+     * 构造玩家死亡事件，使用 TranslateModel 描述死亡消息。
      *
      * @param playerModel 触发事件的玩家
      * @param deathModel  死亡信息的翻译模型

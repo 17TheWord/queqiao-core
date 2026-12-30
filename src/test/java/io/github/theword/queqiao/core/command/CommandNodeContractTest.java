@@ -21,30 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link CommandNode} 与 {@link CommandExecutionContext} 的契约测试
- *
- * <p>覆盖方案要求的契约：
- * <ol>
- *     <li>Native Source 同一性 —— 命令内取到的就是传入的同一个对象；</li>
- *     <li>权限通过 / 拒绝；</li>
- *     <li>reply 落到执行上下文；</li>
- *     <li>重复子命令被拒绝；</li>
- *     <li>parent 归属唯一；</li>
- *     <li>环检测；</li>
- *     <li>{@code nativeSource} 严格非 null。</li>
- * </ol>
- *
- * <p>本类不依赖 Runtime / Config / WebSocket —— 命令树与执行上下文可以独立测试，
- * 这正是"命令层不认识平台上下文"带来的收益。
- */
+/** 验证命令来源身份、权限、回执与节点执行契约。 */
 class CommandNodeContractTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CommandNodeContractTest.class);
 
-    /**
-     * 探针命令：记录 native source 与执行次数
-     */
+    /** 探针命令：记录 native source 与执行次数 */
     private static final class ProbeNode<NCS> extends CommandNode<NCS> {
 
         private final String name;
@@ -81,9 +63,7 @@ class CommandNodeContractTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 1. Native Source 同一性
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("命令内取到的 nativeSource 与传入的是同一个对象（assertSame）")
@@ -106,9 +86,7 @@ class CommandNodeContractTest {
         assertThrows(NullPointerException.class, () -> new FakeCommandExecutionContext<>(null));
     }
 
-    // ------------------------------------------------------------------
     // 2. 权限
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("有权限：命令体执行，回执含分隔线")
@@ -140,9 +118,7 @@ class CommandNodeContractTest {
         assertFalse(context.hasReplyContaining("============ 鹊桥 ==========="), "无权限时不应输出分隔线");
     }
 
-    // ------------------------------------------------------------------
     // 3. reply
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("命令体抛异常：回执错误信息并返回失败信号")
@@ -172,9 +148,7 @@ class CommandNodeContractTest {
         assertTrue(context.hasReplyContaining("命令执行出错"));
     }
 
-    // ------------------------------------------------------------------
     // 4~6. 注册不变量
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("同一父节点下重复名称被拒绝（fail-fast，不静默覆盖）")
@@ -234,9 +208,7 @@ class CommandNodeContractTest {
         assertThrows(IllegalArgumentException.class, () -> parent.addChild(new ProbeNode<Object>(null)));
     }
 
-    // ------------------------------------------------------------------
     // 树结构基本行为
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("getChildren 返回只读视图，外部无法直接增删")
@@ -262,9 +234,7 @@ class CommandNodeContractTest {
         assertFalse(grandChild.isRoot());
     }
 
-    // ------------------------------------------------------------------
     // API 硬化：final 模板方法 + 私有结构字段
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("结构修改与执行模板方法均为 final，第三方无法覆盖绕过 Core 不变量")
@@ -298,9 +268,7 @@ class CommandNodeContractTest {
         assertTrue(Modifier.isPrivate(children.getModifiers()), "children 必须 private");
     }
 
-    // ------------------------------------------------------------------
     // freeze：注册生命周期
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("freeze 后禁止 addChild，且递归生效、可重复调用")
@@ -326,9 +294,7 @@ class CommandNodeContractTest {
                 "子节点也应已冻结");
     }
 
-    // ------------------------------------------------------------------
     // 入参 fail-fast
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("execute 对 null context / args fail-fast")
@@ -350,9 +316,7 @@ class CommandNodeContractTest {
         assertThrows(NullPointerException.class, () -> node.sendCommandTree(context, null));
     }
 
-    // ------------------------------------------------------------------
     // 异常脱敏
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("命令体异常不把原始 exception message 泄漏给命令调用者")

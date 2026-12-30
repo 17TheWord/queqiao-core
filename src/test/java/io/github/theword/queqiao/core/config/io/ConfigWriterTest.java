@@ -26,12 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigWriter} 渲染测试
- *
- * <p>覆盖 Phase 5 补充约束 §44 要求的能力：标量、列表、注释、区块、顺序、空行、
- * 默认值、未知字段、特殊字符串、确定性输出、原子写。
- */
+/** 验证 YAML 标量、列表、注释、区块、默认值、未知字段与确定性写出。 */
 class ConfigWriterTest {
 
     private final ConfigWriter writer = new ConfigWriter();
@@ -61,9 +56,7 @@ class ConfigWriterTest {
         return (Map<String, Object>) new Yaml().load(yaml);
     }
 
-    // ------------------------------------------------------------------
     // 基本渲染
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("首次生成：包含全部配置项与区块")
@@ -186,9 +179,7 @@ class ConfigWriterTest {
         assertEquals(expected, yaml, "空行数量必须精确等于 blankLinesBefore");
     }
 
-    // ------------------------------------------------------------------
     // 值渲染
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("列表：保持原顺序，不排序不去重，逐项换行")
@@ -238,9 +229,7 @@ class ConfigWriterTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 未知字段（§20 / §21 / §22）
-    // ------------------------------------------------------------------
+    // 未知字段
 
     @Test
     @DisplayName("未知核心字段：save 必须保留（save ≠ sync）")
@@ -277,9 +266,7 @@ class ConfigWriterTest {
         assertTrue(yaml.indexOf("my_unknown:") > yaml.indexOf("port:"), "未知字段应在已知字段之后");
     }
 
-    // ------------------------------------------------------------------
     // 确定性与只读
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("确定性：同一快照两次渲染结果完全一致")
@@ -307,9 +294,7 @@ class ConfigWriterTest {
         assertTrue(document.has("websocket_server.my_unknown"), "未知字段必须原样保留");
     }
 
-    // ------------------------------------------------------------------
-    // 原子写（§24 / §25 / §26）
-    // ------------------------------------------------------------------
+    // 原子写
 
     @Test
     @DisplayName("原子写：写入成功且生成备份，不残留临时文件")

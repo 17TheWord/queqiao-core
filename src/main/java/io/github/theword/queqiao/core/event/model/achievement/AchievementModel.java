@@ -11,14 +11,10 @@ import io.github.theword.queqiao.core.translation.TranslationService;
  */
 public class AchievementModel {
 
-    /**
-     * 成就唯一标识
-     */
+    /** 成就唯一标识 */
     private String key;
 
-    /**
-     * 成就展示信息
-     */
+    /** 成就展示信息 */
     private DisplayModel display;
 
     /**

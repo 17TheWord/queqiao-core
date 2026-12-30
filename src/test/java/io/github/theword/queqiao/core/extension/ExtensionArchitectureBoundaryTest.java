@@ -22,22 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Extension SPI 架构边界守卫测试
- *
- * <p>把方案中的"Extension 只是已有 Runtime 上的一段注册逻辑"这条原则变成可执行断言，
- * 防止后续无意中把 WebSocket 实现、Runtime、协议路由或平台类型泄漏进 public SPI。
- *
- * <p>红线（来自方案 §16 / §17 / §27 / §28 / §29 / §30）：
- * <pre>
- * Extension SPI × WebsocketManager / WsServer / WsClient / org.java_websocket
- * Extension SPI × QueQiaoRuntime / ProtocolRouter / AbstractPlatformContext / Config
- * Extension SPI × 平台原生类型
- * QueQiaoExtensionContext × 返回 API 集合（只能 registerApi，不能读取）
- * </pre>
- *
- * <p>源码扫描前先去掉注释，避免 Javadoc 里"提到"某个类型被误判为"依赖"该类型。
- */
+/** 验证 Extension SPI 不暴露 Runtime、平台或传输层实现。 */
 class ExtensionArchitectureBoundaryTest {
 
     private static final String EXTENSION_PACKAGE_DIR =
@@ -64,9 +49,7 @@ class ExtensionArchitectureBoundaryTest {
         return new String(Files.readAllBytes(Paths.get(absolutePath)), StandardCharsets.UTF_8);
     }
 
-    /**
-     * 去掉注释，避免 Javadoc 里"提到"某个类型被误判为"依赖"该类型
-     */
+    /** 去掉注释，避免 Javadoc 里"提到"某个类型被误判为"依赖"该类型 */
     private static String stripComments(String source) {
         return source
                 .replaceAll("(?s)/\\*.*?\\*/", "")
@@ -90,9 +73,7 @@ class ExtensionArchitectureBoundaryTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 源码边界
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Extension SPI 不依赖 WebSocket 实现（Extension 不拥有连接生命周期）")
@@ -134,9 +115,7 @@ class ExtensionArchitectureBoundaryTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // public API surface（reflection）
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("QueQiaoExtension 只暴露 register(QueQiaoExtensionContext)")

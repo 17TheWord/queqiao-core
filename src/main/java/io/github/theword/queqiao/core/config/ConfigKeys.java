@@ -17,12 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 核心配置项声明
- *
- * <p>这里是全部配置的<b>唯一来源</b>：路径、类型、默认值、校验、注释都在此声明。
- *
- * <p><b>路径与默认值必须与既有 {@code config.yml} 完全兼容</b>：
- * 不重命名字段、不改变嵌套结构、不改变默认值。
+ * Core 内置配置声明：路径、类型、默认值、校验及注释。保持现有配置路径、结构和默认值兼容。
  *
  * @since 0.6.12
  */
@@ -31,18 +26,16 @@ public final class ConfigKeys {
     private ConfigKeys() {
     }
 
-    // ------------------------------------------------------------------
     // 顶层
-    // ------------------------------------------------------------------
 
     public static final ConfigKey<Boolean> ENABLE = ConfigKey.builder("enable", BooleanCodec.INSTANCE)
             .defaultValue(true)
-            .comment("是否启用插件/模组")
+            .comment("是否启用 WebSocket 消息接收与事件分发（关闭不等于停止全部服务）")
             .build();
 
     public static final ConfigKey<Boolean> DEBUG = ConfigKey.builder("debug", BooleanCodec.INSTANCE)
             .defaultValue(false)
-            .comment("DEBUG，开启后会打印所有日志")
+            .comment("是否输出额外的调试日志（可能包含消息、命令等敏感内容）")
             .build();
 
     public static final ConfigKey<String> SERVER_NAME = ConfigKey.builder("server_name", StringCodec.INSTANCE)
@@ -54,9 +47,9 @@ public final class ConfigKeys {
             ConfigKey.builder("access_token", StringCodec.INSTANCE)
                     .defaultValue("")
                     .comment(
-                            "访问令牌，用于连接时进行验证",
+                            "WebSocket 访问令牌，留空时不进行 token 鉴权",
                             "安全提示：若把 websocket_server.host 改为非回环地址而此处留空，",
-                            "任何能访问该端口的人都可发送消息，并执行 Rcon 命令（开启 command.enable 时还包括 send_command）。",
+                            "任何能访问该端口并通过其余握手校验的客户端都可调用已启用的 API，包括启用的命令接口。",
                             "浏览器无法在 WebSocket 握手中设置自定义请求头，只能通过 URL query 传递；",
                             "而 URL 会进入反向代理日志，因此能用请求头的客户端请优先使用请求头。")
                     .build();
@@ -76,24 +69,15 @@ public final class ConfigKeys {
     public static final ConfigKey<List<String>> IGNORED_COMMANDS =
             ConfigKey.builder("ignored_commands", ListCodec.INSTANCE)
                     .defaultValueSupplier(ArrayList::new)
-                    .comment("忽略的命令列表", "例如 [\"tp\"]，则所有以 /tp 起始的命令对应的事件均不会被广播")
+                    .comment("忽略的命令列表", "按去除一个前导 / 后的首个空格分隔命令名（转小写）精确匹配，例如 tp；请填写小写名称，别名须单独列出")
                     .build();
 
-    /**
-     * 强制忽略的命令
-     *
-     * <p>注册与登录命令<b>不允许</b>被用户配置放开——避免玩家凭据进入事件流。
-     * 它们与用户配置<b>取并集</b>，因此不是 {@link #IGNORED_COMMANDS} 的默认值
-     * （默认值仍为空列表，与既有模板一致）。
-     */
+    /** 不可通过用户配置取消的内置忽略命令名称；与用户列表取并集，不覆盖用户配置。 */
     public static final Set<String> MANDATORY_IGNORED_COMMANDS = Collections.unmodifiableSet(
             new LinkedHashSet<>(Arrays.asList("l", "login", "register", "reg")));
 
     /**
-     * 生效的忽略命令集合 = 强制项 ∪ 用户配置
-     *
-     * <p>这是既有行为的等价实现：此前 {@code Config.loadIgnoredCommands} 会把用户列表与
-     * 内置强制项合并。规则集中在这里，消费方（如 {@code RuntimeUtils}）直接使用本方法。
+     * 返回内置强制忽略名称与用户配置的并集。
      *
      * @param runtime 运行时值存储
      * @return 生效集合
@@ -104,13 +88,9 @@ public final class ConfigKeys {
         return result;
     }
 
-    // ------------------------------------------------------------------
     // websocket_server
-    // ------------------------------------------------------------------
 
-    /**
-     * WebSocket Server（{@code websocket_server}）
-     */
+    /** WebSocket Server（{@code websocket_server}） */
     public static final class WebSocket {
 
         private WebSocket() {
@@ -134,17 +114,13 @@ public final class ConfigKeys {
                 ConfigKey.builder("websocket_server.port", IntegerCodec.INSTANCE)
                         .defaultValue(8080)
                         .validator(ConfigValidators.range(1, 65535))
-                        .comment("WebSocket Server 端口（取值范围 1~65535，越界将回退默认值）")
+                        .comment("WebSocket Server 监听端口（1~65535；缺失使用默认值，非法值拒绝加载）")
                         .build();
     }
 
-    // ------------------------------------------------------------------
     // websocket_client
-    // ------------------------------------------------------------------
 
-    /**
-     * WebSocket Client（{@code websocket_client}）
-     */
+    /** WebSocket Client（{@code websocket_client}） */
     public static final class WebSocketClient {
 
         private WebSocketClient() {
@@ -160,7 +136,7 @@ public final class ConfigKeys {
                 ConfigKey.builder("websocket_client.reconnect_interval", IntegerCodec.INSTANCE)
                         .defaultValue(5)
                         .validator(ConfigValidators.range(1, 3600))
-                        .comment("重连间隔（秒）（取值范围 1~3600；为 0 会导致立即重连风暴，将回退默认值）")
+                        .comment("基础重连间隔（秒，1~3600）；非法值拒绝加载，实际退避延迟限制在 1~60 秒")
                         .build();
 
         public static final ConfigKey<Integer> RECONNECT_MAX_TIMES =
@@ -178,13 +154,9 @@ public final class ConfigKeys {
                         .build();
     }
 
-    // ------------------------------------------------------------------
     // rcon
-    // ------------------------------------------------------------------
 
-    /**
-     * Rcon 客户端（{@code rcon}）
-     */
+    /** Rcon 客户端（{@code rcon}） */
     public static final class Rcon {
 
         private Rcon() {
@@ -195,16 +167,7 @@ public final class ConfigKeys {
                 .comment("是否启用")
                 .build();
 
-        /**
-         * Rcon 服务器地址
-         *
-         * <p>默认值刻意使用 {@code 127.0.0.1} 而不是 {@code localhost}：
-         * 部分操作系统会把 {@code localhost} 优先解析为 IPv6 回环地址 {@code ::1}，
-         * 而 Minecraft 的 RCON 通常只监听 IPv4 回环地址，导致连接被拒绝。
-         *
-         * <p>取值不做格式限制——主机名、IPv4、IPv6 字面地址与域名都应可用，
-         * 是否可解析由建立连接时的系统解析器决定。
-         */
+        /** RCON 地址。默认 IPv4 回环地址，避免 localhost 优先解析为 IPv6；具体地址解析由连接端处理。 */
         public static final ConfigKey<String> HOST =
                 ConfigKey.builder("rcon.host", StringCodec.INSTANCE)
                         .defaultValue("127.0.0.1")
@@ -217,7 +180,7 @@ public final class ConfigKeys {
         public static final ConfigKey<Integer> PORT = ConfigKey.builder("rcon.port", IntegerCodec.INSTANCE)
                 .defaultValue(25575)
                 .validator(ConfigValidators.range(1, 65535))
-                .comment("Rcon 端口（取值范围 1~65535，越界将回退默认值）")
+                .comment("RCON 端口（1~65535；缺失使用默认值，非法值拒绝加载）")
                 .build();
 
         public static final ConfigKey<String> PASSWORD =
@@ -227,13 +190,9 @@ public final class ConfigKeys {
                         .build();
     }
 
-    // ------------------------------------------------------------------
     // command
-    // ------------------------------------------------------------------
 
-    /**
-     * 控制台命令接口配置（{@code command}）
-     */
+    /** 控制台命令接口配置（{@code command}） */
     public static final class Command {
 
         private Command() {
@@ -263,13 +222,9 @@ public final class ConfigKeys {
                         .build();
     }
 
-    // ------------------------------------------------------------------
     // subscribe_event
-    // ------------------------------------------------------------------
 
-    /**
-     * 订阅事件（{@code subscribe_event}）
-     */
+    /** 订阅事件（{@code subscribe_event}） */
     public static final class SubscribeEvent {
 
         private SubscribeEvent() {

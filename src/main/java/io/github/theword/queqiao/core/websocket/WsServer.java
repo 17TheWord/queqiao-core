@@ -17,66 +17,26 @@ import org.java_websocket.server.WebSocketServer;
 import org.slf4j.Logger;
 
 /**
- * WebSocket 服务端
- *
- * <p><b>握手校验</b>：{@link #onOpen(WebSocket, ClientHandshake)} 依次校验
- * {@code x-self-name} → {@code x-client-origin} → {@code Authorization}，
- * 任一项失败即关闭连接。
- *
- * <p><b>为什么 onOpen 必须自己兜住异常</b>：Java-WebSocket 的 {@code WebSocketImpl.open()} 实现为
- * <pre>
- * readyState = OPEN;
- * try { wsl.onWebsocketOpen(this, d); }
- * catch (RuntimeException e) { wsl.onWebsocketError(this, e); }   // 只上报，不关闭、不重抛
- * </pre>
- * 也就是说 {@code onOpen} 抛出的异常会被库吞掉、连接保持 {@code OPEN}，
- * 于是"未通过鉴权"的连接仍会被 {@link #onMessage(WebSocket, String)} 正常处理，
- * 构成<b>鉴权旁路</b>。因此 {@code onOpen} 内部任何异常都必须主动关闭连接，
- * 绝不允许异常逃出去。（该行为已用一次性实验实证：客户端未被关闭、服务端仍持有该连接。）
- *
- * <p><b>关于连接数与帧大小上限（已评估，决定不设置）</b>
- * <ul>
- *     <li><b>总连接数上限</b>：{@code WebSocketServer.setMaxPendingConnections(int)} 限制的是
- *         "尚未完成握手的挂起连接"而非总连接数，语义容易被误解；本项目默认绑定回环地址
- *         且强制 token 鉴权，暴露面很小，故不新增该配置。</li>
- *     <li><b>帧大小上限</b>：Java-WebSocket 的 {@code Draft_6455} 默认 {@code maxFrameSize}
- *         为 {@code Integer.MAX_VALUE}（即实际无上限）。评估后仍不设置，理由：
- *         需要有效 token 才能连上；默认仅监听回环地址；
- *         且帧大小上限<b>无法</b>阻止已鉴权客户端改用大量小消息实施 DoS。
- *         代价则是新增一条拒绝路径与一个配置项，收益无法证明。</li>
- * </ul>
- * 若将来需要对外网暴露，应重新评估这两项。
+ * WebSocket 服务端。校验服务器名、来源与已配置的访问令牌；令牌为空时不做 token 鉴权。
+ * onOpen 异常必须主动关闭连接，库只上报 RuntimeException 而可能保留 OPEN 状态。当前无额外总连接数或帧大小限制。
  *
  * @since 0.6.11
  */
 public class WsServer extends WebSocketServer {
 
-    /**
-     * 连接丢失检测周期（秒）
-     *
-     * <p>显式设置，避免依赖 Java-WebSocket 的默认值。该检测会向客户端发送 ping，
-     * 超时未收到 pong 时以 {@code remote == false} 关闭连接，属正常的失联回收。
-     */
+    /** 连接丢失检测周期（秒），显式设置以避免依赖库默认值。 */
     private static final int CONNECTION_LOST_TIMEOUT_SECONDS = 60;
 
-    /**
-     * 握手校验失败使用的关闭码（策略违规）
-     */
+    /** 握手校验失败使用的关闭码（策略违规） */
     private static final int CLOSE_CODE_POLICY_VIOLATION = 1008;
 
-    /**
-     * 服务端内部错误使用的关闭码
-     */
+    /** 服务端内部错误使用的关闭码 */
     private static final int CLOSE_CODE_INTERNAL_ERROR = 1011;
 
-    /**
-     * 服务端级错误（无具体客户端）时用于日志的地址占位符
-     */
+    /** 服务端级错误（无具体客户端）时用于日志的地址占位符 */
     private static final String SERVER_SIDE_ADDRESS = "<server>";
 
-    /**
-     * 无法获取远端地址时用于日志的占位符
-     */
+    /** 无法获取远端地址时用于日志的占位符 */
     private static final String UNKNOWN_ADDRESS = "<unknown>";
 
     private final String hostName;
@@ -88,9 +48,7 @@ public class WsServer extends WebSocketServer {
     private final HandleProtocolMessage handleProtocolMessage;
     private final Consumer<WsServer> serverFailureHandler;
 
-    /**
-     * 连接关闭监听器（由 WebsocketManager 注入）
-     */
+    /** 连接关闭监听器（由 WebsocketManager 注入） */
     private volatile Consumer<String> connectionCloseListener;
 
     /**
@@ -102,24 +60,10 @@ public class WsServer extends WebSocketServer {
         this.connectionCloseListener = listener;
     }
 
-    /**
-     * selector 线程引用
-     *
-     * <p>Java-WebSocket 把 {@code selectorthread} 声明为 private，外部无法直接判断
-     * "Server 是否已经完全终止"。这里在 {@link #run()} 入口登记当前线程——
-     * <b>不能等到 {@code onStart()}</b>：那之前还要 bind 与创建 selector，
-     * 在这段窗口里 {@link #isTerminated()} 会误报"已终止"。
-     *
-     * <p>标记 {@code volatile}：写入发生在 selector 线程，读取发生在关闭方线程。
-     */
+    /** 在 run 入口登记 selector 线程，而不是等待 onStart，以覆盖 bind 前的窗口。 */
     private volatile Thread selectorThread;
 
-    /**
-     * 是否已经请求过启动
-     *
-     * <p>{@code selectorThread} 仍为 null 时用它区分两种情况：
-     * "从未启动"（没有可等待的线程）与"已请求启动但线程还没跑到 {@link #run()}"（不能视为已终止）。
-     */
+    /** 区分从未启动与已请求启动但 selector 尚未进入 run 的状态。 */
     private volatile boolean startRequested;
 
     /**
@@ -145,9 +89,7 @@ public class WsServer extends WebSocketServer {
         this(address, logger, handleProtocolMessage, serverName, accessToken, enabled, null);
     }
 
-    /**
-     * 构造可向生命周期所有者报告服务端级启动/运行错误的 WebSocket Server。
-     */
+    /** 构造可向生命周期所有者报告服务端级启动/运行错误的 WebSocket Server。 */
     public WsServer(
             InetSocketAddress address,
             Logger logger,
@@ -161,9 +103,7 @@ public class WsServer extends WebSocketServer {
         this.logger = logger;
         this.hostName = address.getHostName();
         this.port = address.getPort();
-        // 归一化 null：onOpen 会直接对这两个字段调用 isEmpty()，
-        // 若平台实现传入 null（而非空串）会在握手阶段抛 NPE，
-        // 而该异常会被库吞掉并保留连接 —— 即上面类注释所说的鉴权旁路。
+        // 将 null 归一化为空串，避免握手校验抛异常后保留未认证连接。
         this.serverName = serverName == null ? "" : serverName;
         this.accessToken = accessToken == null ? "" : accessToken;
         this.enabled = enabled;
@@ -174,12 +114,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 当监听地址为非回环地址且未配置访问令牌时输出告警
-     *
-     * <p>该组合意味着<b>任何能访问该端口的人都可以调用 {@code send_rcon_command}
-     * （以及开启 {@code command.enable} 后的 {@code send_command}）</b>，
-     * 等价于在 MC 服务器上执行任意命令。这里只告警不拒绝，
-     * 因为"服务端置于反向代理 / 私有网络之后、由外层负责鉴权"是合法部署，直接拒绝会误伤。
+     * 非回环监听且未配置令牌时告警但不拒绝；此时端口可达者可能调用已启用的命令 API。
      *
      * @param address 监听地址
      */
@@ -214,11 +149,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 常量时间比较
-     *
-     * <p>{@link String#equals(Object)} 会在首个不同字符处提前返回，耗时随内容变化。
-     * 网络场景下实际可利用性很低（抖动远大于逐字节时间差），
-     * 但 {@link MessageDigest#isEqual} 是零成本的标准做法，没有理由不用。
+     * 使用 MessageDigest.isEqual 比较凭据字节。
      *
      * @param provided 客户端提供的值
      * @param expected 期望值
@@ -231,17 +162,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 获取客户端地址
-     *
-     * <p>用 {@link InetSocketAddress#getHostString()} 与 {@link InetSocketAddress#getPort()}
-     * 直接取地址，不再依赖 {@code InetSocketAddress.toString()} 的具体格式做字符串清理。
-     *
-     * <p>两级空值防护：
-     * <ul>
-     *     <li>{@code webSocket} 为 null —— 服务端级致命错误（如 selector 异常）时，
-     *         库会以 {@code onError(null, e)} 回调，此时没有具体客户端</li>
-     *     <li>远端地址为 null —— {@code WebSocketImpl} 在 {@code channel} 为空时返回 null</li>
-     * </ul>
+     * 获取远端 host:port；连接或远端地址缺失时返回对应占位符。
      *
      * @param webSocket 客户端，允许为 null
      * @return 形如 {@code 127.0.0.1:49271} 的地址；无法获取时返回占位符
@@ -258,11 +179,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 读取请求头
-     *
-     * <p>头部名<b>大小写不敏感</b>（Java-WebSocket 内部使用
-     * {@code TreeMap} + {@code String.CASE_INSENSITIVE_ORDER}）。
-     * 头部缺失时返回空串，不会返回 null。
+     * 读取大小写不敏感的请求头；缺失返回空串。
      *
      * @param clientHandshake 握手信息
      * @param name            头部名
@@ -274,21 +191,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 读取 URL query 参数
-     *
-     * <p><b>为什么保留 query 兜底</b>：浏览器的 WebSocket API <b>无法设置自定义请求头</b>
-     * （{@code new WebSocket(url)} 不接受 headers 选项），
-     * 因此浏览器客户端只能把 {@code x-self-name}、{@code Authorization} 等字段放进 URL。
-     * 去掉 query 支持会让浏览器客户端完全无法接入。
-     *
-     * <p><b>安全提示（重要）</b>：URL 会出现在反向代理访问日志、监控 / APM 系统、
-     * 浏览器历史与抓包工具的默认视图里。
-     * 因此<b>通过 query 传递 {@code Authorization} 会让 token 扩散到这些渠道</b>——
-     * 能设置请求头的客户端（服务端程序、桌面应用、命令行工具）应当优先使用请求头；
-     * 只有浏览器这类确实无法设置请求头的客户端才使用 query，并请自行评估日志暴露面。
-     *
-     * <p><b>本方法不对值做 URL 解码</b>：解码策略由各字段在使用处显式决定，
-     * 因为不同字段的编码约定并不相同（见 {@link #decodeQueryValue(String)}）。
+     * 读取未解码的 URL query 参数，供不能设置自定义头的浏览器使用。Authorization 放入 URL 可能进入访问日志，应优先使用请求头。
      *
      * @param clientHandshake 握手信息
      * @param name            参数名
@@ -317,14 +220,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 解码来自 URL query 的值
-     *
-     * <p><b>为什么 query 值需要解码而请求头值不需要</b>：query 值在 URL 中必然经过一次编码
-     * （例如 {@code "Bearer xxx"} 中的空格会变成 {@code +}），必须解码一次才能还原；
-     * 而请求头值由客户端按原样发送，若也解码，token 中合法的 {@code %} / {@code +} 反而会被破坏。
-     *
-     * <p>这正是原清单 #12 的教训：<b>不同字段的解码策略本就不同，不应共用一套解析行为</b>。
-     * 因此本类不提供"统一取值"的复合方法，而是在每个字段的使用处显式写出其解码策略。
+     * 对 query 值解码一次。请求头的 token 不解码，避免破坏合法的 % 和 +。
      *
      * @param value query 原始值
      * @return 解码结果；为空或解码失败时返回空串（调用方按"该字段缺失/无效"处理）
@@ -362,27 +258,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 校验握手字段
-     *
-     * <p><b>各字段的取值与解码策略（显式写出，不共用统一解析）</b>：
-     * <table border="1">
-     *     <tr><th>字段</th><th>请求头</th><th>URL query</th><th>原因</th></tr>
-     *     <tr>
-     *         <td>{@code x-self-name}</td>
-     *         <td>解码 1 次</td><td>解码 1 次</td>
-     *         <td>客户端约定对该字段做 URL 编码（服务器名可能含中文 / 空格），故两个来源都需解码</td>
-     *     </tr>
-     *     <tr>
-     *         <td>{@code x-client-origin}</td>
-     *         <td>不解码</td><td>解码 1 次</td>
-     *         <td>纯 ASCII 标识；query 来源可能被编码，解码可避免用编码绕过 minecraft 校验</td>
-     *     </tr>
-     *     <tr>
-     *         <td>{@code Authorization}</td>
-     *         <td>不解码</td><td>解码 1 次</td>
-     *         <td>请求头由客户端原样发送；query 值在 URL 中必然被编码（空格会变成 {@code +}）</td>
-     *     </tr>
-     * </table>
+     * 握手字段解码规则：x-self-name 的请求头和 query 均解码一次；x-client-origin 与 Authorization 仅解码 query，头部原样使用。
      *
      * @param webSocket       客户端
      * @param clientHandshake 客户端握手信息
@@ -400,8 +276,7 @@ public class WsServer extends WebSocketServer {
             return false;
         }
 
-        // 该字段用于拒绝"来源为 minecraft"的连接（防自连），因此 query 来源也要读并解码，
-        // 否则一个通过 query 声明 minecraft 的客户端反而会被接受。
+        // 同样解码 query 来源，避免编码后的 minecraft 来源绕过防自连校验。
         String clientOrigin = getHeader(clientHandshake, "x-client-origin");
         if (clientOrigin.isEmpty()) {
             clientOrigin = decodeQueryValue(getQueryParameter(clientHandshake, "x-client-origin"));
@@ -446,7 +321,7 @@ public class WsServer extends WebSocketServer {
             }
 
             if (accessToken.isEmpty()) {
-                // 明确区分"未携带凭据"与"凭据错误"：此前两者共用同一条日志，排查时难以定位
+                // 区分未携带凭据与凭据错误。
                 this.logger.warn("连接未携带 Authorization 凭据，已拒绝。来自：{}", getClientAddress(webSocket));
                 closeQuietly(webSocket, CLOSE_CODE_POLICY_VIOLATION, "Authorization is required");
                 return false;
@@ -516,12 +391,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 当接收到客户端的消息时执行
-     *
-     * <p><b>协议约定：只支持文本帧。</b>二进制帧由 Java-WebSocket 的
-     * {@code onMessage(WebSocket, ByteBuffer)} 空实现静默忽略——本项目<b>有意不覆写</b>它：
-     * 覆写只能额外打一条日志、不改变任何行为，反而会在客户端持续发送二进制帧时刷屏。
-     * 若排查"客户端称已发送但服务端无响应"，这是一个需要确认的方向。
+     * 处理文本帧；二进制帧由库的默认空实现忽略。
      *
      * @param webSocket 客户端
      * @param message   消息
@@ -579,13 +449,7 @@ public class WsServer extends WebSocketServer {
         this.logger.info(WebsocketConstantMessage.Server.SERVER_STARTING, hostName, port);
     }
 
-    /**
-     * 启动服务器（登记启动意图）
-     *
-     * <p>{@code WebSocketServer#start()} 只是新建线程后立即返回，因此"已调用 start"与
-     * "线程已在运行"之间存在窗口；登记启动意图后，{@link #isTerminated()} 才不会在
-     * 该窗口里误报"已终止"。
-     */
+    /** 登记启动意图再启动异步 selector，避免线程尚未运行时误判已终止。 */
     @Override
     public void start() {
         this.startRequested = true;
@@ -605,16 +469,7 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 判断 selector 线程是否已经退出
-     *
-     * <p><b>只表示"线程是否还活着"</b>。{@code WebSocketServer#stop(timeout)} 会关闭已建立的
-     * 连接与解码线程池，但 <b>ServerSocketChannel 是在 selector 线程退出时的
-     * {@code doServerShutdown()} 里才关闭的</b>（{@code DefaultWebSocketServerFactory#close()}
-     * 只关闭线程池）。因此线程还活着时端口可能仍处于监听状态——这正是
-     * {@link #stopBounded(int, String)} 需要"中断兜底"的原因。
-     *
-     * <p>从未请求过启动时返回 {@code true}（没有可等待的线程）；已请求启动但线程尚未
-     * 进入 {@link #run()} 时返回 {@code false}（不能提前宣称已终止）。
+     * 判断 selector 是否已经退出；从未启动为 true，已请求启动但未登记线程为 false。监听 Socket 随 selector 退出关闭。
      *
      * @return true 表示 selector 线程已终止
      */
@@ -627,25 +482,12 @@ public class WsServer extends WebSocketServer {
     }
 
     /**
-     * 有界停止服务器
-     *
-     * <p>为什么要分两步：
-     * <ol>
-     *     <li>{@link org.java_websocket.server.WebSocketServer#stop(int, String)} 内部是
-     *         {@code selectorthread.join(timeout)}，<b>timeout 传 0 等于无限等待</b>；</li>
-     *     <li>它并不会关闭 ServerSocketChannel——那发生在 selector 线程退出的
-     *         {@code doServerShutdown()} 里。线程卡住时端口会一直可连。</li>
-     * </ol>
-     * 因此这里先按给定上限等待，超时则<b>中断 selector 线程</b>（{@code select()} 与
-     * 缓冲区等待都可中断），再等一小段宽限时间让它走到 {@code doServerShutdown()}。
-     *
-     * <p>本方法不会抛出 {@link InterruptedException}：调用方（reload）随后还要读取配置、
-     * 建立新的 RCON 连接，中断标记会让这些可中断操作立即失败。中断只作为"停止失败"记录。
+     * 先按 timeout 等待 selector，超时中断并额外等待宽限时间；timeout 必须大于 0。中断作为停止结果处理，不向调用方抛 InterruptedException 或恢复中断标记。
      *
      * @param timeoutMillis 等待 selector 线程自行退出的上限（毫秒），必须大于 0
      * @param reason        关闭原因（纯文本）
      * @return true 表示 selector 线程已退出（ServerSocketChannel 已关闭）；
-     *         false 表示已发出中断但线程仍未退出，端口可能仍在监听
+     * false 表示已发出中断但线程仍未退出，端口可能仍在监听
      */
     public boolean stopBounded(int timeoutMillis, String reason) {
         if (timeoutMillis <= 0) {

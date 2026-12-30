@@ -18,17 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 完整启动链集成测试（Phase 7 §34）
- *
- * <pre>
- * config.yml
- *    ↓ ConfigFileReader（文件 + YAML 解析）
- *    ↓ ConfigLoader（已解析 Map → 运行时）
- *    ↓ Config（唯一配置状态）
- *    ↓ 业务读取（ConfigKeys.*）
- * </pre>
- */
+/** 验证配置文件 → Reader → Loader → Config → 业务读取的完整链路。 */
 class ConfigIntegrationTest {
 
     private static final String CONFIG_YAML = String.join(
@@ -111,9 +101,7 @@ class ConfigIntegrationTest {
         assertEquals(Integer.valueOf(19132), runtime.get(ConfigKeys.WebSocket.PORT));
     }
 
-    // ------------------------------------------------------------------
     // rcon.host
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("rcon.host 缺失时使用默认 IPv4 回环地址，显式配置时按用户值读取")

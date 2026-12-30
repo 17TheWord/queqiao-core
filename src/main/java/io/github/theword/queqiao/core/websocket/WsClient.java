@@ -18,37 +18,20 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * WebSocket 客户端
- *
- * <p>重连生命周期由本类自己掌握，不依赖 Java-WebSocket 的行为细节：
- * <ul>
- *     <li><b>唯一入口</b>：所有重连请求（自动 / 手动）都经 {@link #requestReconnect(ReconnectReason)}</li>
- *     <li><b>generation</b>：让已入队但过期的任务自行失效（{@code Future.cancel} 拦不住已开始执行的任务）</li>
- *     <li><b>reconnectInProgress</b>：非阻塞互斥，防止同一实例并发执行 {@code super.reconnect()}</li>
- *     <li><b>stopped</b>：唯一可靠的"是否还需要维持连接"判据，取代不可靠的 {@code remote} 参数</li>
- * </ul>
- *
- * <p>所有权：调度器由 {@code WebsocketManager} 提供并持有，本类只使用、<b>绝不</b>销毁它。
+ * WebSocket 客户端。统一处理手动与自动重连；代次使过期任务失效，reconnectInProgress 防止并发重连，stopped 禁止后续维持连接。共享调度器由 Manager 拥有。
  *
  * @since 0.6.11
  */
 public class WsClient extends WebSocketClient {
 
-    /**
-     * 连接丢失检测周期（秒）
-     *
-     * <p>显式设置，避免依赖 Java-WebSocket 的默认值（60 秒）。
-     * 该检测由库自带，会以 {@code remote == false} 关闭连接，进而触发本类的自动重连。
-     */
+    /** 连接丢失检测周期（秒），显式设置库的心跳超时。 */
     private static final int CONNECTION_LOST_TIMEOUT_SECONDS = 60;
 
     private final Logger logger;
     private final boolean enabled;
     private final HandleProtocolMessage handleProtocolMessage;
 
-    /**
-     * 连接关闭监听器（由 WebsocketManager 注入）
-     */
+    /** 连接关闭监听器（由 WebsocketManager 注入） */
     private volatile java.util.function.Consumer<String> connectionCloseListener;
 
     /**
@@ -60,53 +43,31 @@ public class WsClient extends WebSocketClient {
         this.connectionCloseListener = listener;
     }
 
-    /**
-     * Runtime 作用域辅助能力（由 WebsocketManager 传递，本类只使用）
-     */
+    /** Runtime 作用域辅助能力（由 WebsocketManager 传递，本类只使用） */
     private final RuntimeUtils utils;
 
-    /**
-     * 重连调度器（由 WebsocketManager 提供，本类不负责其生命周期）
-     */
+    /** 重连调度器（由 WebsocketManager 提供，本类不负责其生命周期） */
     private final ScheduledExecutorService reconnectScheduler;
 
-    /**
-     * 退避策略（纯逻辑组件）
-     */
+    /** 退避策略（纯逻辑组件） */
     private final ReconnectPolicy reconnectPolicy;
 
-    /**
-     * 保护重连状态字段的锁
-     *
-     * <p><b>只保护状态读写，绝不跨越 {@code super.reconnect()}</b>：
-     * 该方法内部会阻塞在无超时的 {@code closeBlocking()}，持锁会拖死
-     * {@code stopWithoutReconnect()} 与其它重连请求。
-     */
+    /** 只保护重连状态，不在持锁期间调用可能阻塞的 super.reconnect。 */
     private final Object reconnectLock = new Object();
 
-    /**
-     * 当前待执行的重连任务，受 {@link #reconnectLock} 保护
-     */
+    /** 当前待执行的重连任务，受 {@link #reconnectLock} 保护 */
     private ScheduledFuture<?> reconnectFuture;
 
-    /**
-     * 重连代际号，受 {@link #reconnectLock} 保护
-     */
+    /** 重连代际号，受 {@link #reconnectLock} 保护 */
     private long reconnectGeneration;
 
-    /**
-     * 当前连续失败次数，受 {@link #reconnectLock} 保护
-     */
+    /** 当前连续失败次数，受 {@link #reconnectLock} 保护 */
     private int reconnectAttempts;
 
-    /**
-     * 防止同一实例并发执行 reconnect（非阻塞互斥）
-     */
+    /** 防止同一实例并发执行 reconnect（非阻塞互斥） */
     private final AtomicBoolean reconnectInProgress = new AtomicBoolean(false);
 
-    /**
-     * 是否仍需要维持连接
-     */
+    /** 是否已停止维持连接。 */
     private volatile boolean stopped = false;
 
     /**
@@ -152,18 +113,13 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 连接成功
-     *
-     * <p>必须同时完成四件事：推进代际、取消待执行任务、清空任务引用、重置连续失败计数。
-     * 否则一个"迟到的"自动重连任务会把刚建立好的健康连接 {@code reset()} 掉，造成连接抖动。
+     * 连接成功时递增代次、取消待执行重连并重置连续失败计数。
      *
      * @param serverHandshake 握手信息
      */
     @Override
     public void onOpen(ServerHandshake serverHandshake) {
-        // stop 与 reconnect 竞态：super.reconnect() 内部是 reset()（重建 engine）+ connect()，
-        // 若 stop() 发生在两者之间，它关闭的是旧 engine，新连接仍会建立并回调到这里。
-        // 此处兜底：已停止的实例不允许保留活动连接。
+        // stop 与重连可能竞争；已停止实例的迟到连接应关闭。
         if (this.stopped) {
             this.logger.warn(WebsocketConstantMessage.Client.STOPPED_DISCARD_CONNECTION, getURI());
             close();
@@ -178,11 +134,7 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 收到消息
-     *
-     * <p>业务层异常绝不允许逃出 WebSocket callback：Java-WebSocket 的读循环会捕获
-     * {@code RuntimeException} 并执行 {@code closeConnection(ABNORMAL_CLOSE)}，
-     * 一条异常消息就会把连接打掉并触发无意义的连接抖动。
+     * 处理文本消息。捕获业务异常，避免库读循环因 RuntimeException 关闭连接。
      *
      * @param message 原始消息
      */
@@ -204,10 +156,7 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 连接关闭
-     *
-     * <p><b>不依赖 {@code remote}</b>：Java-WebSocket 在连接失败、异常关闭、心跳超时时
-     * 都会以 {@code remote == false} 进入本回调。唯一可靠的判据是 {@code stopped}。
+     * 处理连接关闭；自动重连依据 stopped，而非 remote 标志。
      *
      * @param code   关闭码
      * @param reason 关闭原因
@@ -231,10 +180,7 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 连接异常
-     *
-     * <p>只记录错误，<b>不安排重连</b>：连接失败与异常关闭都会随后触发 {@code onClose}，
-     * 由 {@code onClose} 走统一 pipeline。否则一次故障会被安排两次重连。
+     * 仅记录连接异常，自动重连由 onClose 触发。
      *
      * @param exception 异常
      */
@@ -245,9 +191,7 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 统一重连入口
-     *
-     * <p>自动与手动重连共用同一套机制，不允许各自实现 scheduler 调度。
+     * 统一的手动与自动重连入口。
      *
      * @param reason 重连原因
      */
@@ -343,8 +287,7 @@ public class WsClient extends WebSocketClient {
             this.reconnectFuture = null;
         }
 
-        // 非阻塞互斥：generation 只能拦"过期任务"，拦不住"两个当前有效任务同时执行"。
-        // 绝不能用 synchronized 跨越 super.reconnect() —— 它内部会阻塞在无超时的 closeBlocking()。
+        // 代次过滤过期任务，CAS 阻止并发重连；阻塞操作不持状态锁。
         if (!this.reconnectInProgress.compareAndSet(false, true)) {
             utils.debugLog("WebSocket {} 已有重连正在执行，跳过本次（reason={}）", getURI(), reason);
             return;
@@ -359,29 +302,20 @@ public class WsClient extends WebSocketClient {
             this.reconnectInProgress.set(false);
         }
 
-        // reconnect() 期间可能已执行 stop()：generation 拦不住已经开始的重连，
-        // 而 reset() 重建了 engine，使 stop() 的 close() 作用在旧 engine 上。
-        // 这里补一次关闭，避免"已停止的实例仍持有一条活动连接"。
+        // reset 可能重建 engine；停止期间完成的重连需再次关闭。
         if (this.stopped) {
             utils.debugLog("WebSocket {} 在重连完成时已停止，关闭本次建立/残留的连接", getURI());
             close();
         }
     }
 
-    /**
-     * 主动立即重连（手动重连）
-     *
-     * <p>与自动重连共用同一 pipeline，只是延迟为 0 且会重置连续失败计数。
-     */
+    /** 安排零延迟手动重连，重置失败次数；不保证立即执行或连接成功。 */
     public void reconnectNow() {
         requestReconnect(ReconnectReason.MANUAL);
     }
 
     /**
-     * 停止并不再自动重连
-     *
-     * <p><b>绝不 shutdown 共享调度器</b>：它是 WebsocketManager 的资源，
-     * 单个 Client 的停止不能影响其它 Client。
+     * 停止当前 Client 并禁止自动重连，不关闭共享调度器。
      *
      * @param code   关闭码
      * @param reason 关闭原因
@@ -395,11 +329,7 @@ public class WsClient extends WebSocketClient {
         close(code, reason);
     }
 
-    /**
-     * 取消待执行的重连任务
-     *
-     * <p>调用方必须持有 {@link #reconnectLock}。
-     */
+    /** 取消待执行重连任务；调用方须持有 reconnectLock。 */
     private void cancelPendingReconnect() {
         if (this.reconnectFuture != null) {
             this.reconnectFuture.cancel(false);
@@ -417,12 +347,7 @@ public class WsClient extends WebSocketClient {
     }
 
     /**
-     * 获取当前连续失败次数（诊断与测试用）
-     *
-     * <p><b>语义边界</b>：该计数在<b>决定重连</b>时自增（{@link #requestReconnect} 内），
-     * 早于"任务被提交到调度器"，更早于"调度线程真正启动"。
-     * 因此它只能回答"是否已决定重连"，<b>不能</b>作为"重连已安排/线程已存在"的证据——
-     * 需要后两者时请等待 {@code scheduler} 的状态或实际观测。
+     * 返回决定重连的次数，用于诊断；计数增加不代表任务已提交或线程已启动。
      *
      * @return 连续失败次数
      */

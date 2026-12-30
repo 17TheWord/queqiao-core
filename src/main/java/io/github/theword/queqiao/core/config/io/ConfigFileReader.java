@@ -10,11 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 配置文件读取器
- *
- * <p>只负责"读 + 判定状态"，<b>不写盘、不校验、不补默认值</b>。
- * 它是"文件 + YAML 解析"这一层的唯一入口：{@code ConfigLoader} 接收的是它产出的已解析 Map。
- * 严格区分 {@link ConfigFileState} 的四种状态——这是避免"配置写错即被默认值覆盖"的关键。
+ * 读取、解析 YAML 并判定文件状态，不负责配置项校验、默认值或写盘。
  *
  * @since 0.6.11
  */
@@ -23,9 +19,7 @@ public final class ConfigFileReader {
     private ConfigFileReader() {
     }
 
-    /**
-     * 读取结果
-     */
+    /** 读取结果 */
     public static final class Result {
 
         private final ConfigFileState state;
@@ -95,7 +89,7 @@ public final class ConfigFileReader {
         }
 
         if (raw == null) {
-            // 只有注释、没有有效内容 → 同样属于 EMPTY，不是解析失败
+            // 空白、注释或显式 null 解析为 null，均作为 EMPTY。
             return new Result(ConfigFileState.EMPTY, new LinkedHashMap<>(), null);
         }
 

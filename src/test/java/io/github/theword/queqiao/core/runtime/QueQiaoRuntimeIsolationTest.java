@@ -24,16 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 双 Runtime 隔离测试
- *
- * <p>本次改造把 {@code RuntimeUtils} 与 {@code ServerStatusCollector} 从静态门面
- * 改为 Runtime 实例级对象，因此必须显式验证：
- * <b>同一 JVM 中并存的两个 Runtime 不共享任何可变状态</b>。
- *
- * <p>本用例全部使用内存构造的配置（不读配置文件、不启动传输层），
- * 因此可以在同一测试进程内安全地并存两个 Runtime。
- */
+/** 使用内存配置验证同一 JVM 中两个 Runtime 的可变状态隔离。 */
 @Isolated
 class QueQiaoRuntimeIsolationTest {
 
@@ -43,9 +34,7 @@ class QueQiaoRuntimeIsolationTest {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeIsolationTest.class);
 
-    /**
-     * 空平台上下文：不实现任何行为，仅用于验证 Runtime 自身的状态隔离
-     */
+    /** 空平台上下文：不实现任何行为，仅用于验证 Runtime 自身的状态隔离 */
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
@@ -113,8 +102,7 @@ class QueQiaoRuntimeIsolationTest {
                     collectorB.collectStatusSnapshot().getTimestamp() > 0L,
                     "B 的采集器应独立可用");
         } finally {
-            // Runtime 未 start（状态 NEW），shutdown() 是 no-op；
-            // 本用例为了隔离采集器而绕过 Runtime.start() 直接驱动它，故调度器必须在此前显式 stop
+            // NEW 状态关闭是 no-op；手动启动的调度器须显式停止。
             a.shutdown();
             b.shutdown();
         }

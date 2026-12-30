@@ -19,16 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code get_player} 协议测试
- *
- * <p>锁定三件事：
- * <ul>
- *     <li>查找规则与 {@code send_private_msg} 一致：UUID 优先，昵称 trim 后判空</li>
- *     <li>参数缺失 → <b>400</b>，玩家不在线 → <b>404</b>（不是基类默认的 500）</li>
- *     <li>成功响应就是完整的 {@code PlayerModel} 形状，与事件推送保持同一套字段</li>
- * </ul>
- */
+/** 验证单查的 UUID 优先规则、400/404 映射及完整玩家模型。 */
 class GetPlayerApiTest {
 
     static {
@@ -46,9 +37,7 @@ class GetPlayerApiTest {
         return response;
     }
 
-    /**
-     * 测试桩默认在线玩家中的 {@code Steve}
-     */
+    /** 测试桩默认在线玩家中的 {@code Steve} */
     private static TestPlayer steve(PlatformStubs.RecordingPlatformContext platform) {
         for (TestPlayer player : platform.getPlayers()) {
             if ("Steve".equals(player.getName())) {
@@ -65,9 +54,7 @@ class GetPlayerApiTest {
         return (Map<String, Object>) data;
     }
 
-    // ------------------------------------------------------------------
     // 成功路径
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("按昵称查询在线玩家 → 200 + 玩家快照")
@@ -122,9 +109,7 @@ class GetPlayerApiTest {
         assertEquals("Steve", dataOf(response).get("nickname"));
     }
 
-    // ------------------------------------------------------------------
     // 参数校验
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("昵称与 UUID 都未提供 → 400")
@@ -158,9 +143,7 @@ class GetPlayerApiTest {
         assertEquals(ProtocolConstants.Status.BAD_REQUEST, response.getCode().intValue());
     }
 
-    // ------------------------------------------------------------------
     // 玩家不存在：404 而不是 500
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("玩家不在线 → 404（不是基类默认的 500）")

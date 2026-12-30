@@ -3,9 +3,7 @@ package io.github.theword.queqiao.core.payload;
 import com.google.gson.JsonElement;
 
 
-/**
- * 消息负载类
- */
+/** 消息负载类 */
 public class MessagePayload {
 
     private JsonElement message;

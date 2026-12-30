@@ -11,48 +11,25 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 动态命令注册表
- *
- * <p>保存当前生效的动态命令定义，并负责名称校验、冲突判定与生命周期归属。
- * 本类只维护内存状态，不接触平台命令表与磁盘；同步与持久化由 {@link DynamicCommandService} 编排。
- *
- * <p><b>冲突与接管规则</b>：
- * <ul>
- *     <li>命令名不能与内置子命令（{@code help / reload / server / client / callback}）或
- *         {@code queqiao} 重名，否则返回冲突；</li>
- *     <li>同一连接重复注册同名命令视为更新；</li>
- *     <li>其他在线连接持有的 {@link CommandLifecycle#CONNECTION} 命令不可被抢占；</li>
- *     <li>{@link CommandLifecycle#SESSION} 与 {@link CommandLifecycle#PERSISTENT} 不绑定连接，
- *         任意连接均可更新或注销（重连后接管）。</li>
- * </ul>
- *
- * <p><b>线程安全</b>：所有公开方法均为 {@code synchronized}；调用方仍需保证"读旧值 → 修改 →
- * 平台同步 → 失败回滚"这一整段操作由 {@link DynamicCommandService} 串行化。
+ * 维护动态命令内存定义、名称冲突与归属。保留名不可注册；连接级命令只允许归属连接更新；SESSION/PERSISTENT 可跨连接接管。当前注销按名称移除，不检查归属。
+ * 公开方法同步，跨平台与磁盘事务由 Service 编排。
  *
  * @since 0.9.0
  */
 public final class DynamicCommandRegistry {
 
-    /**
-     * 保留名（QueQiao 内置子命令与根命令名）
-     */
+    /** 保留名（QueQiao 内置子命令与根命令名） */
     public static final Set<String> RESERVED_NAMES = Collections.unmodifiableSet(
             new HashSet<>(Arrays.asList(
                     "queqiao", "help", "reload", "server", "client", "callback")));
 
-    /**
-     * 单个连接可注册的 {@link CommandLifecycle#CONNECTION} 命令数量上限
-     */
+    /** 单个连接可注册的 {@link CommandLifecycle#CONNECTION} 命令数量上限 */
     public static final int MAX_COMMANDS_PER_CONNECTION = 32;
 
-    /**
-     * 全局动态命令数量上限
-     */
+    /** 全局动态命令数量上限 */
     public static final int MAX_TOTAL_COMMANDS = 256;
 
-    /**
-     * 注册项快照
-     */
+    /** 注册项快照 */
     public static final class RegisteredCommand {
 
         private final DynamicCommandDefinition definition;

@@ -1,14 +1,6 @@
 package io.github.theword.queqiao.core.event.model;
 
-/**
- * 服务器性能快照
- *
- * <p>由平台侧按需实现 {@code AbstractPlatformContext#getServerPerformance()} 返回，
- * 供 {@code get_status} 的 {@code tps} / {@code mspt} 字段使用。
- *
- * <p>TPS / MSPT 是服务器级指标：Folia 多 region 线程或代理端没有单一全局值，
- * 此类平台可以不实现该能力或返回 {@code null} 字段。
- */
+/** 服务器级性能快照，用于 get_status 的 TPS/MSPT。无法提供全局指标的平台可不实现或返回 null 字段。 */
 public final class ServerPerformance {
 
     private final TpsInformation tps;

@@ -42,10 +42,7 @@ public class ProtocolException extends QueQiaoException {
     }
 
     /**
-     * 资源不存在（如查询的玩家不在线）
-     *
-     * <p>注意与"api 未注册"区分：后者由 {@code ProtocolRouter} 直接构造 404 响应，
-     * 不经过本类。本工厂用于<b>请求合法但目标对象不存在</b>的场景。
+     * 请求合法但目标资源不存在（404），区别于路由器找不到 API。
      *
      * @param message 错误信息
      * @return 状态码为 404 的异常

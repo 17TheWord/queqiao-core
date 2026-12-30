@@ -17,40 +17,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 配置加载器：<b>Document → Runtime</b>
- *
- * <p><b>边界（本阶段的核心约束）</b>：
- * <ul>
- *     <li><b>不做文件 IO、不 new Yaml</b>——文件读取与 YAML 解析属于 {@code ConfigFileReader}；
- *         Loader 只接收已解析的 {@code Map}，因此测试可以完全绕过文件系统；</li>
- *     <li><b>不是第二个 Config</b>——不持有状态，只负责"把文档可靠地转换成一个完整可提交的
- *         Runtime State"；</li>
- *     <li><b>不吞异常</b>——只处理明确的三类错误（codec 解析错误、validator 错误、文档结构错误），
- *         其余 {@link RuntimeException} 继续暴露，避免把程序缺陷伪装成配置错误。</li>
- * </ul>
- *
- * <pre>
- * ConfigFileReader = 文件 + YAML 解析
- * ConfigLoader     = Document → Config   ← 本类
- * </pre>
- *
- * <p><b>四状态语义</b>（沿用 {@link ConfigFileState}）：
- * <ul>
- *     <li>{@code MISSING} / {@code EMPTY} → 全部使用默认值，不算错误；</li>
- *     <li>{@code VALID} → 进入本类转换；</li>
- *     <li>{@code INVALID} → <b>抛错且不修改 Runtime</b>（EMPTY 与 INVALID 绝不混淆）。</li>
- * </ul>
- *
- * <p><b>原子性</b>：整个 Load 只向 Runtime 提交一次；任何字段的类型/校验失败都会让
- * Runtime 保持 Load 之前的状态。
+ * 将已解析文档转换为 Runtime 配置。缺失或空文件使用默认值；非法文档/字段拒绝加载，保留旧状态。不读取文件或自动写盘。
  *
  * @since 0.6.12
  */
 public final class ConfigLoader {
 
-    /**
-     * {@code addons} 扩展命名空间
-     */
+    /** {@code addons} 扩展命名空间 */
     public static final String ADDONS_KEY = ConfigPaths.ADDONS;
 
     private final ConfigRegistry registry;
@@ -83,7 +56,7 @@ public final class ConfigLoader {
      */
     public ConfigLoadResult load(ConfigFileState state, Map<String, Object> rawDocument) {
         if (state == ConfigFileState.INVALID) {
-            // 绝不修改 Runtime，也不把 INVALID 当成 EMPTY
+            // 非法配置不修改 Runtime
             throw new ConfigValidationException("<config.yml>", "YAML 解析失败；原文件与运行时状态均保持不变");
         }
 
@@ -95,7 +68,7 @@ public final class ConfigLoader {
         // 1. 文档结构校验：根必须是 Mapping，所有 key 必须是 String
         ConfigDocument document = new ConfigDocument(rawDocument);
 
-        // 2. 整个 Load 使用同一份 Schema 快照，避免"前半程 schema A、后半程 schema B"
+        // Schema 快照用于文档校验；正常运行前 Registry 已冻结。
         ConfigTree schema = registry.snapshot();
 
         // 3. 区块结构校验：已注册区块与 addons 都必须是 Mapping
@@ -113,12 +86,7 @@ public final class ConfigLoader {
         return new ConfigLoadResult(state, document, unknownCore, unknownAddon);
     }
 
-    /**
-     * 校验所有已注册区块在文档中必须是 Mapping
-     *
-     * <p>与 {@code addons} 的规则保持一致：区块语义上必须是 Mapping，
-     * 写成标量或列表属于用户配置错误，必须明确报出而不是静默回退默认值。
-     */
+    /** 校验已注册区块在文档中为 Mapping；标量或列表属于配置错误。 */
     private void validateSections(ConfigTree schema, ConfigDocument document) {
         List<String> sectionPaths = new ArrayList<>();
         collectSectionPaths(schema.getRoot(), sectionPaths);
@@ -147,9 +115,7 @@ public final class ConfigLoader {
         }
     }
 
-    /**
-     * 校验 {@code addons} 本身必须是 Mapping
-     */
+    /** 校验 {@code addons} 本身必须是 Mapping */
     private void validateAddons(ConfigDocument document) {
         if (document.has(ADDONS_KEY) && !document.isSection(ADDONS_KEY)) {
             throw new ConfigValidationException(

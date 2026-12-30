@@ -8,22 +8,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * 动态命令服务
- *
- * <p>编排动态命令的完整变更流程：校验与冲突判定（{@link DynamicCommandRegistry}）→
- * 平台命令表同步（{@link AbstractPlatformContext#syncDynamicCommands(List)}）→
- * 持久化（{@link DynamicCommandStore}）。任一步失败都回滚注册表，保证内存、平台与磁盘一致。
- *
- * <p><b>生命周期</b>：
- * <ul>
- *     <li>启动时加载持久化命令并同步到平台；</li>
- *     <li>连接断开时清理该连接持有的 {@link CommandLifecycle#CONNECTION} 命令并同步；</li>
- *     <li>{@link CommandLifecycle#SESSION} 命令随 Runtime 生命周期存在，服务器关闭后自然消失；</li>
- *     <li>{@link CommandLifecycle#PERSISTENT} 命令每次变更后立即写盘。</li>
- * </ul>
- *
- * <p><b>线程安全</b>：所有变更方法均为 {@code synchronized}，保证"读旧值 → 修改 → 同步 →
- * 回滚"串行执行；平台同步实现负责自行切换到平台主线程。
+ * 编排注册表变更、平台命令表同步和持久化。启动加载持久化定义，断线清理连接级命令；变更失败时尝试回滚。变更方法串行执行，平台负责线程调度。
  *
  * @since 0.9.0
  */
@@ -153,9 +138,7 @@ public final class DynamicCommandService {
     }
 
     /**
-     * 连接断开时清理该连接持有的 CONNECTION 命令
-     *
-     * <p>同步失败只记录告警：连接已断开，注册表保持已清理状态，避免残留幽灵命令。
+     * 清理断开连接持有的 CONNECTION 命令。同步失败记录告警，注册表保持清理后的状态；平台命令表可能未同步。
      *
      * @param connectionId 断开的连接标识，可为 null
      */

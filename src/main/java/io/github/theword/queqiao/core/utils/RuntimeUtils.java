@@ -7,23 +7,7 @@ import org.slf4j.Logger;
 import java.util.Objects;
 
 /**
- * Runtime 作用域辅助工具
- *
- * <p>保存"属于当前 QueQiao Runtime、但无法自然归属于某一个具体服务"的零碎辅助能力。
- *
- * <p><b>依赖方向</b>：{@code QueQiaoRuntime → RuntimeUtils → Config / Logger}。
- * 本类<b>不得</b>持有 {@link io.github.theword.queqiao.core.runtime.QueQiaoRuntime}，
- * 否则会形成 Runtime 与 RuntimeUtils 之间的循环依赖。
- *
- * <p><b>不缓存配置</b>：所有判定都在调用时读取当前 {@link Config}。
- * 由于 {@code Config.load()} 是原地更新同一个实例，配置 reload 后本类自动生效，
- * 不需要额外的 {@code reload()} / {@code updateIgnoredCommands()} 之类的同步入口，
- * 也不会产生一份过期的本地配置副本。
- *
- * <p><b>logger 是构造期快照</b>：{@code logger} 在构造时被捕获，之后不再变化。
- * 因此 {@code QueQiaoRuntime.setLogger(...)} 之后，本类仍会用<b>旧</b>的 logger 输出 debug 日志。
- * 这是与配置行为不同的一点（配置是原地更新，故 reload 后自动生效）；
- * 由于 {@code setLogger} 仅为兼容保留、生产代码没有调用方，该差异当前无实际影响。
+ * Runtime 作用域的命令过滤和日志工具。每次读取所持配置实例的当前值；Logger 在构造时确定。
  *
  * @since 0.7.0
  */
@@ -92,10 +76,7 @@ public final class RuntimeUtils {
     }
 
     /**
-     * 判断是否可以输出调试日志
-     *
-     * <p>对外暴露是为了让调用方在构造昂贵的日志参数（如脱敏后的请求体）之前先判断，
-     * 避免"日志关闭却仍付出构造代价"。
+     * 在构造日志参数前判断 debug 开关，避免关闭日志时仍计算昂贵参数。
      *
      * @return true 表示开启了 debug
      */

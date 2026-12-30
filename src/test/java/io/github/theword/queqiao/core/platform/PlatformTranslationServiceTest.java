@@ -30,16 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 平台数据目录与平台翻译服务
- *
- * <p>本类锁定三件事：
- * <ol>
- *     <li>默认目录与历史布局<b>完全一致</b>（模组 {@code config/QueQiao}、插件 {@code plugins/QueQiao}）；</li>
- *     <li>平台覆盖 {@code getDataDirectory()} 后，配置与翻译<b>同步</b>跟着走；</li>
- *     <li>翻译服务的生命周期由 Runtime 按配置调度，关闭后不留活动状态。</li>
- * </ol>
- */
+/** 验证默认/覆盖数据目录、翻译服务生命周期及 Runtime 调度。 */
 @DisplayName("AbstractPlatformContext：数据目录与翻译服务")
 class PlatformTranslationServiceTest {
 
@@ -48,9 +39,7 @@ class PlatformTranslationServiceTest {
     @TempDir
     Path tempDir;
 
-    // ------------------------------------------------------------------
     // 目录
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("默认数据目录：模组端 config/QueQiao，插件端 plugins/QueQiao（与旧版本一致）")
@@ -70,9 +59,7 @@ class PlatformTranslationServiceTest {
                 ConfigStore.resolveConfigPath(tempDir));
     }
 
-    // ------------------------------------------------------------------
     // 翻译服务归属平台
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("同一个 PlatformContext 始终返回同一个 TranslationService")
@@ -106,9 +93,7 @@ class PlatformTranslationServiceTest {
                 "基类默认实现表示平台没有原生组件解析能力");
     }
 
-    // ------------------------------------------------------------------
     // Runtime 调度
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("Runtime start：配置启用翻译 → 平台服务被加载并可翻译；shutdown 后不留活动状态")
@@ -209,9 +194,7 @@ class PlatformTranslationServiceTest {
         assertEquals(RuntimeState.STOPPED, runtime.getState(), "shutdown 后 Runtime 应为 STOPPED");
     }
 
-    // ------------------------------------------------------------------
     // 夹具
-    // ------------------------------------------------------------------
 
     private static void writeTranslate(Path dataDirectory, String fileName, String json) throws IOException {
         Path directory = dataDirectory.resolve("translate");
@@ -219,9 +202,7 @@ class PlatformTranslationServiceTest {
         Files.write(directory.resolve(fileName), json.getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * 写入一份"关闭全部传输层"的配置，使 {@code start()} 不绑定端口、不建立连接
-     */
+    /** 写入一份"关闭全部传输层"的配置，使 {@code start()} 不绑定端口、不建立连接 */
     private static void writeConfig(Path dataDirectory, boolean enableTranslation) throws IOException {
         Files.createDirectories(dataDirectory);
         String content = String.join("\n",

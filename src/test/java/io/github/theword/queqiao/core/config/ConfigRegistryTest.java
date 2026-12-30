@@ -13,11 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigRegistry} 测试
- *
- * <p>覆盖方案 §53 要求的：register、lookup、duplicate、父子冲突、遍历、snapshot。
- */
+/** 验证配置注册、查找、重复和父子冲突、遍历及快照。 */
 class ConfigRegistryTest {
 
     private static ConfigKey<Boolean> boolKey(String path) {

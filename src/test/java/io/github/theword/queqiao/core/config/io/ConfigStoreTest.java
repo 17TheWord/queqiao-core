@@ -15,13 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ConfigStore} 测试
- *
- * <p>本类不在正常启动路径上被调用（正常启动只读不写），
- * 但它是未来 {@code ConfigMigration} 与显式"同步配置"能力的公共依赖，
- * 且备份轮换逻辑容易写错——因此需要真实测试。
- */
+/** 验证配置写盘及备份轮换。 */
 class ConfigStoreTest {
 
     static {

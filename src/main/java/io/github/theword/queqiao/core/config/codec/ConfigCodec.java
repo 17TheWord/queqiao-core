@@ -3,13 +3,7 @@ package io.github.theword.queqiao.core.config.codec;
 import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
 
 /**
- * 配置值编解码器
- *
- * <p><b>为什么不用 {@code Class<T>}</b>：{@code Class<?>} 对
- * {@code List<String>} / {@code Map<String, Object>} / {@code Enum} / {@code Duration}
- * 这类类型很快就受限。用 codec 才能把"如何解析"与"如何写出"显式表达出来。
- *
- * <p>实现必须是<b>无状态</b>的：同一个 codec 实例会被所有 {@code ConfigKey} 共享。
+ * 配置值的解析、写出和复制契约。Codec 实例可跨配置项共享，实现须无状态。
  *
  * @param <T> 目标类型
  * @since 0.6.12

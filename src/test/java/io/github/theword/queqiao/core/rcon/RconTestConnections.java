@@ -30,9 +30,7 @@ public final class RconTestConnections {
         return client;
     }
 
-    /**
-     * 中止时抛异常的连接：模拟 Socket 关闭失败
-     */
+    /** 中止时抛异常的连接：模拟 Socket 关闭失败 */
     private static final class FailingConnection implements RconClient.Connection {
 
         @Override

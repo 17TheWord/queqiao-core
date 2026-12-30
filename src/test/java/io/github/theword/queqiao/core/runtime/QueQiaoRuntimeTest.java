@@ -11,18 +11,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link QueQiaoRuntime} 消息前缀解析测试
- *
- * <p>
- * 本测试由原静态全局上下文门面的测试迁移而来：其用例一直在测试 Runtime 本身，
- * 门面只是入口。随门面删除，本测试直接构造 Runtime，不再经过任何静态入口。
- */
+/** 验证 Runtime 消息前缀解析。 */
 class QueQiaoRuntimeTest {
 
-    /**
-     * 未启动的 Runtime：构造不触发文件系统与线程
-     */
+    /** 未启动的 Runtime：构造不触发文件系统与线程 */
     private final QueQiaoRuntime runtime = QueQiaoRuntime.create(
         null,
         new PlatformContext(new TestServer()),

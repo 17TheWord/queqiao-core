@@ -28,19 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Runtime 关闭流程的可靠性与失败可见性
- *
- * <p>关闭流程的目标不是"一定要把所有资源停掉"，而是：
- * <ol>
- *     <li>某一项失败不阻止其它项继续停止；</li>
- *     <li>失败必须能被调用方发现（ERROR 日志 + {@code getShutdownFailures()}）；</li>
- *     <li>{@code STOPPED} 只表示流程执行完毕，不冒充"全部资源已释放"。</li>
- * </ol>
- *
- * <p>失败通过替换 {@code websocketManager} 字段注入：Manager 由 Runtime 自己创建，
- * 没有注入点，而"停止失败"这条路径需要一个会抛异常 / 会报告失败的 Manager。
- */
+/** 注入关闭失败，验证继续清理其他组件、失败可见性及 STOPPED 语义。 */
 class QueQiaoRuntimeShutdownTest {
 
     static {
@@ -163,9 +151,7 @@ class QueQiaoRuntimeShutdownTest {
             runtime.shutdown();
 
             assertEquals(RuntimeState.STOPPED, runtime.getState());
-            // 语义边界：空列表 = "没有观察到明确的停止失败"。
-            // WebSocket Client 采用异步 close，不等待对端握手完成，因此这里不能断言
-            // "所有连接都已完全关闭"——那件事本 API 无法证明。
+            // 空失败列表不代表异步客户端连接全部关闭。
             assertTrue(
                     runtime.getShutdownFailures().isEmpty(),
                     "正常关闭不应观察到明确失败，实际=" + runtime.getShutdownFailures());
@@ -196,9 +182,7 @@ class QueQiaoRuntimeShutdownTest {
         }
     }
 
-    // ------------------------------------------------------------------
     // 辅助
-    // ------------------------------------------------------------------
 
     private static void setRconState(QueQiaoRuntime runtime, RconClient client) throws Exception {
         Class<?> stateClass = Class.forName(QueQiaoRuntime.class.getName() + "$RconState");
@@ -232,9 +216,7 @@ class QueQiaoRuntimeShutdownTest {
         }
     }
 
-    /**
-     * 忽略中断地等待，模拟"卡在不可打断的协议回调里"
-     */
+    /** 忽略中断地等待，模拟"卡在不可打断的协议回调里" */
     private static void awaitUninterruptibly(CountDownLatch latch) {
         boolean interrupted = false;
         while (true) {
@@ -250,9 +232,7 @@ class QueQiaoRuntimeShutdownTest {
         }
     }
 
-    /**
-     * 停止时抛异常的 Manager：用于验证 Runtime 的步骤隔离
-     */
+    /** 停止时抛异常的 Manager：用于验证 Runtime 的步骤隔离 */
     private static final class ThrowingManager extends WebsocketManager {
 
         private ThrowingManager() {

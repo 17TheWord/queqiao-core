@@ -10,17 +10,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * 配置项定义——配置系统的<b>最小单元</b>
- *
- * <p>一个 {@code ConfigKey<T>} 自带：<b>path、codec、默认值、validator、注释</b>。
- * 它是配置的<b>唯一来源</b>：类型安全由泛型保证，取值必须写
- * {@code config.get(ConfigKeys.WebSocket.PORT)}，而不是字符串查找。
- *
- * <p><b>不可变</b>：注册后不得修改任何字段，否则树与运行时容易不一致。
- *
- * <p><b>equals/hashCode 使用对象 identity</b>（不重写）：不同 Runtime 可以有 path 相同的
- * 两个不同 {@code ConfigKey} 对象，不应互相混用。同一 Registry 内的 path 唯一性由
- * {@link ConfigRegistry} 保证。
+ * 单个配置项的定义：路径、Codec、默认值、Validator 与注释。按对象身份标识，由 Registry 保证路径唯一；配置值由 Config 存储。
  *
  * @param <T> 配置值类型
  * @since 0.6.12
@@ -56,10 +46,7 @@ public final class ConfigKey<T> extends ConfigNode {
     }
 
     /**
-     * 取默认值
-     *
-     * <p><b>每次调用都返回副本</b>（由 codec 的 {@code copy} 保证）——
-     * 因此多个 {@code Config} 实例不会共享同一个可变默认对象。
+     * 获取经 Codec 解析、校验与复制的默认值；复制边界取决于 Codec。
      *
      * @return 默认值副本
      */
@@ -121,10 +108,7 @@ public final class ConfigKey<T> extends ConfigNode {
         }
 
         /**
-         * 指定默认值
-         *
-         * <p>可变类型（List/Map 等）也安全：读取默认值时会经 codec 复制。
-         * 若默认值构造代价较高，用 {@link #defaultValueSupplier(Supplier)}。
+         * 指定默认值。Builder 捕获传入引用，读取时经 Codec 复制；调用方不应再修改传入的可变对象。
          *
          * @param value 默认值
          * @return 构建器
@@ -135,7 +119,7 @@ public final class ConfigKey<T> extends ConfigNode {
         }
 
         /**
-         * 用 Supplier 指定默认值（适合可变类型，保证每次都新建）
+         * 指定默认值 Supplier。每次获取默认值时调用 Supplier，再经 Codec 复制。
          *
          * @param supplier 默认值提供者
          * @return 构建器

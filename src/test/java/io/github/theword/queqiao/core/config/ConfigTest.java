@@ -23,12 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link Config} 行为测试
- *
- * <p>覆盖 Phase 3 补充约束 §17 的全部条目：基本读写、类型/校验、可变默认值、
- * User vs Default、load 原子性、Registry 归属、Runtime 隔离。
- */
+/** 验证配置类型、校验、来源、复制、加载原子性、Key 归属与实例隔离。 */
 class ConfigTest {
 
     private static final ConfigKey<Boolean> ENABLE = ConfigKey.builder("websocket_server.enable", BooleanCodec.INSTANCE)
@@ -66,9 +61,7 @@ class ConfigTest {
         return (Map<String, Object>) new Yaml().load(yaml);
     }
 
-    // ------------------------------------------------------------------
     // 基本
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("get：未加载时返回默认值，不是 null")
@@ -106,9 +99,7 @@ class ConfigTest {
         assertTrue(runtime.isDefault(PORT));
     }
 
-    // ------------------------------------------------------------------
     // 类型 / 校验
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("set：类型不符抛异常")
@@ -145,9 +136,7 @@ class ConfigTest {
         assertTrue(runtime.contains(PORT), "来源也不应被改动");
     }
 
-    // ------------------------------------------------------------------
     // 可变值：不暴露内部引用
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("get 返回副本：修改返回值不影响内部状态")
@@ -204,9 +193,7 @@ class ConfigTest {
         assertEquals(Arrays.asList("ws://a"), URL_LIST.defaultValue(), "ConfigKey 的默认值不得被改动");
     }
 
-    // ------------------------------------------------------------------
     // User vs Default：值相同也算 USER
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("用户显式写了与默认值相同的值，仍属 USER")
@@ -219,9 +206,7 @@ class ConfigTest {
         assertFalse(runtime.isDefault(PORT), "isDefault 看来源，不看值是否等于默认值");
     }
 
-    // ------------------------------------------------------------------
     // load：原子性 / 缺失即默认 / 不改 ConfigKey
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("load：缺失字段记为默认值，不算错误")
@@ -288,9 +273,7 @@ class ConfigTest {
         assertEquals(19132, runtime.get(PORT));
     }
 
-    // ------------------------------------------------------------------
     // Registry 归属与 Runtime 隔离
-    // ------------------------------------------------------------------
 
     @Test
     @DisplayName("外来 Key 被拒绝：path 相同但对象不同")

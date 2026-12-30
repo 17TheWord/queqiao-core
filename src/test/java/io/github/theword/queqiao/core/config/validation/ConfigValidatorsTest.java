@@ -12,9 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 校验器工具测试
- */
+/** 校验器工具测试 */
 class ConfigValidatorsTest {
 
     @Test

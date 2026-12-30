@@ -11,9 +11,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * {@link WorldModel} 与 {@link PlayerModel#getWorld()} 模型测试
- */
+/** {@link WorldModel} 与 {@link PlayerModel#getWorld()} 模型测试 */
 class WorldModelTest {
 
     @Test
