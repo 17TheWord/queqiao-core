@@ -8,6 +8,7 @@ on:
       - feature/runtime-rcon-extraction
       - feature/runtime-config-extraction
       - feature/core-0.8.3-internal-capabilities
+      - feature/core-0.8.3-capability-event
   workflow_dispatch:
 
 permissions:

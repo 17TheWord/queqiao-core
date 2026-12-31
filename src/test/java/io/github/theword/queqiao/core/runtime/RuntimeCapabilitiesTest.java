@@ -1,5 +1,8 @@
 package io.github.theword.queqiao.core.runtime;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import io.github.theword.queqiao.core.utils.GsonUtils;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
@@ -30,6 +33,50 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RuntimeCapabilitiesTest {
+
+    @Test
+    void noticeProjectsOneEntryPerPrimaryFromTheCapturedSnapshot() {
+        DeclaringPlatform platform = new DeclaringPlatform();
+        platform.declarations.put("broadcast", Support.SUPPORTED);
+        platform.declarations.put("get_world_list", Support.UNSUPPORTED);
+        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        runtime.getConfig().set(ConfigKeys.Rcon.ENABLE, true);
+        RuntimeCapabilities snapshot = runtime.capabilities();
+        runtime.getConfig().set(ConfigKeys.Rcon.ENABLE, false);
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot);
+        event.fillServerContext("demo", null, "test");
+        JsonObject json = GsonUtils.getGson().toJsonTree(event).getAsJsonObject();
+        assertEquals("ServerCapabilitiesEvent", json.get("event_name").getAsString());
+        assertEquals("notice", json.get("post_type").getAsString());
+        assertEquals("server_capabilities", json.get("sub_type").getAsString());
+        assertTrue(json.get("timestamp").getAsInt() > 0);
+        assertEquals("demo", json.get("server_name").getAsString());
+        assertTrue(json.get("server_version").isJsonNull());
+        assertEquals("test", json.get("server_type").getAsString());
+        assertEquals(1, json.get("schema_version").getAsInt());
+        assertEquals(9, json.entrySet().size());
+
+        Map<String, JsonObject> apis = new HashMap<>();
+        Set<String> routes = new HashSet<>();
+        for (JsonElement element : json.getAsJsonArray("apis")) {
+            JsonObject api = element.getAsJsonObject();
+            assertEquals(4, api.entrySet().size());
+            String name = api.get("name").getAsString();
+            assertTrue(routes.add(name));
+            apis.put(name, api);
+            for (JsonElement alias : api.getAsJsonArray("aliases")) {
+                assertTrue(routes.add(alias.getAsString()));
+                assertEquals(name, snapshot.routes.get(alias.getAsString()).primaryName);
+            }
+        }
+        assertEquals(snapshot.routes.keySet(), routes);
+        assertFalse(apis.containsKey("send_msg"));
+        assertEquals("supported", apis.get("broadcast").get("support").getAsString());
+        assertEquals("unsupported", apis.get("get_world_list").get("state").getAsString());
+        assertEquals("unknown", apis.get("send_command").get("support").getAsString());
+        assertEquals("disabled", apis.get("send_command").get("state").getAsString());
+        assertEquals("temporarily_unavailable", apis.get("send_rcon_command").get("state").getAsString());
+    }
 
     @Test
     void legacyPlatformAndConfigurationHaveIndependentSemantics() {
@@ -113,6 +160,12 @@ class RuntimeCapabilitiesTest {
         assertSame(snapshot.routes.get("send_command"), snapshot.routes.get("custom_alias"));
         assertFalse(snapshot.routes.containsKey("get_status"));
         assertFalse(snapshot.routes.containsKey("send_msg"));
+        JsonObject notice = GsonUtils.getGson().toJsonTree(new ServerCapabilitiesEvent(snapshot)).getAsJsonObject();
+        assertEquals(1, notice.getAsJsonArray("apis").size());
+        JsonObject api = notice.getAsJsonArray("apis").get(0).getAsJsonObject();
+        assertEquals("send_command", api.get("name").getAsString());
+        assertEquals("custom_alias", api.getAsJsonArray("aliases").get(0).getAsString());
+        assertEquals("unknown", api.get("state").getAsString());
         runtime.capabilities();
         assertEquals(1, custom.nameReads);
         assertEquals(1, custom.aliasReads);
