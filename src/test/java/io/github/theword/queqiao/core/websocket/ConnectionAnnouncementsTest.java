@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -69,6 +70,21 @@ class ConnectionAnnouncementsTest {
         assertTrue(tasks.isEmpty());
         assertEquals(0, reads.get());
         assertTrue(late.frames.isEmpty());
+    }
+
+    @Test
+    void invalidationDuringCollectionDropsTheResultEvenWhenTheSocketStaysOpen() {
+        Peer peer = new Peer();
+        AtomicReference<ConnectionAnnouncements> generation = new AtomicReference<>();
+        generation.set(new ConnectionAnnouncements(tasks::add, () -> {
+            generation.get().invalidate();
+            return "stale";
+        }, LOGGER));
+        generation.get().opened(peer.socket, () -> true);
+        tasks.remove().run();
+        generation.get().closed(peer.socket);
+        assertTrue(peer.open);
+        assertTrue(peer.frames.isEmpty());
     }
 
     @Test

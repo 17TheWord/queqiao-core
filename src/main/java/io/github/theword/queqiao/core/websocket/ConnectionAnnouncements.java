@@ -17,8 +17,8 @@ public final class ConnectionAnnouncements {
     private final Executor executor;
     private final Supplier<String> payload;
     private final Logger logger;
-    private final ConcurrentHashMap<WebSocket, Object> tickets = new ConcurrentHashMap<>();
-    private volatile boolean active = true;
+    // null 表示已退役。一次写入即可解除对整批连接的引用，无需在生命周期锁内遍历。
+    private volatile ConcurrentHashMap<WebSocket, Object> tickets = new ConcurrentHashMap<>();
 
     public ConnectionAnnouncements(Executor executor, Supplier<String> payload, Logger logger) {
         this.executor = executor;
@@ -27,21 +27,22 @@ public final class ConnectionAnnouncements {
     }
 
     public void invalidate() {
-        active = false;
+        tickets = null;
     }
 
     void opened(WebSocket socket, BooleanSupplier current) {
         try {
-            if (!active || !current.getAsBoolean() || !socket.isOpen()) {
+            ConcurrentHashMap<WebSocket, Object> generation = tickets;
+            if (generation == null || !current.getAsBoolean() || !socket.isOpen()) {
                 return;
             }
             Object ticket = new Object();
-            if (tickets.putIfAbsent(socket, ticket) != null) {
+            if (generation.putIfAbsent(socket, ticket) != null) {
                 return;
             }
             // close 可能在登记前已执行。关闭后不保留该连接的引用。
-            if (!socket.isOpen() || !current.getAsBoolean()) {
-                tickets.remove(socket, ticket);
+            if (!eligible(socket, ticket, current)) {
+                generation.remove(socket, ticket);
                 return;
             }
             executor.execute(() -> deliver(socket, ticket, current));
@@ -52,7 +53,10 @@ public final class ConnectionAnnouncements {
     }
 
     void closed(WebSocket socket) {
-        tickets.remove(socket);
+        ConcurrentHashMap<WebSocket, Object> generation = tickets;
+        if (generation != null && socket != null) {
+            generation.remove(socket);
+        }
     }
 
     private void deliver(WebSocket socket, Object ticket, BooleanSupplier current) {
@@ -71,6 +75,10 @@ public final class ConnectionAnnouncements {
     }
 
     private boolean eligible(WebSocket socket, Object ticket, BooleanSupplier current) {
-        return active && current.getAsBoolean() && socket.isOpen() && tickets.get(socket) == ticket;
+        if (!current.getAsBoolean() || !socket.isOpen()) {
+            return false;
+        }
+        ConcurrentHashMap<WebSocket, Object> generation = tickets;
+        return generation != null && generation.get(socket) == ticket;
     }
 }
