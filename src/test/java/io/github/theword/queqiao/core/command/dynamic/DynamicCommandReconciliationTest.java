@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -246,7 +247,13 @@ class DynamicCommandReconciliationTest {
                 "关闭不能等待占有 Service 锁的主线程同步");
         assertFalse(formerGuard.getAsBoolean());
         assertFalse(svc.isActive(definition));
-        platform.release.countDown();
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(1),
+                    () -> svc.onConnectionClosed("a"),
+                    "停服后补发断线回调不能等待在途注册持有的 Service 锁");
+        } finally {
+            platform.release.countDown();
+        }
         register.join(2000);
         assertFalse(register.isAlive());
         assertInstanceOf(DynamicCommandException.class, registerFailure.get());

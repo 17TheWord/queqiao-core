@@ -169,28 +169,34 @@ public final class DynamicCommandService {
     }
 
     /** 断线清理不可回滚：先使定义失效，再同步；失败则自动重试。 */
-    public synchronized void onConnectionClosed(String connectionId) {
+    public void onConnectionClosed(String connectionId) {
+        // 停服可能在平台提交线程上补发关闭回调，不能等待仍持有 Service 锁的请求。
         if (connectionId == null || stopped) {
             return;
         }
-        List<DynamicCommandDefinition> removed = registry.removeByOwner(connectionId);
-        if (removed.isEmpty()) {
-            return;
-        }
-        desiredRevision++;
-        synchronized (publicationLock) {
+        synchronized (this) {
             if (stopped) {
                 return;
             }
-            activeDefinitions = registry.snapshotDefinitions();
-        }
-        PlatformResult<Void> result = syncPlatform();
-        if (!result.isSuccess()) {
-            logger.warn("连接断开，已从注册表清理 {} 条命令；平台同步失败：{}", removed.size(), result.getMessage());
-            scheduleRetry(result);
-        } else {
-            for (DynamicCommandDefinition definition : removed) {
-                logger.info("连接断开，已注销动态命令 /queqiao {}", definition.getName());
+            List<DynamicCommandDefinition> removed = registry.removeByOwner(connectionId);
+            if (removed.isEmpty()) {
+                return;
+            }
+            desiredRevision++;
+            synchronized (publicationLock) {
+                if (stopped) {
+                    return;
+                }
+                activeDefinitions = registry.snapshotDefinitions();
+            }
+            PlatformResult<Void> result = syncPlatform();
+            if (!result.isSuccess()) {
+                logger.warn("连接断开，已从注册表清理 {} 条命令；平台同步失败：{}", removed.size(), result.getMessage());
+                scheduleRetry(result);
+            } else {
+                for (DynamicCommandDefinition definition : removed) {
+                    logger.info("连接断开，已注销动态命令 /queqiao {}", definition.getName());
+                }
             }
         }
     }
