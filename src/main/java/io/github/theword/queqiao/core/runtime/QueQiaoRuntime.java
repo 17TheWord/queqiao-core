@@ -462,7 +462,9 @@ public final class QueQiaoRuntime {
     }
 
     /**
-     * 仅 RUNNING 状态可重载。暂停 WebSocket、加载配置、切换 RCON、更新其余组件，finally 中尝试恢复 WebSocket。返回进度消息，不保证端点恢复成功。
+     * 仅 RUNNING 状态可重载。暂停 WebSocket，在当前 Config 实例上加载配置，然后切换 RCON 并更新其余组件。
+     * 校验失败保留旧值和文档。提交之后的组件故障不会回滚已提交的配置。
+     * 即使暂停失败也在 finally 中尝试恢复已有 Manager，恢复异常追加到主异常。进度消息不保证端点已就绪。
      *
      * @return 重载结果，携带本应展示给用户的进度消息
      */
@@ -721,7 +723,8 @@ public final class QueQiaoRuntime {
     /**
      * 仅供受控测试或工具替换 Config 引用，调用方应避免与生命周期操作并发使用。
      * 已创建的 RuntimeUtils 和 CommandRouter 仍读取原实例，WebsocketManager 在 restart 时接收当前引用。
-     * 正常重载请调用 {@link #reload()}，在原实例上更新配置。
+     * 后续 {@link #reload()} 只更新替换后的实例，无法重新绑定旧工具和旧路由。
+     * 此方法不更新注册表、文档或连接。建议使用同一注册表创建替换实例。
      *
      * @param config 新的配置运行时状态
      */

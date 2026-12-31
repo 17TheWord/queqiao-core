@@ -20,12 +20,14 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 注入关闭失败，验证继续清理其他组件、失败可见性及 STOPPED 语义。 */
@@ -179,6 +181,28 @@ class QueQiaoRuntimeShutdownTest {
                     runtime.getShutdownFailures().stream().anyMatch(item -> item.contains("RconClient")),
                     "abort 失败必须进入关闭失败列表，实际=" + runtime.getShutdownFailures());
             assertTrue(failing.isConnected(), "abort 失败后连接引用应被保留，便于再次尝试");
+        }
+    }
+
+    @Test
+    void independentStopFailuresAreRetainedInOrderAcrossRepeatedShutdown() throws Exception {
+        try (RuntimeConfigFixture fixture = new RuntimeConfigFixture(RuntimeConfigFixture.yaml(
+                false, 18101, false, "127.0.0.1", 25575, RCON_PASSWORD))) {
+            runtime = QueQiaoRuntime.start(PLATFORM_CONTEXT);
+            runtime.getWebsocketManager().stop(1000, "handover");
+            setField(runtime, "websocketManager", new ThrowingManager());
+            setRconState(runtime, RconTestConnections.clientWithFailingAbort(
+                    LOGGER, "127.0.0.1", 25575, RCON_PASSWORD));
+
+            runtime.shutdown();
+            List<String> failures = runtime.getShutdownFailures();
+            assertEquals(2, failures.size(), failures.toString());
+            assertTrue(failures.get(0).contains("WebsocketManager"));
+            assertTrue(failures.get(1).contains("RconClient"));
+            assertThrows(UnsupportedOperationException.class, failures::clear);
+            runtime.shutdown();
+            assertSame(failures, runtime.getShutdownFailures());
+            assertEquals(RuntimeState.STOPPED, runtime.getState());
         }
     }
 

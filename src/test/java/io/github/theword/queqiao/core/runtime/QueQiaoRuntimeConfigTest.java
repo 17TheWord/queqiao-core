@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.SendCommandApi;
 import io.github.theword.queqiao.core.command.CommandRouter;
+import io.github.theword.queqiao.core.command.CommandNode;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.codec.StringCodec;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -136,6 +138,155 @@ class QueQiaoRuntimeConfigTest {
             assertEquals(Collections.singletonList("list"), platform.getExecutedCommands());
         } finally {
             runtime.shutdown();
+        }
+    }
+
+    @Test
+    void reloadAfterReplacementRebindsManagerButNotOriginalReaders() throws Exception {
+        write(yaml(false, 18101));
+        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        try {
+            Config original = runtime.getConfig();
+            WebsocketManager manager = runtime.getWebsocketManager();
+            CommandRouter<String> oldRouter = runtime.createCommandRouter();
+            CommandNode<String> deferred = QueQiaoRuntime.createDeferredCommandTree(runtime.getLogger(), () -> runtime);
+            Config replacement = new Config(runtime.getConfigRegistry());
+            runtime.setConfig(replacement);
+            CommandRouter<String> newRouter = runtime.createCommandRouter();
+            assertSame(original, managerConfig(manager));
+
+            write(yaml(true, 18103));
+            runtime.reload();
+            assertSame(manager, runtime.getWebsocketManager());
+            assertSame(replacement, runtime.getConfig());
+            assertSame(replacement, managerConfig(manager));
+            assertTrue(replacement.get(ConfigKeys.DEBUG));
+            assertFalse(runtime.utils.isDebugEnabled());
+            assertServerPort(oldRouter, 18101);
+            assertServerPort(newRouter, 18103);
+            FakeCommandExecutionContext<String> context = new FakeCommandExecutionContext<>("console");
+            child(child(deferred, "server"), "info").execute(context, Collections.emptyList());
+            assertTrue(context.hasReplyContaining(":18103"));
+        } finally {
+            runtime.shutdown();
+        }
+    }
+
+    @Test
+    void replacementBeforeStartIsLoadedInPlaceButUtilsKeepsConstructionConfig() throws Exception {
+        write(yaml(true, 18104));
+        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        Config replacement = new Config(runtime.getConfigRegistry());
+        runtime.setConfig(replacement);
+        try {
+            runtime.start();
+            assertSame(replacement, managerConfig(runtime.getWebsocketManager()));
+            assertTrue(replacement.get(ConfigKeys.DEBUG));
+            assertFalse(runtime.utils.isDebugEnabled());
+            assertServerPort(runtime.createCommandRouter(), 18104);
+        } finally {
+            runtime.shutdown();
+        }
+    }
+
+    @Test
+    void suspendFailureStillRestartsAndKeepsPrimaryException() throws Exception {
+        write(yaml(false, 18101));
+        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        try {
+            FailingManager manager = installManager(runtime);
+            ConfigDocument original = runtime.getConfigDocument();
+            write(yaml(true, 18102));
+            manager.failSuspend = true;
+            manager.failRestart = true;
+            IllegalStateException error = assertThrows(IllegalStateException.class, runtime::reload);
+            assertSame(manager.suspendFailure, error);
+            assertArrayEquals(new Throwable[]{manager.restartFailure}, error.getSuppressed());
+            assertEquals(1, manager.restarts);
+            assertSame(runtime.getConfig(), manager.received);
+            assertSame(original, runtime.getConfigDocument());
+            assertFalse(runtime.utils.isDebugEnabled());
+            assertEquals(RuntimeState.RUNNING, runtime.getState());
+
+            manager.failSuspend = false;
+            manager.failRestart = false;
+            runtime.reload();
+            assertEquals(2, manager.restarts);
+            assertTrue(runtime.utils.isDebugEnabled());
+        } finally {
+            runtime.shutdown();
+        }
+    }
+
+    @Test
+    void restartFailureAfterCommitDoesNotRollBackLoadedValues() throws Exception {
+        write(yaml(false, 18101));
+        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        try {
+            FailingManager manager = installManager(runtime);
+            manager.failRestart = true;
+            write(yaml(true, 18102));
+            assertSame(manager.restartFailure, assertThrows(IllegalStateException.class, runtime::reload));
+            assertEquals(1, manager.restarts);
+            assertSame(runtime.getConfig(), manager.received);
+            assertTrue(runtime.utils.isDebugEnabled());
+            assertEquals(Boolean.TRUE, runtime.getConfigDocument().get("debug"));
+            assertEquals(RuntimeState.RUNNING, runtime.getState());
+        } finally {
+            runtime.shutdown();
+        }
+    }
+
+    private static CommandNode<String> child(CommandNode<String> parent, String name) {
+        return parent.getChildren().stream().filter(node -> name.equals(node.getName())).findFirst().get();
+    }
+
+    private static Config managerConfig(WebsocketManager manager) throws Exception {
+        Field field = WebsocketManager.class.getDeclaredField("config");
+        field.setAccessible(true);
+        return (Config) field.get(manager);
+    }
+
+    private static FailingManager installManager(QueQiaoRuntime runtime) throws Exception {
+        runtime.getWebsocketManager().stop(1000, "handover");
+        Field field = QueQiaoRuntime.class.getDeclaredField("websocketManager");
+        field.setAccessible(true);
+        FailingManager manager = new FailingManager(runtime);
+        field.set(runtime, manager);
+        return manager;
+    }
+
+    private static final class FailingManager extends WebsocketManager {
+        final IllegalStateException suspendFailure = new IllegalStateException("suspend");
+        final IllegalStateException restartFailure = new IllegalStateException("restart");
+        boolean failSuspend;
+        boolean failRestart;
+        int restarts;
+        Config received;
+
+        FailingManager(QueQiaoRuntime runtime) {
+            super(runtime.getLogger(), runtime.getGson(),
+                    PlatformStubs.newDispatcher(runtime.getLogger(), runtime.getGson()),
+                    runtime.getConfig(), runtime.utils);
+        }
+
+        @Override
+        public List<String> suspend() {
+            List<String> messages = super.suspend();
+            if (failSuspend) {
+                throw suspendFailure;
+            }
+            return messages;
+        }
+
+        @Override
+        public List<String> restart(Config config) {
+            restarts++;
+            received = config;
+            if (failRestart) {
+                throw restartFailure;
+            }
+            return super.restart(config);
         }
     }
 

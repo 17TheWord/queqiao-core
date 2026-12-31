@@ -57,6 +57,18 @@
 > `WebsocketManager` / 重载动作），且命令树须在 `runtime.start()` 之后构建。
 > 命令层**不再**需要 `AbstractPlatformContext`。
 
+### Runtime 配置与恢复
+
+生产环境修改配置文件后调用 `runtime.reload()`。正常重载保留 Config 实例，已创建的工具和路由会读到更新。
+解析或校验失败保留旧值和文档。配置提交后，组件更新或端点恢复失败不会撤销已提交的值。
+Runtime 在暂停失败时也会尝试恢复已有 Manager。若恢复同时失败，可通过原异常的 `getSuppressed()` 查看。
+重载进度消息不保证连接已就绪。关闭后可通过 `getShutdownFailures()` 检查已观察到的清理失败。
+
+`setConfig` 仅供受控工具和测试替换引用，请使用当前注册表并避免与生命周期操作并发调用。
+它不会切换连接或更换注册表和文档。默认控制台 API、延迟命令树与新建路由读取当前引用，
+Manager 在创建或重启时接收配置。即使在启动前调用 setter，RuntimeUtils 仍持有构造时的实例。
+后续重载只更新替换后的实例，旧工具和已建路由仍持有各自的旧引用。
+
 ### 平台适配：实现一次命令调用的上下文
 
 `CommandExecutionContext<NCS>` 的 `NCS` 是 **Native Command Source**（平台原生命令来源）。
