@@ -17,6 +17,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -309,11 +310,15 @@ public class WebsocketManager {
      */
     private void stopClients(int code, String reason, List<String> messages) {
         for (WsClient wsClient : wsClientList) {
-            wsClient.stopWithoutReconnect(code, reason);
-            messages.add(Tool.format(WebsocketConstantMessage.Client.CLOSING_CONNECTION, wsClient.getURI(), code, reason));
+            stopClient(wsClient, code, reason, messages);
         }
         wsClientList.clear();
         messages.add(WebsocketConstantMessage.Client.CLEAR_WEBSOCKET_CLIENT_LIST);
+    }
+
+    private static void stopClient(WsClient client, int code, String reason, List<String> messages) {
+        client.stopWithoutReconnect(code, reason);
+        messages.add(Tool.format(WebsocketConstantMessage.Client.CLOSING_CONNECTION, client.getURI(), code, reason));
     }
 
     /** 先停止旧 Client，再按新配置逐个尝试启动，失败记录日志且不回滚旧配置；启动不等于已握手。 */
@@ -451,7 +456,8 @@ public class WebsocketManager {
     }
 
     /**
-     * 永久停止并报告 Server 是否确认终止。Client 只发出关闭请求并禁止重连，不等待握手完成；Server 未确认终止时保留引用供重试。
+     * 永久停止并报告 Server 是否确认终止。Client 只发出关闭请求并禁止重连，不等待握手完成。
+     * 保留停止抛错的 Client 和未确认终止的 Server 供重试。各项均尝试后抛出首个异常，后续异常附加到首个异常。
      *
      * @param code   关闭码
      * @param reason 关闭原因
@@ -460,7 +466,7 @@ public class WebsocketManager {
     public StopResult stopWithResult(int code, String reason) {
         synchronized (lifecycleLock) {
             List<String> messages = new ArrayList<>();
-            if (destroyed && wsServer == null) {
+            if (destroyed && wsServer == null && wsClientList.isEmpty() && reconnectScheduler.isShutdown()) {
                 utils.debugLog("WebsocketManager 已销毁，忽略重复停止");
                 return new StopResult(true, messages);
             }
@@ -469,14 +475,53 @@ public class WebsocketManager {
             handleProtocolMessage.closeDispatch();
             beginDeferConnectionCloseNotifications();
             try {
-                stopClients(code, reason, messages);
-                boolean serverStopped = stopServer(messages, reason);
-                shutdownReconnectScheduler();
+                // 永久关闭时隔离各端点故障，暂停和重载仍沿用原有异常路径。
+                Throwable failure = null;
+                Iterator<WsClient> clients = wsClientList.iterator();
+                while (clients.hasNext()) {
+                    WsClient client = clients.next();
+                    try {
+                        stopClient(client, code, reason, messages);
+                        clients.remove();
+                    } catch (RuntimeException | Error e) {
+                        failure = collectFailure(failure, e);
+                    }
+                }
+                if (wsClientList.isEmpty()) {
+                    messages.add(WebsocketConstantMessage.Client.CLEAR_WEBSOCKET_CLIENT_LIST);
+                }
+                boolean serverStopped = false;
+                try {
+                    serverStopped = stopServer(messages, reason);
+                } catch (RuntimeException | Error e) {
+                    failure = collectFailure(failure, e);
+                }
+                try {
+                    shutdownReconnectScheduler();
+                } catch (RuntimeException | Error e) {
+                    failure = collectFailure(failure, e);
+                }
+                if (failure instanceof Error) {
+                    throw (Error) failure;
+                }
+                if (failure != null) {
+                    throw (RuntimeException) failure;
+                }
                 return new StopResult(serverStopped, messages);
             } finally {
                 drainDeferredConnectionCloseNotifications();
             }
         }
+    }
+
+    private static Throwable collectFailure(Throwable first, Throwable next) {
+        if (first == null) {
+            return next;
+        }
+        if (first != next) {
+            first.addSuppressed(next);
+        }
+        return first;
     }
 
     /** 本次停止观察到的 Server 状态与进度消息，不包含异步关闭的 Client 状态。 */

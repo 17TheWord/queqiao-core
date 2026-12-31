@@ -6,6 +6,7 @@ import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.event.PlayerChatEvent;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.support.PlatformStubs;
+import io.github.theword.queqiao.core.websocket.ReconnectPolicy;
 import io.github.theword.queqiao.core.websocket.WsClient;
 import io.github.theword.queqiao.core.websocket.WsServer;
 import com.google.gson.Gson;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 使用内存配置和真实端点验证 Manager 生命周期及启动失败。 */
@@ -102,6 +104,59 @@ class WebsocketManagerLifecycleTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             socket.setReuseAddress(true);
             return socket.getLocalPort();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void clientFailuresDoNotSkipRemainingResourcesAndOnlyFailuresAreRetried() throws Exception {
+        WebsocketManager manager = newManager(disabledTransportsConfig());
+        ScheduledThreadPoolExecutor scheduler = manager.reconnectSchedulerForTest();
+        try {
+            Field field = WebsocketManager.class.getDeclaredField("wsClientList");
+            field.setAccessible(true);
+            List<WsClient> clients = (List<WsClient>) field.get(manager);
+            StopProbe first = new StopProbe(scheduler, new IllegalStateException("first"));
+            StopProbe second = new StopProbe(scheduler, new IllegalStateException("second"));
+            StopProbe last = new StopProbe(scheduler, null);
+            clients.addAll(Arrays.asList(first, second, last));
+            setWsServer(manager, new CountingServer(18103));
+
+            IllegalStateException error = assertThrows(IllegalStateException.class,
+                    () -> manager.stopWithResult(1000, "stop"));
+            assertSame(first.failure, error);
+            assertEquals(1, error.getSuppressed().length);
+            assertSame(second.failure, error.getSuppressed()[0]);
+            assertEquals(1, last.attempts);
+            assertNull(manager.getWsServer());
+            assertTrue(scheduler.isShutdown());
+            assertEquals(Arrays.asList(first, second), manager.getWsClientList());
+
+            assertTrue(manager.stopWithResult(1000, "retry").isServerStopped());
+            assertTrue(manager.getWsClientList().isEmpty());
+            assertEquals(2, first.attempts);
+            assertEquals(2, second.attempts);
+            assertEquals(1, last.attempts);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    private static final class StopProbe extends WsClient {
+        final RuntimeException failure;
+        int attempts;
+
+        StopProbe(ScheduledThreadPoolExecutor scheduler, RuntimeException failure) {
+            super(URI.create("ws://127.0.0.1:18103"), LOGGER, scheduler, new ReconnectPolicy(1, 0),
+                    HANDLE_PROTOCOL_MESSAGE, "Server", "", true, PlatformStubs.newRuntimeUtils(LOGGER));
+            this.failure = failure;
+        }
+
+        @Override
+        public void stopWithoutReconnect(int code, String reason) {
+            if (++attempts == 1 && failure != null) {
+                throw failure;
+            }
         }
     }
 
