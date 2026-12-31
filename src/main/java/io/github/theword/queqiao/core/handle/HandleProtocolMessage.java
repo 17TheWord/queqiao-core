@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 
 import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -55,6 +56,11 @@ public class HandleProtocolMessage {
         // 与 WebsocketManager 一致：注入依赖为 null 属接线缺陷，在此快速失败
         this.utils = Objects.requireNonNull(utils, "utils");
         this.protocolRouter = new ProtocolRouter(logger, apis);
+    }
+
+    /** @return 分发所用的注册名到主名的只读映射，包含别名 */
+    public Map<String, String> registeredRouteNames() {
+        return protocolRouter.registeredRouteNames();
     }
 
     /** 消息来源枚举 */

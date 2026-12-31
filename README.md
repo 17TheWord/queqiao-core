@@ -69,6 +69,19 @@ Runtime 在暂停失败时也会尝试恢复已有 Manager。若恢复同时失�
 Manager 在创建或重启时接收配置。即使在启动前调用 setter，RuntimeUtils 仍持有构造时的实例。
 后续重载只更新替换后的实例，旧工具和已建路由仍持有各自的旧引用。
 
+### 可选的平台能力声明
+
+平台上下文可实现 `PlatformCapabilityProvider`，通过 `platformApiSupport()` 返回以默认 API 主名为键的本地声明。
+例如 `Collections.singletonMap("send_title", Support.SUPPORTED)`。该方法应能并发读取，只返回已有信息，
+不得执行实际命令、查询游戏状态、发起网络探测或等待主线程。旧平台无需改动。
+
+Core 内部按最终注册表收集操作信息。被裁剪的路由不出现，别名共享主名的结果。
+未声明、读取声明失败及自定义实现（含同名替换）为 `UNKNOWN`。显式不支持为 `UNSUPPORTED`。
+内置 `get_status` 和 `send_rcon_command` 由 Core 实现。配置关闭的命令为 `DISABLED`，保留独立的支持信息。
+RCON 已配置启用但未持有已发布的连接时为 `TEMPORARILY_UNAVAILABLE`。
+`SUPPORTED` 表示已知支持，不能保证下一次调用成功。WebSocket 总开关单独记录。
+快照仅供 Core 内部使用，不改变协议、鉴权、命令执行或事件投递。
+
 ### 平台适配：实现一次命令调用的上下文
 
 `CommandExecutionContext<NCS>` 的 `NCS` 是 **Native Command Source**（平台原生命令来源）。

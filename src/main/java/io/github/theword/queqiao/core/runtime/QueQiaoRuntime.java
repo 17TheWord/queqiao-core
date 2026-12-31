@@ -20,6 +20,7 @@ import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import io.github.theword.queqiao.core.utils.GsonUtils;
@@ -36,8 +37,10 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -67,6 +70,9 @@ public final class QueQiaoRuntime {
 
     /** 由连接共享的协议分发入口，路由表构造后只读，分发门控可变。 */
     private final HandleProtocolMessage handleProtocolMessage;
+
+    /** 最终路由中仍由默认实例处理的主名。自定义同名替换不继承默认能力。 */
+    private final Set<String> builtInNames;
 
     /**
      * 服务器状态采集器。实例级持有，不与其他 Runtime 共享状态；生命周期由 Runtime
@@ -127,19 +133,34 @@ public final class QueQiaoRuntime {
                 platformContext.getDataDirectory().resolve("custom-commands.json"), this.gson, logger);
         this.dynamicCommandService = new DynamicCommandService(logger, platformContext, dynamicCommandStore);
         // 默认 API → apiConfigurer → Extension，统一装配后构造路由。
-        List<Api<?, ?>> apis = new ArrayList<>(
-                DefaultApis.all(
-                        platformContext,
-                        this.serverStatusCollector,
-                        this::sendRconCommand,
-                        runtimeConfig::current,
-                        logger,
-                        this.dynamicCommandService));
+        List<Api<?, ?>> defaults = DefaultApis.all(
+                platformContext,
+                this.serverStatusCollector,
+                this::sendRconCommand,
+                runtimeConfig::current,
+                logger,
+                this.dynamicCommandService);
+        List<Api<?, ?>> apis = new ArrayList<>(defaults);
         if (apiConfigurer != null) {
             apiConfigurer.accept(apis);
         }
         installExtensions(extensions, apis);
         this.handleProtocolMessage = new HandleProtocolMessage(logger, this.gson, apis, this.utils);
+        Set<String> retained = new HashSet<>();
+        for (Api<?, ?> original : defaults) {
+            if (apis.stream().anyMatch(api -> api == original)) {
+                retained.add(original.name());
+            }
+        }
+        this.builtInNames = Collections.unmodifiableSet(retained);
+    }
+
+    /** 仅供 Core 内读取，不执行请求、不发送事件，也不等待生命周期操作。 */
+    RuntimeCapabilities capabilities() {
+        PlatformCapabilityProvider provider = platformContext instanceof PlatformCapabilityProvider
+                ? (PlatformCapabilityProvider) platformContext : null;
+        return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), builtInNames,
+                provider, getConfig().snapshot(), rcon.availability());
     }
 
     /**

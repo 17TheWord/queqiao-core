@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -25,6 +26,7 @@ public class ProtocolRouter {
 
     /** api 名 → Api 实例（含别名），构造后只读 */
     private final Map<String, Api<?, ?>> apis;
+    private final Map<String, String> routeNames;
 
     /**
      * 构造路由器
@@ -34,7 +36,14 @@ public class ProtocolRouter {
      */
     public ProtocolRouter(Logger logger, Collection<Api<?, ?>> apis) {
         this.logger = Objects.requireNonNull(logger, "logger");
-        this.apis = buildApiMap(apis);
+        Map<String, String> names = new LinkedHashMap<>();
+        this.apis = buildApiMap(apis, names);
+        this.routeNames = Collections.unmodifiableMap(names);
+    }
+
+    /** @return 注册名到主名的只读映射，包含主名自身及别名，不暴露 API 实例 */
+    public Map<String, String> registeredRouteNames() {
+        return routeNames;
     }
 
     /**
@@ -43,13 +52,16 @@ public class ProtocolRouter {
      * <p>名字重复时<b>快速失败</b>，而不是静默覆盖——后者会让"注册了两个同名的 api"
      * 这种装配错误一直潜伏到运行期才以"行为不符合预期"的形式暴露。
      */
-    private static Map<String, Api<?, ?>> buildApiMap(Collection<Api<?, ?>> apis) {
+    private static Map<String, Api<?, ?>> buildApiMap(Collection<Api<?, ?>> apis, Map<String, String> names) {
         Objects.requireNonNull(apis, "apis");
         Map<String, Api<?, ?>> mutable = new HashMap<>();
         for (Api<?, ?> api : apis) {
-            putUnique(mutable, api.name(), api);
+            String primary = api.name();
+            putUnique(mutable, primary, api);
+            names.put(primary, primary);
             for (String alias : api.aliases()) {
                 putUnique(mutable, alias, api);
+                names.put(alias, primary);
             }
         }
         return Collections.unmodifiableMap(mutable);

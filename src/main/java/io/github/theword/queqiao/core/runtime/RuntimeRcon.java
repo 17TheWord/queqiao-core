@@ -111,6 +111,20 @@ final class RuntimeRcon {
                 source.valueOf(ConfigKeys.Rcon.PASSWORD));
     }
 
+    /** 仅观察已应用的 RCON 状态。持有连接引用不保证远端能响应下次请求。 */
+    enum Availability {
+        DISABLED, DISCONNECTED, CONNECTED
+    }
+
+    Availability availability() {
+        RconState state = rconState;
+        if (!state.enabled()) {
+            return Availability.DISABLED;
+        }
+        RconClient client = state.client();
+        return client != null && client.isConnected() ? Availability.CONNECTED : Availability.DISCONNECTED;
+    }
+
     String execute(String command) throws RconException {
         // 只读一次快照：启用标志与客户端必须来自同一个状态，避免读到"新配置 + 旧客户端"
         RconState state = rconState;
