@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
 import io.github.theword.queqiao.core.config.ConfigKeys;
+import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
@@ -157,10 +158,37 @@ public final class QueQiaoRuntime {
 
     /** 仅供 Core 内读取，不执行请求、不发送事件，也不等待生命周期操作。 */
     RuntimeCapabilities capabilities() {
+        return capabilities(getConfig().snapshot());
+    }
+
+    private RuntimeCapabilities capabilities(ConfigSnapshot config) {
         PlatformCapabilityProvider provider = platformContext instanceof PlatformCapabilityProvider
                 ? (PlatformCapabilityProvider) platformContext : null;
         return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), builtInNames,
-                provider, getConfig().snapshot(), rcon.availability());
+                provider, config, rcon.availability());
+    }
+
+    /** 端点在 doStart 的最后一步启动，首个握手可能早于 RUNNING。 */
+    private boolean canAnnounce() {
+        RuntimeState phase = state.get();
+        return (phase == RuntimeState.STARTING || phase == RuntimeState.RUNNING)
+                && getConfig().get(ConfigKeys.ENABLE);
+    }
+
+    private String capabilityNotice() {
+        if (!canAnnounce()) {
+            return null;
+        }
+        ConfigSnapshot config = getConfig().snapshot();
+        RuntimeCapabilities snapshot = capabilities(config);
+        if (!snapshot.websocketEnabled) {
+            return null;
+        }
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot);
+        event.fillServerContext(config.valueOf(ConfigKeys.SERVER_NAME),
+                platformContext.getServerVersion(), platformContext.getServerType());
+        String json = gson.toJson(event);
+        return canAnnounce() ? json : null;
     }
 
     /**
@@ -676,7 +704,8 @@ public final class QueQiaoRuntime {
     }
 
     private void initWebsocketManager() {
-        websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, getConfig(), utils);
+        websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, getConfig(), utils,
+                this::capabilityNotice);
         websocketManager.setConnectionCloseListener(dynamicCommandService::onConnectionClosed);
         websocketManager.start();
     }

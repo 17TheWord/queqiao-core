@@ -3,6 +3,7 @@ package io.github.theword.queqiao.core.websocket;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
+import org.java_websocket.WebSocket;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.slf4j.Logger;
@@ -30,6 +31,8 @@ public class WsClient extends WebSocketClient {
     private final Logger logger;
     private final boolean enabled;
     private final HandleProtocolMessage handleProtocolMessage;
+    private final ConnectionAnnouncements announcements;
+    private volatile WebSocket openConnection;
 
     /** 连接关闭监听器（由 WebsocketManager 注入） */
     private volatile java.util.function.Consumer<String> connectionCloseListener;
@@ -100,7 +103,16 @@ public class WsClient extends WebSocketClient {
                     String accessToken,
                     boolean enabled,
                     RuntimeUtils utils) {
+        this(uri, logger, reconnectScheduler, reconnectPolicy, handleProtocolMessage, serverName, accessToken,
+                enabled, utils, null);
+    }
+
+    /** 由 Manager 绑定当前代投递器。每次重连使用新的底层 WebSocket。 */
+    public WsClient(URI uri, Logger logger, ScheduledExecutorService reconnectScheduler, ReconnectPolicy reconnectPolicy,
+                    HandleProtocolMessage handleProtocolMessage, String serverName, String accessToken,
+                    boolean enabled, RuntimeUtils utils, ConnectionAnnouncements announcements) {
         super(uri);
+        this.announcements = announcements;
         this.logger = logger;
         this.reconnectScheduler = reconnectScheduler;
         this.reconnectPolicy = reconnectPolicy;
@@ -126,18 +138,30 @@ public class WsClient extends WebSocketClient {
      */
     @Override
     public void onOpen(ServerHandshake serverHandshake) {
-        connectionId = "client:" + java.util.UUID.randomUUID();
+        WebSocket socket = getConnection();
         // stop 与重连可能竞争；已停止实例的迟到连接应关闭。
         if (this.stopped) {
             this.logger.warn(WebsocketConstantMessage.Client.STOPPED_DISCARD_CONNECTION, getURI());
             close();
             return;
         }
-        this.logger.info(WebsocketConstantMessage.Client.CONNECT_SUCCESSFUL, getURI());
+        if (announcements != null && !socket.isOpen()) {
+            return;
+        }
+        String owner = "client:" + java.util.UUID.randomUUID();
         synchronized (this.reconnectLock) {
+            if (announcements != null && (stopped || openConnection == socket)) {
+                return;
+            }
+            openConnection = socket;
+            connectionId = owner;
             this.reconnectGeneration++;
             cancelPendingReconnect();
             this.reconnectAttempts = 0;
+        }
+        this.logger.info(WebsocketConstantMessage.Client.CONNECT_SUCCESSFUL, getURI());
+        if (enabled && announcements != null) {
+            announcements.opened(socket, () -> !stopped && openConnection == socket && getConnection() == socket);
         }
     }
 
@@ -172,6 +196,11 @@ public class WsClient extends WebSocketClient {
      */
     @Override
     public void onClose(int code, String reason, boolean remote) {
+        if (announcements != null) {
+            WebSocket socket = getConnection();
+            openConnection = null;
+            announcements.closed(socket);
+        }
         this.logger.warn(WebsocketConstantMessage.Client.CLOSING_CONNECTION, getURI(), code, reason);
         java.util.function.Consumer<String> listener = this.connectionCloseListener;
         if (listener != null) {

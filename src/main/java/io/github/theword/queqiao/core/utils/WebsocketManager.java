@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.event.base.BaseEvent;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
+import io.github.theword.queqiao.core.websocket.ConnectionAnnouncements;
 import io.github.theword.queqiao.core.websocket.ReconnectPolicy;
 import io.github.theword.queqiao.core.websocket.WebSocketUrlNormalizer;
 import io.github.theword.queqiao.core.websocket.WsClient;
@@ -20,10 +21,14 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * WebSocket 生命周期管理器，独占共享重连调度器。Client 拥有重连任务与代次；底层连接由 Java-WebSocket 管理。仅永久 stop 销毁调度器，暂停和重启保留。
@@ -66,6 +71,11 @@ public class WebsocketManager {
 
     /** 共享重连调度器：本 Manager 独占持有，Client 只使用不销毁 */
     private final ScheduledThreadPoolExecutor reconnectScheduler;
+
+    // 隔离重连与声明。队列满时拒绝，不在握手线程执行。端点只持有创建时的投递器。
+    private final ThreadPoolExecutor noticeExecutor;
+    private final Supplier<String> capabilityNotice;
+    private ConnectionAnnouncements announcements;
 
     /** 是否已启动（保证 {@link #start()} 幂等） */
     private boolean started = false;
@@ -159,6 +169,12 @@ public class WebsocketManager {
                     HandleProtocolMessage handleProtocolMessage,
                     Config config,
                     RuntimeUtils utils) {
+        this(logger, gson, handleProtocolMessage, config, utils, null);
+    }
+
+    /** Runtime 可提供连接级能力通知。未提供时沿用旧的静默握手。 */
+    public WebsocketManager(Logger logger, Gson gson, HandleProtocolMessage handleProtocolMessage,
+                            Config config, RuntimeUtils utils, Supplier<String> capabilityNotice) {
         this.logger = logger;
         this.gson = gson;
         this.utils = Objects.requireNonNull(utils, "utils");
@@ -167,6 +183,24 @@ public class WebsocketManager {
         this.config = Objects.requireNonNull(config, "config");
         this.wsClientList = new ArrayList<>();
         this.reconnectScheduler = createReconnectScheduler();
+        this.capabilityNotice = capabilityNotice;
+        this.noticeExecutor = capabilityNotice == null ? null : new ThreadPoolExecutor(
+                0, 1, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128), runnable -> {
+                    Thread thread = new Thread(runnable, "QueQiao-WebSocket-Capabilities");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        this.announcements = newAnnouncements();
+    }
+
+    private ConnectionAnnouncements newAnnouncements() {
+        return noticeExecutor == null ? null : new ConnectionAnnouncements(noticeExecutor, capabilityNotice, logger);
+    }
+
+    private void invalidateAnnouncements() {
+        if (announcements != null) {
+            announcements.invalidate();
+        }
     }
 
     /**
@@ -256,7 +290,8 @@ public class WebsocketManager {
                     this.config.get(ConfigKeys.SERVER_NAME),
                     this.config.get(ConfigKeys.ACCESS_TOKEN),
                     this.config.get(ConfigKeys.ENABLE),
-                    this.utils
+                    this.utils,
+                    announcements
             );
             wsClient.setConnectionCloseListener(this::notifyConnectionClosed);
             // 先纳入管理列表：保证 connect() 同步抛异常时该实例仍能被回收，Manager 始终拥有 Client 生命周期
@@ -342,7 +377,8 @@ public class WebsocketManager {
                 this.config.get(ConfigKeys.SERVER_NAME),
                 this.config.get(ConfigKeys.ACCESS_TOKEN),
                 this.config.get(ConfigKeys.ENABLE),
-                this::onServerFailure
+                this::onServerFailure,
+                announcements
         );
         wsServer = server;
         server.setConnectionCloseListener(this::notifyConnectionClosed);
@@ -466,17 +502,26 @@ public class WebsocketManager {
     public StopResult stopWithResult(int code, String reason) {
         synchronized (lifecycleLock) {
             List<String> messages = new ArrayList<>();
-            if (destroyed && wsServer == null && wsClientList.isEmpty() && reconnectScheduler.isShutdown()) {
+            if (destroyed && wsServer == null && wsClientList.isEmpty() && reconnectScheduler.isShutdown()
+                    && (noticeExecutor == null || noticeExecutor.isShutdown())) {
                 utils.debugLog("WebsocketManager 已销毁，忽略重复停止");
                 return new StopResult(true, messages);
             }
             destroyed = true;
             started = false;
+            invalidateAnnouncements();
             handleProtocolMessage.closeDispatch();
             beginDeferConnectionCloseNotifications();
             try {
                 // 永久关闭时隔离各端点故障，暂停和重载仍沿用原有异常路径。
                 Throwable failure = null;
+                if (noticeExecutor != null) {
+                    try {
+                        noticeExecutor.shutdownNow();
+                    } catch (RuntimeException | Error e) {
+                        failure = collectFailure(failure, e);
+                    }
+                }
                 Iterator<WsClient> clients = wsClientList.iterator();
                 while (clients.hasNext()) {
                     WsClient client = clients.next();
@@ -565,6 +610,7 @@ public class WebsocketManager {
                 utils.debugLog("WebsocketManager 已销毁，忽略暂停请求");
                 return messages;
             }
+            invalidateAnnouncements();
             // 先关闭分发门控，再停止连接：门控关闭后到达的报文不再进入协议处理
             handleProtocolMessage.closeDispatch();
             beginDeferConnectionCloseNotifications();
@@ -594,6 +640,8 @@ public class WebsocketManager {
                 return messages;
             }
             this.config = Objects.requireNonNull(newConfig, "newConfig");
+            invalidateAnnouncements();
+            announcements = newAnnouncements();
             // 恢复分发：暂停时关闭的门控在这里重新开放
             handleProtocolMessage.openDispatch();
             beginDeferConnectionCloseNotifications();
