@@ -5,7 +5,6 @@ import io.github.theword.queqiao.core.config.io.ConfigFileState;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.Config;
-import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
 import io.github.theword.queqiao.core.config.io.ConfigLoadResult;
 import io.github.theword.queqiao.core.config.io.ConfigLoader;
@@ -30,7 +29,6 @@ import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
-import io.github.theword.queqiao.core.rcon.RconClient;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
 import io.github.theword.queqiao.core.utils.WebsocketManager;
@@ -88,6 +86,9 @@ public final class QueQiaoRuntime {
     /** 动态命令服务：管理动态命令注册、平台同步与持久化。 */
     private final DynamicCommandService dynamicCommandService;
 
+    /** Runtime 独占的 RCON 状态与连接管理。 */
+    private final RuntimeRcon rcon;
+
     // 随生命周期变化的字段；volatile 仅保证单字段可见性。
 
     /** 配置 Schema（整个 Runtime 只有一份） */
@@ -110,47 +111,8 @@ public final class QueQiaoRuntime {
 
     private volatile WebsocketManager websocketManager;
 
-    /**
-     * 保护 {@link #rconState} 快照的发布与读取
-     *
-     * <p>只承载"读快照 / 换快照"这类瞬时操作：建立连接、关闭连接等网络与 Socket 操作
-     * 一律在锁外执行，避免关闭旧客户端时被在途命令拖住。
-     */
-    private final Object rconLifecycleLock = new Object();
-
-    private volatile RconState rconState = RconState.DISABLED;
-
     /** 关闭过程中观察到的失败或未确认停止结果；空列表不代表所有资源均已释放。 */
     private volatile List<String> shutdownFailures = Collections.emptyList();
-
-    /** 不可变 RCON 状态快照。启用标志与客户端引用一起发布，避免读取混合状态。 */
-    private static final class RconState {
-
-        /** 未启用（也是关闭后的终态） */
-        private static final RconState DISABLED = new RconState(false, null);
-
-        private final boolean enabled;
-        private final RconClient client;
-
-        private RconState(boolean enabled, RconClient client) {
-            this.enabled = enabled;
-            this.client = client;
-        }
-
-        private boolean enabled() {
-            return enabled;
-        }
-
-        /**
-         * @return 当前生效的客户端；{@code null} 表示"已启用但暂无可用连接"
-         */
-        private RconClient client() {
-            return client;
-        }
-    }
-
-    /** RCON 切换代次，受 rconLifecycleLock 保护；锁外建连完成后仅在代次未变时发布。 */
-    private int rconGeneration;
 
     private volatile JsonElement messagePrefixJsonElement;
 
@@ -161,6 +123,7 @@ public final class QueQiaoRuntime {
             Collection<? extends QueQiaoExtension> extensions
     ) {
         this.logger = logger;
+        this.rcon = new RuntimeRcon(() -> this.logger);
         this.gson = GsonUtils.getGson();
         this.platformContext = platformContext;
         // 为本 Runtime 创建 Registry 与 Config。
@@ -589,7 +552,7 @@ public final class QueQiaoRuntime {
 
                 loadConfig();
                 // 先切换 RCON，再更新其它组件；中止旧连接也有助于释放在途协议回调。
-                if (!switchRconClient(config.snapshot())) {
+                if (!rcon.apply(config.snapshot())) {
                     logger.info("Rcon 已根据新配置禁用并关闭连接");
                 }
                 messagePrefixJsonElement = initMessagePrefixJsonObject(config.get(ConfigKeys.MESSAGE_PREFIX));
@@ -691,31 +654,14 @@ public final class QueQiaoRuntime {
             }
         }
 
-        RconClient client = null;
         try {
-            synchronized (rconLifecycleLock) {
-                client = rconState.client();
-                rconState = RconState.DISABLED;
-                // 递增代次：任何仍在进行的切换都不得再把客户端发布回来
-                rconGeneration++;
+            if (!rcon.stop()) {
+                String detail = "连接未确认释放（abort 失败，连接引用仍被保留）";
+                failures.add("RconClient: " + detail);
+                logger.error("关闭资源失败：RconClient - {}", detail);
             }
         } catch (RuntimeException | Error e) {
-            recordShutdownFailure(failures, "RconClient(引用摘除)", e);
-        }
-        if (client != null) {
-            try {
-                // 关闭在锁外执行：stop() 只关闭 Socket、不等待在途命令，
-                // 但仍不应把 Socket 操作放进保护引用的临界区。
-                client.stop();
-                // stop 未抛异常不代表释放成功；isConnected 表示仍持有引用。
-                if (client.isConnected()) {
-                    String detail = "连接未确认释放（abort 失败，连接引用仍被保留）";
-                    failures.add("RconClient: " + detail);
-                    logger.error("关闭资源失败：RconClient - {}", detail);
-                }
-            } catch (RuntimeException | Error e) {
-                recordShutdownFailure(failures, "RconClient", e);
-            }
+            recordShutdownFailure(failures, "RconClient", e);
         }
 
         // 翻译服务归属平台，Runtime 仅停用。
@@ -777,76 +723,13 @@ public final class QueQiaoRuntime {
 
     /** 根据配置初始化 RCON。网络建连在状态锁外进行；IO/认证失败时保持未连接，不阻止其他功能启动。 */
     private void initRconClient() {
-        if (!switchRconClient(config.snapshot())) {
+        if (!rcon.apply(config.snapshot())) {
             logger.info("Rcon 未启用，跳过 Rcon 客户端初始化");
         }
     }
 
-    /**
-     * 锁内发布新启用标志及空客户端、递增代次；锁外停止旧客户端并建立新连接；仅代次仍有效时发布。切换期间新的状态读取返回 DISABLED 或 DISCONNECTED，失败不回退旧客户端。
-     *
-     * @param snapshot 本次切换使用的配置快照
-     * @return true 表示配置启用了 RCON（已尝试发布新客户端）；false 表示已禁用
-     */
-    private boolean switchRconClient(ConfigSnapshot snapshot) {
-        boolean enabled = snapshot.valueOf(ConfigKeys.Rcon.ENABLE);
-
-        RconClient previous;
-        int generation;
-        synchronized (rconLifecycleLock) {
-            previous = rconState.client();
-            // 发布新的启用标志与空客户端引用。
-            rconState = enabled ? new RconState(true, null) : RconState.DISABLED;
-            generation = ++rconGeneration;
-        }
-
-        if (previous != null) {
-            // 锁外停止：不等待在途命令，也不会把 Socket 操作放进临界区
-            previous.stop();
-        }
-
-        if (!enabled) {
-            return false;
-        }
-
-        RconClient replacement = createRconClient(snapshot);
-        // 锁外建连：IO / 认证失败只记录日志，客户端保持未连接；非受检异常向上抛出
-        replacement.connect();
-
-        boolean published;
-        synchronized (rconLifecycleLock) {
-            published = generation == rconGeneration;
-            if (published) {
-                // 一次性发布完整状态：启用标志与客户端同时生效
-                rconState = new RconState(true, replacement);
-            }
-        }
-        if (!published) {
-            // 期间已进入关闭流程或发起了新的切换：丢弃这个迟到的客户端
-            replacement.stop();
-        }
-        return true;
-    }
-
-    private RconClient createRconClient(ConfigSnapshot source) {
-        return new RconClient(
-                logger,
-                source.valueOf(ConfigKeys.Rcon.HOST),
-                source.valueOf(ConfigKeys.Rcon.PORT),
-                source.valueOf(ConfigKeys.Rcon.PASSWORD));
-    }
-
     public String sendRconCommand(String command) throws RconException {
-        // 只读一次快照：启用标志与客户端必须来自同一个状态，避免读到"新配置 + 旧客户端"
-        RconState state = rconState;
-        if (!state.enabled()) {
-            throw RconException.disabled();
-        }
-        RconClient client = state.client();
-        if (client == null) {
-            throw RconException.disconnected();
-        }
-        return client.sendCommand(command);
+        return rcon.execute(command);
     }
 
     public JsonElement initMessagePrefixJsonObject(String messagePrefixText) {

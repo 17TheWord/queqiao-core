@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.config.Config;
+import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.support.FakeRconServer;
@@ -242,6 +244,40 @@ class QueQiaoRuntimeRconReloadTest {
             } finally {
                 executor.shutdownNow();
             }
+        }
+    }
+
+    @Test
+    @DisplayName("RCON 组件停止后，迟到的建连结果不能重新发布")
+    void lateConnectionCannotPublishAfterStop() throws Exception {
+        RuntimeRcon rcon = new RuntimeRcon(() -> LOGGER);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (FakeRconServer server = new FakeRconServer("late", true, false)) {
+            Config config = PlatformStubs.defaultConfig();
+            config.set(ConfigKeys.Rcon.ENABLE, true);
+            config.set(ConfigKeys.Rcon.HOST, "127.0.0.1");
+            config.set(ConfigKeys.Rcon.PORT, server.getPort());
+            config.set(ConfigKeys.Rcon.PASSWORD, RCON_PASSWORD);
+
+            try {
+                Future<Boolean> connecting = executor.submit(() -> rcon.apply(config.snapshot()));
+                assertTrue(server.awaitAuthenticationStarted(), "应已进入锁外认证");
+
+                Future<Boolean> stopping = executor.submit(rcon::stop);
+                assertTrue(stopping.get(2, TimeUnit.SECONDS), "停止不能等待尚未发布的客户端");
+
+                server.releaseAuthentication();
+                assertTrue(connecting.get(10, TimeUnit.SECONDS));
+                assertTrue(server.awaitClosedConnections(1), "迟到客户端应已被关闭");
+                RconException failure = assertThrows(RconException.class, () -> rcon.execute("late"));
+                assertEquals(RconException.Kind.DISABLED, failure.getKind());
+                assertEquals(0, server.getCommandCount());
+            } finally {
+                server.releaseAuthentication();
+                rcon.stop();
+            }
+        } finally {
+            executor.shutdownNow();
         }
     }
 

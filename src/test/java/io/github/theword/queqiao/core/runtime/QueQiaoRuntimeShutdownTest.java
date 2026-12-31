@@ -185,13 +185,13 @@ class QueQiaoRuntimeShutdownTest {
     // 辅助
 
     private static void setRconState(QueQiaoRuntime runtime, RconClient client) throws Exception {
-        Class<?> stateClass = Class.forName(QueQiaoRuntime.class.getName() + "$RconState");
+        Class<?> stateClass = Class.forName(RuntimeRcon.class.getName() + "$RconState");
         Constructor<?> constructor = stateClass.getDeclaredConstructor(boolean.class, RconClient.class);
         constructor.setAccessible(true);
         Object state = constructor.newInstance(true, client);
-        Field field = QueQiaoRuntime.class.getDeclaredField("rconState");
+        Field field = QueQiaoRuntime.class.getDeclaredField("rcon");
         field.setAccessible(true);
-        field.set(runtime, state);
+        setField(field.get(runtime), "rconState", state);
     }
 
     private static WebsocketManager newManager() {
