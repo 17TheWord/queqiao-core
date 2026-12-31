@@ -45,7 +45,24 @@
 - `player_command` 是平台命令输入监听事件，不能作为授权或执行成功凭证。Forge/NeoForge 的 Brigadier 路径保留 reader 原文；旧服分词型 API 可能重组空白。NoneBot Minecraft Adapter 现有 `PlayerCommandEvent` 已接收 `raw_message`、`command`，新增动态命令的类型化接口留待后续适配器工作。
 - 动态命令使用小写名称、ASCII WORD、可带引号的 STRING、末项 GREEDY_STRING。候选值只用于补全。旧平台根命令权限保持原有约束。分词型平台未闭合的跨分词引号参数无法安全替换时不提供补全。
 - 8/8、27/27 指兼容性矩阵中每个目标按工作流执行的检查通过，其中只有指定平台执行对应真实服 E2E。未在每个目标测试故障注入、真实玩家客户端或权限插件组合。Paper 持久化探针与 Fabric 的主线程等待模型不同，代理、Vanilla 以及较老的平台仍需按路线图扩展相应验证。
-- JDWP 在明确的真实提交边界提供故障注入，RCON 重复采样观测执行结果。采样不能证明其他时间点没有瞬时投影变化。持久化失败回滚已经验过，跨真实服务器重启恢复及更多平台的完整命令生命周期仍可补充。
+- JDWP 在明确的真实提交边界提供故障注入，RCON 重复采样观测执行结果。采样不能证明其他时间点没有瞬时投影变化。持久化失败回滚与 Paper 26.1.1 的真实重启恢复已经验过，更多平台的完整命令生命周期仍可补充。
+
+### 后续本地真实服验证（2026-12-31）
+
+在独立临时目录使用 Paper 26.1.1（build 29，Java 25）完成两次真实启动、两次正常停服。
+插件从最终本体候选 `10d92b211f97c32c5a959fc4a7c7b56ccfcce355` 的测试分支
+[GitHub Actions 制品](https://github.com/17TheWord/QueQiao/actions/runs/52872143134) 取得，
+使用 Core `b7e131a818f00f2105450f093d1b8125e24a18a9`。
+下载插件主 JAR SHA-256 为 `1ab1e19f7dc80d85c5e3ca40aa33d1f9f6c318b003879000d930e609afd52567`。
+[可重复执行的探针](https://github.com/17TheWord/QueQiao/blob/689dde4b861ddb02df26bd959fe313be3e7cf13d/tests/e2e/paper-lifecycle-local.py)
+运行退出码为 0，全部检查通过。
+
+- Paper 实际响应 `get_status`、`get_world_list`（包含 world）及 `get_player_list`（空服）。
+- 两个 WebSocket 连接同时注册时，其他连接更新或注销归属命令均返回 409，相同 origin 的另一个连接也不能取得原归属。RCON 验证原命令仍能实际执行。
+- 跨连接更新 session 和 persistent 定义允许且成功。原连接断开只清理它自己的 connection 定义，其他连接和共享生命周期的命令仍可执行。另一个连接随后能注册同名命令并获得独立归属。
+- 正常停服后以同一测试数据目录启动新 Paper 进程，connection 与 session 命令不可执行（注销返回 404），persistent 命令从磁盘恢复且实际可执行。再次注销持久化命令，确认命令失效且存储文件为空。
+
+该结果补齐了 Paper 26.1.1 的真实跨进程恢复和多连接归属验证。Spigot、Velocity、Folia 等其他目标仍需各自的运行证据；本探针未使用实际玩家客户端，不覆盖这些目标的运行权限插件组合。
 
 ### 发布前
 
