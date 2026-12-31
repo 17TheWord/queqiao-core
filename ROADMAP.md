@@ -2,43 +2,56 @@
 
 **当前目标是让本体追上 Core 0.8.1，再用 0.8.2 修复跨平台验证暴露的问题。** 0.8.2–0.8.9 是计划窗口，后半段可按实测结果调序或合并。完成末尾的验收清单后再决定是否发布 0.9.0。
 
-这份文档由 Core 与本体共同维护。每次更新记录 Core 标签、本体提交、实际验证过的目标和未通过项。下文的「已接入」只表示源码存在调用路径。构建目录、工作流配置、发版记录、真实服务器验证分别记录，不能相互替代。本次为静态盘点，未运行构建或游戏服。
+这份文档由 Core 与本体共同维护。每次更新记录 Core 标签、本体提交、实际验证过的目标和未通过项。下文的「已接入」只表示源码存在调用路径。构建目录、工作流配置、发版记录、真实服务器验证分别记录，不能相互替代。下方原始盘点保留为历史基线，后续实际构建与游戏服结果记入候选验收记录。
 
 ## 0.8.2 候选验收记录
 
-2026-12-30，已完成两条本体线的候选接入。开发分支均未合并，正式版尚未发布。
-下方原始静态盘点保留为历史基线；本节记录之后的实现及验证进度。
+2026-12-31，Core 与两条本体线的最新候选工作流全部通过。候选分支已推送，等待作者决定合并及发布。
+下方原始静态盘点保留为历史基线，本节记录之后的实现与实际验证。
 
-| 仓库 | 候选提交 / 分支 | 证据 |
+| 仓库 | 最终候选提交 / 分支 | 当前候选证据 |
 | --- | --- | --- |
-| Core | [e85aeeb1](https://github.com/17TheWord/queqiao-core/tree/e85aeeb1cab43962491836f075e0b43d693f3c1c) | [候选 CI](https://github.com/17TheWord/queqiao-core/actions/runs/52756895984) 通过 |
-| 26 线 | [3078f39](https://github.com/17TheWord/QueQiao/tree/3078f39e2f80b94342f62f141d46dff4511cb334) | [当前工作流](https://github.com/17TheWord/QueQiao/actions/runs/52762459732) 验证中 |
-| 旧线 | [dc62591](https://github.com/17TheWord/QueQiao/tree/dc625918b4e9a0877ff09a49f22fa90c9b05c738) | [当前工作流](https://github.com/17TheWord/QueQiao/actions/runs/52762748498) 验证中 |
-| 文档 | [docs/core-0.8.2-candidate](https://github.com/17TheWord/queqiao-docs/tree/docs/core-0.8.2-candidate) | 新增动态命令 API、错误码、参数及权限限制，并补充命令输入事件说明 |
+| Core | [b7e131a8](https://github.com/17TheWord/queqiao-core/tree/b7e131a818f00f2105450f093d1b8125e24a18a9) | [候选 CI](https://github.com/17TheWord/queqiao-core/actions/runs/52866732539) check、compile、Javadoc、候选 Maven Local 制品全部通过 |
+| 26 线 | [10d92b2](https://github.com/17TheWord/QueQiao/tree/10d92b211f97c32c5a959fc4a7c7b56ccfcce355) | [最终兼容性与 E2E](https://github.com/17TheWord/QueQiao/actions/runs/52866803318) 8/8 目标通过 |
+| 旧线 | [38ead76](https://github.com/17TheWord/QueQiao/tree/38ead7650fda46dc711870bad35f0145358cc9bd) | [最终兼容性与 E2E](https://github.com/17TheWord/QueQiao/actions/runs/52866807183) 27/27 目标通过 |
+| 文档 | [docs/core-0.8.2-candidate](https://github.com/17TheWord/queqiao-docs/tree/docs/core-0.8.2-candidate) | 动态命令协议、错误码、参数、权限与原始命令事件说明；相对链接检查通过，站点构建待发布阶段验证 |
 
-两条本体均使用 `0.8.2-candidate-e85aeeb1cab43962491836f075e0b43d693f3c1c`，
-工作流在构建 Core 前检查完整 SHA，并打印制品 JAR 校验值。
-26 线当前运行的制品及 Spigot 下载后的主 JAR SHA-256 均为
-`506aa5ea0b7d86fba75cea6f2e2138b243c7e2c22a0fb1ccce4844d38d9488b4`。
-该值只对应本次制品，不能替代另一次构建的校验。
+两条本体都固定使用 `0.8.2-candidate-b7e131a818f00f2105450f093d1b8125e24a18a9`，
+在构建候选 Core 时检查完整提交，并打印 JAR 校验值。26 线 Fabric 26.1 与旧线 Fabric 1.21.11
+实际下载的主 JAR SHA-256 均为
+`ff505a4110f54de582228f0125401cd300a8fbe5dde0ee6479e2ade24027c78c`。
+这一值只对应当前制品，正式版本需重新核对。
 
-### 已有证据与待验证范围
+### 修复及验证结果
 
-- Core 测试覆盖连接所有权、平台部分应用失败后的回滚、持久化失败、重试代次、停止过程中在途同步失效。
-  `DynamicCommandArgumentsTest` 验证引号、转义、WORD、STRING、GREEDY_STRING 与分词补全。
-- [26 线上一轮生产代码候选](https://github.com/17TheWord/QueQiao/actions/runs/52759098083) 的 7 个通过目标包括 Fabric 26.1、26.3 与 Paper 26.3 真实服探针、NeoForge 26.1 命令事件验证。Forge 26.1 因 Mavenizer 下载超时失败，未进入源码编译，重跑后被新的候选工作流取代。
-- [旧线上一轮生产代码候选](https://github.com/17TheWord/QueQiao/actions/runs/52759189723) 27/27 构建及选定运行检查通过，Forge 1.20.1、NeoForge 1.21.1 命令原文检查通过，Fabric 1.21.11 真实服故障探针通过。
-  当前两条新提交只修改测试与工作流，新增持久化写盘故障真实服测试。旧线还新增 GTNH 和 Cleanroom 的引号补全及根命令 OP 权限探针。等待对应新工作流完成后更新结果。
-- 持久化故障通过在一次性回环测试服的存储文件路径创建非空目录注入。失败注册应不可执行，失败注销应恢复旧定义，再验证正常写盘。真实服 RCON 采样可以观察执行状态和恢复，但不能证明采样之间没有瞬时投影变更。
-- 平台部分应用失败、Runtime 停止期间正在等待同步以及过期提交的确定性边界，目前有 Core 级注入测试；没有可靠的真服边界注入前，保留该限制。
-- `player_command` 仍是平台命令输入监听事件，不能作为授权或执行成功凭证。Forge/NeoForge 的 Brigadier 路径保留 reader 原文；旧服分词型 API 可能重组空白。
-- 动态命令使用小写名称、ASCII WORD、可带引号的 STRING、末项 GREEDY_STRING。旧平台根命令权限保持原有约束。分词型平台未闭合的跨分词引号参数无法安全替换时不提供补全。
+| 场景 | 运行证据 |
+| --- | --- |
+| Core 权限归属、部分应用回滚、延迟重试及关闭锁约束 | [Core CI](https://github.com/17TheWord/queqiao-core/actions/runs/52866732539)；新增停止后断线回调不能等待在途注册锁的确定性断言 |
+| Fabric 注册、注销与断连同步超时，WORD/STRING/字面量解析 | [Fabric 26.1、26.3](https://github.com/17TheWord/QueQiao/actions/runs/52866803318)，[Fabric 1.21.11](https://github.com/17TheWord/QueQiao/actions/runs/52866807183) |
+| 持久化注册、注销写盘失败及正常重试 | Fabric 26.1、26.3、1.21.11 和 Paper 26.3 真实服 |
+| 平台部分应用失败后自动恢复 | Fabric 26.1、1.21.11 真服 JDWP 在已有节点被移除且首个替换节点已经插入后，令第二次 Brigadier 插入失败，检查两个旧命令恢复及失败命令不可执行 |
+| Runtime 关闭时存在在途提交 | Fabric 26.1、1.21.11 真服 JDWP 在提交入口调用 Runtime 关闭，确认 STOPPED、无报告的资源关闭失败，RCON 验证旧节点与在途节点不可执行 |
+| GTNH、Cleanroom 引号补全和 OP 权限 | 1.7.10 FML 登录、1.12.2 登录、非 OP 不补全、OP 引号开始与引号结束后补全、未闭合多词及 deop 验证通过 |
+| Forge/NeoForge 原始输入 | Forge 26.1 的实际 E2E 35/35；NeoForge 26.1、Forge 1.20.1、NeoForge 1.21.1 的命令事件 E2E 通过 |
+
+本轮真实故障验证发现并修复了三项缺陷，均已进入最终候选：
+
+1. Brigadier 部分插入失败时可能遗漏节点归属，导致后台恢复把已插入节点误判为静态命令。两条线的 Fabric、Forge、NeoForge 将记录写入提前到每个节点的实际插入前。[修复前真实服失败](https://github.com/17TheWord/QueQiao/actions/runs/52863458927)，[修复后定向通过](https://github.com/17TheWord/QueQiao/actions/runs/52863947121)。
+2. Runtime 关闭时，补发断线回调可能等待动态命令服务锁，而持有服务锁的 WebSocket 工作线程又等待平台提交锁。停止后的回调在获取服务锁前直接返回，同时保留锁内状态复查。[旧版真实服线程栈](https://github.com/17TheWord/QueQiao/actions/runs/52866190111) 显示两个线程互锁，最终旧线及 26 线真实关闭探针均通过。
+3. GTNH 根命令 OP 权限在直接请求动态补全时未充分执行。GTNH、Cleanroom 补全入口显式检查原有根权限。[修复前 GTNH 实测失败](https://github.com/17TheWord/QueQiao/actions/runs/52864492278)，[定向 GTNH 通过](https://github.com/17TheWord/QueQiao/actions/runs/52866190111)。最终旧线两端均通过。测试客户端使用 GTNH 自身广播的 FML 模组列表，不改变游戏服生产协议或权限。
+
+### 合同与仍需记录的限制
+
+- `player_command` 是平台命令输入监听事件，不能作为授权或执行成功凭证。Forge/NeoForge 的 Brigadier 路径保留 reader 原文；旧服分词型 API 可能重组空白。NoneBot Minecraft Adapter 现有 `PlayerCommandEvent` 已接收 `raw_message`、`command`，新增动态命令的类型化接口留待后续适配器工作。
+- 动态命令使用小写名称、ASCII WORD、可带引号的 STRING、末项 GREEDY_STRING。候选值只用于补全。旧平台根命令权限保持原有约束。分词型平台未闭合的跨分词引号参数无法安全替换时不提供补全。
+- 8/8、27/27 指兼容性矩阵中每个目标按工作流执行的检查通过，其中只有指定平台执行对应真实服 E2E。未在每个目标测试故障注入、真实玩家客户端或权限插件组合。Paper 持久化探针与 Fabric 的主线程等待模型不同，代理、Vanilla 以及较老的平台仍需按路线图扩展相应验证。
+- JDWP 在明确的真实提交边界提供故障注入，RCON 重复采样观测执行结果。采样不能证明其他时间点没有瞬时投影变化。持久化失败回滚已经验过，跨真实服务器重启恢复及更多平台的完整命令生命周期仍可补充。
 
 ### 发布前
 
-- [ ] 等待当前 26 线、旧线的候选工作流，明确实际运行目标与失败原因，单独处理 Forge 26.1 依赖可用性。
-- [ ] 确认真服持久化回滚与旧服客户端权限、补全探针结果，保留尚未验证的平台边界。
-- [ ] 由作者确认正式发布。Core 发布后本体换用正式版本再进行兼容性回归，并合并对应文档。此处候选制品不能当作正式版发布证据。
+- [x] 更新 Core、两个本体候选与协议文档，固定候选 SHA。
+- [x] 两条线最终兼容性矩阵及所选真实服 E2E 通过，关键 P0 故障复现、修复与回归有日志。
+- [ ] 作者确认发布。Core 发布后本体切换为正式版本依赖并再执行兼容性回归，发布对应本体及文档。
 
 ## 1. 当前基线
 
