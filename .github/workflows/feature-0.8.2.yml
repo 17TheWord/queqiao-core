@@ -2,7 +2,12 @@ name: Core 0.8.2 feature check
 
 on:
   push:
-    branches: [feature/core-0.8.2, feature/core-0.8.2-integration, feature/runtime-rcon-extraction, feature/runtime-config-extraction]
+    branches:
+      - feature/core-0.8.2
+      - feature/core-0.8.2-integration
+      - feature/runtime-rcon-extraction
+      - feature/runtime-config-extraction
+      - feature/core-0.8.3-internal-capabilities
   workflow_dispatch:
 
 permissions:
