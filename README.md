@@ -80,7 +80,46 @@ Core 内部按最终注册表收集操作信息。被裁剪的路由不出现，
 内置 `get_status` 和 `send_rcon_command` 由 Core 实现。配置关闭的命令为 `DISABLED`，保留独立的支持信息。
 RCON 已配置启用但未持有已发布的连接时为 `TEMPORARILY_UNAVAILABLE`。
 `SUPPORTED` 表示已知支持，不能保证下一次调用成功。WebSocket 总开关单独记录。
-快照仅供 Core 内部使用，不改变协议、鉴权、命令执行或事件投递。
+
+### 连接级能力通知
+
+Runtime 在 WebSocket 总开关开启时，为每条新连接异步单播一次 `ServerCapabilitiesEvent`。
+正向在 `WsServer.validateHandshake` 通过后提交，反向使用带 `x-self-name`、`x-client-origin` 及可选
+`Authorization` 的升级请求，在 `WsClient.onOpen` 才提交。升级被拒绝时不发送。
+Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再检查凭据，Core 无法判断后续鉴权结果。
+需要此保证的反向对端应在升级前校验，接入时须单独确认。
+
+下面用裁剪过的路由和假设的平台声明举例，具体支持状态由运行中的实例决定。
+
+```json
+{
+  "event_name": "ServerCapabilitiesEvent",
+  "post_type": "notice",
+  "sub_type": "server_capabilities",
+  "timestamp": 1798761600,
+  "server_name": "TestServer",
+  "server_type": "spigot",
+  "server_version": "1.20.1",
+  "schema_version": 1,
+  "apis": [
+    {"name": "broadcast", "aliases": ["send_msg"], "support": "supported", "state": "supported"},
+    {"name": "get_world_list", "aliases": [], "support": "unsupported", "state": "unsupported"},
+    {"name": "send_title", "aliases": [], "support": "unknown", "state": "unknown"},
+    {"name": "send_command", "aliases": [], "support": "unknown", "state": "disabled"},
+    {"name": "send_rcon_command", "aliases": [], "support": "supported", "state": "temporarily_unavailable"}
+  ]
+}
+```
+
+- 沿用 `BaseNoticeEvent` 的七个字段，`timestamp` 单位为秒。平台元数据按原上下文填充，未知值可为 `null`。
+- 新增必填整数 `schema_version` 和数组 `apis`。版本 1 只标识此通知的结构，与软件版本无关。
+  每项的 `name`、`aliases`、`support` 和 `state` 均必填。每个注册主名出现一次，别名无重复，无别名或无路由时使用空数组。顺序无语义。
+- `support` 取 `supported`、`unsupported` 或 `unknown`。通常 `state` 与它一致，配置关闭时为 `disabled`，
+  启用 RCON 但没有已发布连接时为 `temporarily_unavailable`。未注册的 API 不列出。声明不授予权限，不保证调用结果。
+- v1 后续可增加可选字段，接收方应忽略未知字段与未知事件，未知状态按未知处理。遇到不兼容结构需换版本，
+  未识别版本或未收到通知时沿用原有调用流程。通知无需应答，不保证是第一帧，按 `echo` 关联响应。
+- 同一物理连接至多尝试一次，失败或队列满时跳过，重连时重新采集。暂停、重载或关闭使旧任务失效，
+  已交给发送队列的帧无法撤回。此通知不持续跟踪配置和 RCON 变化。
 
 ### 平台适配：实现一次命令调用的上下文
 
