@@ -23,6 +23,7 @@
 
 ### 兼容性
 
+- `ConfigValidationException` 的包路径调整为 `io.github.theword.queqiao.core.exception.config`，直接引用该类型的 Java 项目需更新 import。
 - [动态命令](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/api/v2/dynamic-command.md)路径区分大小写，中文或含空格的参数请使用带引号的 `STRING` 或末位 `GREEDY_STRING`。
 - 旧平台仍可使用原同步接口，防止延迟提交和失效命令执行需[适配新重载](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/development/standard-dev/commands.md)。
 
