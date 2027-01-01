@@ -293,6 +293,39 @@ class QueQiaoRuntimeRconReloadTest {
     }
 
     @Test
+    @DisplayName("两次启用都在认证时，先完成的旧连接不能占用新切换的空位")
+    void earlierConnectionCannotPublishWhileNewerOneIsPending() throws Exception {
+        RuntimeRcon rcon = new RuntimeRcon(() -> LOGGER);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (FakeRconServer first = new FakeRconServer("old", true, false);
+             FakeRconServer second = new FakeRconServer("new", true, false)) {
+            Config config = PlatformStubs.defaultConfig();
+            config.set(ConfigKeys.Rcon.ENABLE, true);
+            config.set(ConfigKeys.Rcon.HOST, "127.0.0.1");
+            config.set(ConfigKeys.Rcon.PASSWORD, RCON_PASSWORD);
+            config.set(ConfigKeys.Rcon.PORT, first.getPort());
+            Future<Boolean> older = executor.submit(() -> rcon.apply(config.snapshot()));
+            assertTrue(first.awaitAuthenticationStarted());
+
+            config.set(ConfigKeys.Rcon.PORT, second.getPort());
+            Future<Boolean> newer = executor.submit(() -> rcon.apply(config.snapshot()));
+            assertTrue(second.awaitAuthenticationStarted());
+
+            first.releaseAuthentication();
+            assertTrue(older.get(10, TimeUnit.SECONDS));
+            assertTrue(first.awaitClosedConnections(1));
+            assertEquals(RuntimeRcon.Availability.DISCONNECTED, rcon.availability());
+
+            second.releaseAuthentication();
+            assertTrue(newer.get(10, TimeUnit.SECONDS));
+            assertEquals("new", rcon.execute("list"));
+        } finally {
+            rcon.stop();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     @DisplayName("RCON 切换窗口内并发命令只看到完整状态，不会打到旧 Host")
     void concurrentCommandsDuringSwitchSeeConsistentState() throws Exception {
         try (FakeRconServer oldServer = new FakeRconServer("127.0.0.1", "from-old", false, false);
