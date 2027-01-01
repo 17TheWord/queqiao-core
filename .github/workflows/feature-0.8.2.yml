@@ -9,6 +9,7 @@ on:
       - feature/runtime-config-extraction
       - feature/core-0.8.3-internal-capabilities
       - feature/core-0.8.3-capability-event
+      - feature/core-0.8.3-capability-schema
   workflow_dispatch:
 
 permissions:
