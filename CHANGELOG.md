@@ -12,29 +12,18 @@
 
 ### 新增
 
-- WebSocket 每次成功建立连接后，向该连接发送 `server_capabilities` 声明，列出已注册 API、别名、平台支持情况及运行状态。
-- 能力声明分别提供构建时的 `core_version` 和平台可选提供的 `queqiao_version`；不支持、关闭、暂不可用和未知均可区分，声明不替代实际 API 的权限检查及响应。
-- 新增 `PlatformCapabilityProvider` 和 `QueQiaoVersionProvider` 可选平台接口，以及供对接端验证能力声明的 JSON Schema。
+- WebSocket 新连接可收到 [`server_capabilities`](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/events/v2/notice/server-capabilities.md)，了解已注册 API、别名、支持情况、当前状态及 Core 和鹊桥版本。
+- 平台可声明 API 支持情况和鹊桥版本，随包提供通知的 JSON Schema。
 
 ### 修复
 
-- 动态命令注册、注销失败后恢复原注册表，并在后台自动同步最新完整快照，不再依赖下一次 API 请求触发恢复。
-- 连接断开后，立即使该连接持有的命令定义失效；平台同步失败时退避重试，不恢复已断开的归属。
-- 动态命令的重试归属 Runtime 生命周期；停服时取消重试、使旧提交失效并清理平台命令表，保留持久化文件。
-- 请求失败后不再同步等待一次额外的回滚提交，保留原平台操作超时边界。
-- 重载、断线及停服时清理旧 WebSocket 连接的能力声明任务，避免延迟任务发送到新连接。
-- 改善 Runtime 配置重载和 RCON 连接关闭时的资源清理及失败恢复。
+- 动态命令注册或注销失败后恢复原定义并在后台重试同步。断线时连接所属命令立即失效，停服时清理平台命令并保留持久化文件。
+- 改善配置重载失败后的恢复和 RCON 连接清理。
 
-### 平台适配
+### 兼容性
 
-- 新增兼容重载 `syncDynamicCommands(List, BooleanSupplier, Predicate)`，分别检查本次同步是否仍可提交、
-  以及所绑定的定义在实际执行时是否仍有效。旧平台仍可覆盖原有方法；完整的迟到提交和执行
-  防护需要适配器实现新重载。现有 `register_command` / `unregister_command` 响应码不变。
-- `player_command` 仍是原有的命令监听事件，不新增执行成功事件；不能把它作为权限和执行结果的凭证。
-- 动态命令采用 Brigadier 参数契约：小写命令路径区分大小写，WORD 和未加引号的 STRING 使用
-  ASCII 字母、数字及 `_.+-`，中文和空格使用带引号的 STRING 或末位 GREEDY_STRING。
-  静态补全候选表示参数值，STRING 按需加引号；仅提供拆分参数数组的平台无法恢复原始空白或
-  多词未闭合引号的替换范围。Core 提供 `DynamicCommandArguments` 供平台复用校验和补全。
+- [动态命令](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/api/v2/dynamic-command.md)路径区分大小写，中文或含空格的参数请使用带引号的 `STRING` 或末位 `GREEDY_STRING`。
+- 旧平台仍可使用原同步接口，防止延迟提交和失效命令执行需[适配新重载](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/development/standard-dev/commands.md)。
 
 ## [0.8.1] - 2026-12-28
 
