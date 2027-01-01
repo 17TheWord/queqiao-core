@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 
 import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -57,6 +58,11 @@ public class HandleProtocolMessage {
         this.protocolRouter = new ProtocolRouter(logger, apis);
     }
 
+    /** @return 分发所用的注册名到主名的只读映射，包含别名 */
+    public Map<String, String> registeredRouteNames() {
+        return protocolRouter.registeredRouteNames();
+    }
+
     /** 消息来源枚举 */
     private enum MessageSource {
         HTTP, WEBSOCKET;
@@ -84,7 +90,7 @@ public class HandleProtocolMessage {
     }
 
     /**
-     * 计算连接归属标识。本版本服务端使用远端 host:port，客户端使用目标 URI（重连复用）；它不是独立的握手 ID。
+     * 计算连接归属标识。服务端使用远端 host:port，出站客户端每次握手使用独立标识。
      *
      * @param webSocket WebSocket 实例，允许为 null
      * @return 连接标识；webSocket 为 null 时返回 null
@@ -94,7 +100,7 @@ public class HandleProtocolMessage {
             return null;
         }
         if (webSocket instanceof WsClient) {
-            return "client:" + ((WsClient) webSocket).getURI();
+            return ((WsClient) webSocket).getConnectionId();
         }
         if (webSocket.getRemoteSocketAddress() != null) {
             return "server:" + webSocket.getRemoteSocketAddress().getHostString()

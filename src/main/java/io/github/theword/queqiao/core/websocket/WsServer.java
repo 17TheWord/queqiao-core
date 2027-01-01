@@ -47,6 +47,8 @@ public class WsServer extends WebSocketServer {
     private final boolean enabled;
     private final HandleProtocolMessage handleProtocolMessage;
     private final Consumer<WsServer> serverFailureHandler;
+    private final ConnectionAnnouncements announcements;
+    private volatile boolean stopping;
 
     /** 连接关闭监听器（由 WebsocketManager 注入） */
     private volatile Consumer<String> connectionCloseListener;
@@ -98,7 +100,15 @@ public class WsServer extends WebSocketServer {
             String accessToken,
             boolean enabled,
             Consumer<WsServer> serverFailureHandler) {
+        this(address, logger, handleProtocolMessage, serverName, accessToken, enabled, serverFailureHandler, null);
+    }
+
+    /** 由 Manager 为当前端点绑定投递器，旧构造方法不主动发送通知。 */
+    public WsServer(InetSocketAddress address, Logger logger, HandleProtocolMessage handleProtocolMessage,
+                    String serverName, String accessToken, boolean enabled, Consumer<WsServer> serverFailureHandler,
+                    ConnectionAnnouncements announcements) {
         super(address);
+        this.announcements = announcements;
         super.setReuseAddr(true);
         this.logger = logger;
         this.hostName = address.getHostName();
@@ -254,6 +264,10 @@ public class WsServer extends WebSocketServer {
         } catch (RuntimeException e) {
             this.logger.error("处理连接握手时发生未预期异常，已主动关闭该连接。来自：{}", getClientAddress(webSocket), e);
             closeQuietly(webSocket, CLOSE_CODE_INTERNAL_ERROR, "Internal server error during handshake");
+            return;
+        }
+        if (enabled && announcements != null) {
+            announcements.opened(webSocket, () -> !stopping);
         }
     }
 
@@ -375,6 +389,9 @@ public class WsServer extends WebSocketServer {
      */
     @Override
     public void onClose(WebSocket webSocket, int code, String reason, boolean remote) {
+        if (announcements != null) {
+            announcements.closed(webSocket);
+        }
         String closeReason = remote ? WebsocketConstantMessage.Server.CLIENT_DISCONNECTED : WebsocketConstantMessage.Server.CLIENT_HAD_BEEN_DISCONNECTED;
         this.logger.info(closeReason, getClientAddress(webSocket));
         Consumer<String> listener = this.connectionCloseListener;
@@ -494,6 +511,7 @@ public class WsServer extends WebSocketServer {
             // 防回归：timeout 为 0 会让 WebSocketServer#stop 无限等待 selector 线程
             throw new IllegalArgumentException("timeoutMillis 必须大于 0，实际 " + timeoutMillis);
         }
+        stopping = true;
         try {
             stop(timeoutMillis, reason);
         } catch (InterruptedException e) {

@@ -1,7 +1,6 @@
 package io.github.theword.queqiao.core.config;
 
-import io.github.theword.queqiao.core.config.codec.ConfigCodec;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;

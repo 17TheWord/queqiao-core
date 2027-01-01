@@ -1,12 +1,10 @@
 package io.github.theword.queqiao.core.runtime;
 
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import io.github.theword.queqiao.core.support.PlatformStubs;
-import io.github.theword.queqiao.core.response.PrivateMessageResponse;
-import com.google.gson.JsonElement;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +17,6 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

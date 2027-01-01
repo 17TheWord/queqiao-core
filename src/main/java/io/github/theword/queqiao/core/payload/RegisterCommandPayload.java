@@ -5,7 +5,7 @@ import com.google.gson.annotations.SerializedName;
 /**
  * register_command 的注册负载，包含命令树、展示/权限元数据和生命周期。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public class RegisterCommandPayload extends CommandNodePayload {
 

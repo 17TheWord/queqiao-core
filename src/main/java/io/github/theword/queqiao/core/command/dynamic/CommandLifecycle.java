@@ -5,7 +5,7 @@ import java.util.Locale;
 /**
  * 动态命令的清理时机：CONNECTION 绑定连接（默认），SESSION 随 Runtime 存活，PERSISTENT 跨重启保留。命令业务由对接端处理。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public enum CommandLifecycle {
 

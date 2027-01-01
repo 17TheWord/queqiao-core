@@ -14,7 +14,7 @@ import java.util.Locale;
 /**
  * 在注册协议负载与动态命令定义之间转换并校验结构，持久化共用该格式。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandPayloadMapper {
 

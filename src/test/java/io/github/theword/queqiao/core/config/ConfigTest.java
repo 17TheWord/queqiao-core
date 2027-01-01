@@ -4,7 +4,7 @@ import io.github.theword.queqiao.core.config.codec.BooleanCodec;
 import io.github.theword.queqiao.core.config.codec.IntegerCodec;
 import io.github.theword.queqiao.core.config.codec.ListCodec;
 import io.github.theword.queqiao.core.config.codec.StringCodec;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.validation.ConfigValidators;

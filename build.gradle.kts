@@ -9,7 +9,18 @@ plugins {
 }
 
 group = providers.gradleProperty("projectGroup").get()
-version = providers.gradleProperty("projectVersion").get()
+val coreProjectVersion = providers.gradleProperty("projectVersion").get()
+version = coreProjectVersion
+
+tasks.processResources {
+    // 同一工作区从默认版本切换到候选版本时，必须重新生成这个资源。
+    val versionProperties = mapOf("coreVersion" to coreProjectVersion)
+    inputs.properties(versionProperties)
+    filteringCharset = "UTF-8"
+    filesMatching("META-INF/io.github.17theword.queqiao/core/version.txt") {
+        expand(versionProperties)
+    }
+}
 
 java {
     sourceCompatibility = JavaVersion.VERSION_1_8
@@ -42,6 +53,10 @@ dependencies {
 
     testImplementation("org.slf4j:slf4j-simple:${property("slf4jSimpleVersion")}")
     testImplementation("org.junit.jupiter:junit-jupiter-api:${property("junitJupiterApiVersion")}")
+    // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
+    testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
+        exclude(group = "org.slf4j", module = "slf4j-api")
+    }
 
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${property("junitJupiterApiVersion")}")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:${property("junitJupiterPlatformLauncherVersion")}")
@@ -49,6 +64,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    systemProperty("queqiao.test.projectVersion", coreProjectVersion)
 
     // 测试工作目录隔离，避免读写项目根目录的配置。
     val testWorkDir = layout.buildDirectory.dir("test-workdir").get().asFile
@@ -89,7 +105,7 @@ mavenPublishing {
     coordinates(
         groupId = providers.gradleProperty("projectGroup").get(),
         artifactId = providers.gradleProperty("artifactId").get(),
-        version = providers.gradleProperty("projectVersion").get()
+        version = coreProjectVersion
     )
     publishToMavenCentral()
 

@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.config.Config;
+import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.support.FakeRconServer;
@@ -110,6 +112,8 @@ class QueQiaoRuntimeRconReloadTest {
 
             assertEquals(RuntimeState.RUNNING, created.getState(), "RCON 连不上不应导致启动失败");
             assertTrue(isPortAccepting(webSocketPort), "WebSocket 仍应正常监听");
+            assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
+                    created.capabilities().routes.get("send_rcon_command").state);
 
             RconException failure = assertThrows(RconException.class, () -> created.sendRconCommand("list"));
             assertEquals(RconException.Kind.DISCONNECTED, failure.getKind());
@@ -227,6 +231,9 @@ class QueQiaoRuntimeRconReloadTest {
                 assertTrue(newServer.awaitAuthenticationStarted(), "重载应已开始连接新 RCON");
 
                 // 切换窗口：旧客户端已被摘除并停止，新客户端尚未发布
+                RuntimeCapabilities switching = created.capabilities();
+                assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
+                        switching.routes.get("send_rcon_command").state);
                 RconException failure = assertThrows(
                         RconException.class, () -> created.sendRconCommand("during-switch"));
                 assertEquals(
@@ -238,10 +245,50 @@ class QueQiaoRuntimeRconReloadTest {
                 newServer.releaseAuthentication();
                 reloading.get(10, TimeUnit.SECONDS);
 
+                assertEquals(RuntimeCapabilities.State.SUPPORTED,
+                        created.capabilities().routes.get("send_rcon_command").state);
+                assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
+                        switching.routes.get("send_rcon_command").state);
+                assertEquals(0, newServer.getCommandCount(), "能力查询不得发送探测命令");
                 assertEquals("from-new", created.sendRconCommand("after-switch"), "切换完成后应使用新客户端");
             } finally {
                 executor.shutdownNow();
             }
+        }
+    }
+
+    @Test
+    @DisplayName("RCON 组件停止后，迟到的建连结果不能重新发布")
+    void lateConnectionCannotPublishAfterStop() throws Exception {
+        RuntimeRcon rcon = new RuntimeRcon(() -> LOGGER);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (FakeRconServer server = new FakeRconServer("late", true, false)) {
+            Config config = PlatformStubs.defaultConfig();
+            config.set(ConfigKeys.Rcon.ENABLE, true);
+            config.set(ConfigKeys.Rcon.HOST, "127.0.0.1");
+            config.set(ConfigKeys.Rcon.PORT, server.getPort());
+            config.set(ConfigKeys.Rcon.PASSWORD, RCON_PASSWORD);
+
+            try {
+                Future<Boolean> connecting = executor.submit(() -> rcon.apply(config.snapshot()));
+                assertTrue(server.awaitAuthenticationStarted(), "应已进入锁外认证");
+
+                Future<Boolean> stopping = executor.submit(rcon::stop);
+                assertTrue(stopping.get(2, TimeUnit.SECONDS), "停止不能等待尚未发布的客户端");
+
+                server.releaseAuthentication();
+                assertTrue(connecting.get(10, TimeUnit.SECONDS));
+                assertTrue(server.awaitClosedConnections(1), "迟到客户端应已被关闭");
+                assertEquals(RuntimeRcon.Availability.DISABLED, rcon.availability());
+                RconException failure = assertThrows(RconException.class, () -> rcon.execute("late"));
+                assertEquals(RconException.Kind.DISABLED, failure.getKind());
+                assertEquals(0, server.getCommandCount());
+            } finally {
+                server.releaseAuthentication();
+                rcon.stop();
+            }
+        } finally {
+            executor.shutdownNow();
         }
     }
 
@@ -395,6 +442,8 @@ class QueQiaoRuntimeRconReloadTest {
 
             RconException failure = assertThrows(RconException.class, () -> created.sendRconCommand("list"));
             assertEquals(RconException.Kind.DISABLED, failure.getKind());
+            assertEquals(RuntimeCapabilities.State.DISABLED,
+                    created.capabilities().routes.get("send_rcon_command").state);
             assertTrue(rcon.awaitClosedConnections(1), "禁用 RCON 后旧连接必须被中止");
         }
     }

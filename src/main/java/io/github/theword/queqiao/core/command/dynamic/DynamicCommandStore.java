@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * 读写 custom-commands.json 中的持久化命令。跳过非法单条定义；写入复用 ConfigStore 的临时文件替换策略（不支持原子替换时降级）。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandStore {
 

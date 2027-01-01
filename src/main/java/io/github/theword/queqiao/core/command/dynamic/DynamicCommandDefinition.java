@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 挂在 /queqiao 下的完整动态命令定义，包含命令树、展示/权限元数据和生命周期。最多 4 层（含根）、32 个节点；命令业务由对接端处理。
  *
- * @since 0.9.0
+ * @since 0.8.1
  */
 public final class DynamicCommandDefinition {
 

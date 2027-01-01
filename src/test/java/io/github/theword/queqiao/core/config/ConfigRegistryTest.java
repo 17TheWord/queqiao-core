@@ -2,7 +2,7 @@ package io.github.theword.queqiao.core.config;
 
 import io.github.theword.queqiao.core.config.codec.BooleanCodec;
 import io.github.theword.queqiao.core.config.codec.IntegerCodec;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.schema.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

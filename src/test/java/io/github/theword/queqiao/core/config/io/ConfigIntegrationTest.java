@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.config.io;
 
 import io.github.theword.queqiao.core.config.ConfigKeys;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.Config;
 import org.junit.jupiter.api.DisplayName;

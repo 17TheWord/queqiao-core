@@ -8,6 +8,25 @@
 
 ---
 
+## [Unreleased]
+
+### 新增
+
+- WebSocket 新连接可收到 [`server_capabilities`](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/events/v2/notice/server-capabilities.md)，了解已注册 API、别名、支持情况、当前状态及 Core 和鹊桥版本。
+- 所有 V2 事件均在根级提供可空的 `core_version` 和 `queqiao_version`，旧对接端可忽略这两个字段。
+- 平台可声明 API 支持情况和鹊桥版本，随包提供通知的 JSON Schema。
+
+### 修复
+
+- 动态命令注册或注销失败后恢复原定义并在后台重试同步。断线时连接所属命令立即失效，停服时清理平台命令并保留持久化文件。
+- 改善配置重载失败后的恢复和 RCON 连接清理。
+
+### 兼容性
+
+- `ConfigValidationException` 的包路径调整为 `io.github.theword.queqiao.core.exception.config`，直接引用该类型的 Java 项目需更新 import。
+- [动态命令](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/api/v2/dynamic-command.md)路径区分大小写，中文或含空格的参数请使用带引号的 `STRING` 或末位 `GREEDY_STRING`。
+- 旧平台仍可使用原同步接口，防止延迟提交和失效命令执行需[适配新重载](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/development/standard-dev/commands.md)。
+
 ## [0.8.1] - 2026-12-28
 
 ### 新增

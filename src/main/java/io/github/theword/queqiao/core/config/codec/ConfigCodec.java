@@ -1,6 +1,6 @@
 package io.github.theword.queqiao.core.config.codec;
 
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 
 /**
  * 配置值的解析、写出和复制契约。Codec 实例可跨配置项共享，实现须无状态。

@@ -1,4 +1,4 @@
-package io.github.theword.queqiao.core.config.exception;
+package io.github.theword.queqiao.core.exception.config;
 
 /**
  * 显式识别的配置类型或取值错误。非法值拒绝加载；缺失字段才使用默认值。未预期异常不应伪装为配置错误。

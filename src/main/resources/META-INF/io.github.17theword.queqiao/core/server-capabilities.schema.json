@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ServerCapabilitiesEvent",
+  "description": "连接级能力通知。按实际字段读取，允许增加可选字段。软件版本仅用于标识来源。",
+  "type": "object",
+  "required": [
+    "event_name", "post_type", "sub_type", "timestamp",
+    "server_name", "server_version", "server_type", "apis"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "event_name": { "const": "ServerCapabilitiesEvent" },
+    "post_type": { "const": "notice" },
+    "sub_type": { "const": "server_capabilities" },
+    "timestamp": { "type": "integer", "description": "Unix 时间戳，单位为秒。" },
+    "server_name": { "type": ["string", "null"] },
+    "server_type": { "type": ["string", "null"] },
+    "server_version": { "type": ["string", "null"], "description": "平台报告的服务端版本。" },
+    "core_version": {
+      "type": ["string", "null"],
+      "pattern": "\\S",
+      "description": "Core 构建时的 projectVersion，保留候选版本后缀。缺失或 null 表示未知。"
+    },
+    "queqiao_version": {
+      "type": ["string", "null"],
+      "pattern": "\\S",
+      "description": "平台提供的鹊桥本体版本。缺失或 null 表示未知。"
+    },
+    "apis": {
+      "type": "array",
+      "description": "实际注册的 API。每个主名只出现一次，别名与主名共享支持情况和状态。",
+      "items": {
+        "type": "object",
+        "required": ["name", "aliases", "support", "state"],
+        "additionalProperties": true,
+        "properties": {
+          "name": { "type": "string", "pattern": "\\S" },
+          "aliases": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "\\S" }
+          },
+          "support": { "enum": ["supported", "unsupported", "unknown"] },
+          "state": {
+            "enum": ["supported", "unsupported", "unknown", "disabled", "temporarily_unavailable"]
+          }
+        }
+      }
+    }
+  }
+}

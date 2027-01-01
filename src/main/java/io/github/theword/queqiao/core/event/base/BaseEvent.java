@@ -3,7 +3,7 @@ package io.github.theword.queqiao.core.event.base;
 import com.google.gson.annotations.SerializedName;
 
 /**
- * 所有事件的基类；服务器名、版本和类型由发布方在序列化前填充。
+ * 所有事件的基类。发布方在序列化前填充服务器上下文和软件版本。
  *
  * @since 0.6.11
  */
@@ -48,6 +48,14 @@ public class BaseEvent {
     @SerializedName("server_type")
     private String serverType;
 
+    /** Core 构建版本，未知时为 null。 */
+    @SerializedName("core_version")
+    private String coreVersion;
+
+    /** 宿主提供的鹊桥插件或模组版本，未知时为 null。 */
+    @SerializedName("queqiao_version")
+    private String queQiaoVersion;
+
     /**
      * 构造函数
      *
@@ -62,7 +70,7 @@ public class BaseEvent {
     }
 
     /**
-     * 填充服务器上下文。Runtime.sendEvent 会自动调用；直接序列化未填充的事件时这些字段为 null。
+     * 仅填充服务器上下文。直接序列化未填充的事件时这些字段为 null。
      *
      * @param serverName    服务器名
      * @param serverVersion 服务器版本号
@@ -72,6 +80,14 @@ public class BaseEvent {
         this.serverName = serverName;
         this.serverVersion = serverVersion;
         this.serverType = serverType;
+    }
+
+    /** Runtime 发布事件前同时填充服务器上下文和两个可空的软件版本。 */
+    public void fillServerContext(String serverName, String serverVersion, String serverType,
+                                  String coreVersion, String queQiaoVersion) {
+        fillServerContext(serverName, serverVersion, serverType);
+        this.coreVersion = coreVersion;
+        this.queQiaoVersion = queQiaoVersion;
     }
 
     public String getEventName() {
@@ -100,5 +116,13 @@ public class BaseEvent {
 
     public String getServerType() {
         return serverType;
+    }
+
+    public String getCoreVersion() {
+        return coreVersion;
+    }
+
+    public String getQueQiaoVersion() {
+        return queQiaoVersion;
     }
 }

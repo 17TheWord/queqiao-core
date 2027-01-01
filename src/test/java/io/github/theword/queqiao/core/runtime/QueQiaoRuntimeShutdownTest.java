@@ -20,12 +20,14 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 注入关闭失败，验证继续清理其他组件、失败可见性及 STOPPED 语义。 */
@@ -182,16 +184,38 @@ class QueQiaoRuntimeShutdownTest {
         }
     }
 
+    @Test
+    void independentStopFailuresAreRetainedInOrderAcrossRepeatedShutdown() throws Exception {
+        try (RuntimeConfigFixture fixture = new RuntimeConfigFixture(RuntimeConfigFixture.yaml(
+                false, 18101, false, "127.0.0.1", 25575, RCON_PASSWORD))) {
+            runtime = QueQiaoRuntime.start(PLATFORM_CONTEXT);
+            runtime.getWebsocketManager().stop(1000, "handover");
+            setField(runtime, "websocketManager", new ThrowingManager());
+            setRconState(runtime, RconTestConnections.clientWithFailingAbort(
+                    LOGGER, "127.0.0.1", 25575, RCON_PASSWORD));
+
+            runtime.shutdown();
+            List<String> failures = runtime.getShutdownFailures();
+            assertEquals(2, failures.size(), failures.toString());
+            assertTrue(failures.get(0).contains("WebsocketManager"));
+            assertTrue(failures.get(1).contains("RconClient"));
+            assertThrows(UnsupportedOperationException.class, failures::clear);
+            runtime.shutdown();
+            assertSame(failures, runtime.getShutdownFailures());
+            assertEquals(RuntimeState.STOPPED, runtime.getState());
+        }
+    }
+
     // 辅助
 
     private static void setRconState(QueQiaoRuntime runtime, RconClient client) throws Exception {
-        Class<?> stateClass = Class.forName(QueQiaoRuntime.class.getName() + "$RconState");
+        Class<?> stateClass = Class.forName(RuntimeRcon.class.getName() + "$RconState");
         Constructor<?> constructor = stateClass.getDeclaredConstructor(boolean.class, RconClient.class);
         constructor.setAccessible(true);
         Object state = constructor.newInstance(true, client);
-        Field field = QueQiaoRuntime.class.getDeclaredField("rconState");
+        Field field = QueQiaoRuntime.class.getDeclaredField("rcon");
         field.setAccessible(true);
-        field.set(runtime, state);
+        setField(field.get(runtime), "rconState", state);
     }
 
     private static WebsocketManager newManager() {
