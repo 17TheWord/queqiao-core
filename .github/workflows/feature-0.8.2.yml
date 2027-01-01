@@ -29,5 +29,26 @@ jobs:
         run: ./gradlew check --console=plain
       - name: Run compile
         run: ./gradlew compileJava --console=plain
-      - name: Generate Javadoc and candidate artifact
-        run: ./gradlew javadoc publishToMavenLocal -PprojectVersion=0.8.2-candidate-${GITHUB_SHA} -PsigningRequired=false --console=plain
+      - name: Generate Javadoc and verify candidate resources
+        env:
+          CANDIDATE_VERSION: 0.8.2-candidate-${{ github.sha }}
+        run: |
+          ./gradlew javadoc publishToMavenLocal "-PprojectVersion=$CANDIDATE_VERSION" -PsigningRequired=false --console=plain
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ["CANDIDATE_VERSION"]
+          artifact = Path.home() / ".m2/repository/io/github/17theword/queqiao/core" / version / f"core-{version}.jar"
+          root = "META-INF/io.github.17theword.queqiao/core/"
+          with ZipFile(artifact) as jar:
+              for name in ("version.txt", "server-capabilities-v1.schema.json"):
+                  if jar.namelist().count(root + name) != 1:
+                      raise SystemExit(f"Missing or duplicate resource: {name}")
+              if jar.read(root + "version.txt").decode("utf-8").strip() != version:
+                  raise SystemExit("Core resource does not match candidate projectVersion")
+              schema = root + "server-capabilities-v1.schema.json"
+              if jar.read(schema) != (Path("src/main/resources") / schema).read_bytes():
+                  raise SystemExit("Packaged capability schema differs from source")
+          PY
