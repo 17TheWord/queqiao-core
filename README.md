@@ -89,7 +89,7 @@ Runtime 在 WebSocket 总开关开启时，为每条新连接异步单播一次 
 Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再检查凭据，Core 无法判断后续鉴权结果。
 需要此保证的反向对端应在升级前校验，接入时须单独确认。
 
-[ServerCapabilitiesEvent v1 的 JSON Schema](src/main/resources/META-INF/io.github.17theword.queqiao/core/server-capabilities-v1.schema.json)
+[ServerCapabilitiesEvent 的 JSON Schema](src/main/resources/META-INF/io.github.17theword.queqiao/core/server-capabilities.schema.json)
 使用 JSON Schema Draft 2020-12，也随 Core JAR 分发。下面用裁剪过的路由、示例候选版本和未提供本体版本的平台举例。
 
 ```json
@@ -101,7 +101,6 @@ Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再
   "server_name": "TestServer",
   "server_type": "spigot",
   "server_version": "1.20.1",
-  "schema_version": 1,
   "core_version": "0.8.2-candidate-0123456789abcdef0123456789abcdef01234567",
   "queqiao_version": null,
   "apis": [
@@ -114,11 +113,10 @@ Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再
 }
 ```
 
-- v1 必填项为 `BaseNoticeEvent` 的七个字段、整数 `schema_version` 和数组 `apis`。`timestamp` 单位为秒。
+- 必填项为 `BaseNoticeEvent` 的七个字段和数组 `apis`。`timestamp` 单位为秒。
   `server_name`、`server_type`、`server_version` 未知时可为 `null`。`server_version` 始终表示服务端版本。
-- `schema_version` 由事件合同维护，只有不兼容变更才递增。软件发布、候选构建及增加可选字段均保持 `1`。
-- `core_version` 和 `queqiao_version` 是可选的非空字符串，未知时本实现输出 `null`。旧 v1 事件可缺少任一字段，
-  接收方应将缺失与 `null` 同等处理。三个软件版本各自独立，不互相回填。
+- `core_version` 和 `queqiao_version` 是可选的非空字符串，未知时本实现输出 `null`。接收方应将缺失与 `null` 同等处理。
+  三个软件版本各自独立，不互相回填。接收方按实际字段和 `apis` 判断能力，无需根据版本号选择解析方式。
 - `core_version` 取自构建 Core 的 Gradle `projectVersion`，保留候选 SHA 等后缀。
   本体合并打包时请保留 `META-INF/io.github.17theword.queqiao/core/version.txt`，资源缺失或不可读时为未知，不读取外层 JAR Manifest。
 - 平台上下文可独立实现 `QueQiaoVersionProvider.getQueQiaoVersion()`，返回当前鹊桥插件或模组版本。
@@ -128,7 +126,7 @@ Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再
 - `support` 取 `supported`、`unsupported` 或 `unknown`。通常 `state` 与它一致，配置关闭时为 `disabled`，
   启用 RCON 但没有已发布连接时为 `temporarily_unavailable`。未注册的 API 不列出。声明不授予权限，不保证调用结果。
 - 事件和 API 条目均允许新增可选字段，接收方应忽略未知字段与未知事件。Schema 校验生产者的枚举值，接收方遇到未知状态按未知处理。
-  未识别版本或未收到通知时沿用原有调用流程。通知无需应答，不保证是第一帧，按 `echo` 关联响应。
+  未收到通知时沿用原有调用流程。通知无需应答，不保证是第一帧，按 `echo` 关联响应。
 - 同一物理连接至多尝试一次，失败或队列满时跳过，重连时重新采集。暂停、重载或关闭使旧任务失效，
   已交给发送队列的帧无法撤回。此通知不持续跟踪配置和 RCON 变化。
 

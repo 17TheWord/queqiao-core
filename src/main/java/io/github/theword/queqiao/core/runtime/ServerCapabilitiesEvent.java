@@ -13,9 +13,6 @@ import java.util.Map;
 /** 连接级通知。只投影协议允许的字段，不直接序列化 Runtime 或平台对象。 */
 final class ServerCapabilitiesEvent extends BaseNoticeEvent {
 
-    // 由协议合同维护。仅不兼容变更递增，软件发布或新增可选字段保持原值。
-    @SerializedName("schema_version")
-    private final int schemaVersion = 1;
     @SerializedName("core_version")
     private final String coreVersion = CoreVersion.VALUE;
     @SerializedName("queqiao_version")

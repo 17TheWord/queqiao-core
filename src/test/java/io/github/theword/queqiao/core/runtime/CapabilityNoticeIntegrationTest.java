@@ -233,7 +233,7 @@ class CapabilityNoticeIntegrationTest {
         assertEquals("TestServer", event.get("server_name").getAsString());
         assertEquals("spigot", event.get("server_type").getAsString());
         assertEquals("1.20.1", event.get("server_version").getAsString());
-        assertEquals(1, event.get("schema_version").getAsInt());
+        assertFalse(event.has("schema_version"));
         assertEquals(System.getProperty("queqiao.test.projectVersion"), event.get("core_version").getAsString());
         assertEquals("test-plugin-2.0", event.get("queqiao_version").getAsString());
         assertFalse(text.contains("fixture-key"));

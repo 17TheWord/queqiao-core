@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ServerCapabilitiesEvent v1",
-  "description": "连接级能力通知。v1 允许增加可选字段，只有不兼容的合同变更才递增 schema_version。",
+  "title": "ServerCapabilitiesEvent",
+  "description": "连接级能力通知。按实际字段读取，允许增加可选字段。软件版本仅用于标识来源。",
   "type": "object",
   "required": [
     "event_name", "post_type", "sub_type", "timestamp",
-    "server_name", "server_version", "server_type", "schema_version", "apis"
+    "server_name", "server_version", "server_type", "apis"
   ],
   "additionalProperties": true,
   "properties": {
@@ -16,11 +16,6 @@
     "server_name": { "type": ["string", "null"] },
     "server_type": { "type": ["string", "null"] },
     "server_version": { "type": ["string", "null"], "description": "平台报告的服务端版本。" },
-    "schema_version": {
-      "type": "integer",
-      "const": 1,
-      "description": "由事件合同维护，与软件版本独立。"
-    },
     "core_version": {
       "type": ["string", "null"],
       "pattern": "\\S",

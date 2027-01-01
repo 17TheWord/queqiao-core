@@ -27,7 +27,7 @@ class ServerCapabilitiesSchemaTest {
 
     @BeforeAll
     static void loadSchema() throws IOException {
-        String path = "/META-INF/io.github.17theword.queqiao/core/server-capabilities-v1.schema.json";
+        String path = "/META-INF/io.github.17theword.queqiao/core/server-capabilities.schema.json";
         try (InputStream input = ServerCapabilitiesSchemaTest.class.getResourceAsStream(path)) {
             assertNotNull(input);
             schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012).getSchema(input);
@@ -70,16 +70,16 @@ class ServerCapabilitiesSchemaTest {
             valid(unknown);
             assertTrue(unknown.get("queqiao_version").isNull());
             assertEquals(supplied.get("core_version"), unknown.get("core_version"));
-            assertEquals(1, unknown.get("schema_version").intValue());
         }
     }
 
     @Test
-    void validatesWireJsonAndKeepsEveryOriginalFieldRequired() throws IOException {
+    void validatesWireJsonAndRequiresOnlyTheEnvelopeAndApis() throws IOException {
         ObjectNode actual = notice();
+        assertFalse(actual.has("schema_version"));
         valid(actual);
         for (String field : Arrays.asList("event_name", "post_type", "sub_type", "timestamp",
-                "server_name", "server_type", "server_version", "schema_version", "apis")) {
+                "server_name", "server_type", "server_version", "apis")) {
             ObjectNode copy = actual.deepCopy();
             copy.remove(field);
             invalid(copy);
@@ -92,8 +92,6 @@ class ServerCapabilitiesSchemaTest {
         invalid(actual.deepCopy().put("event_name", "OtherEvent"));
         invalid(actual.deepCopy().put("post_type", "message"));
         invalid(actual.deepCopy().put("sub_type", "other"));
-        invalid(actual.deepCopy().put("schema_version", 2));
-        invalid(actual.deepCopy().put("schema_version", "1"));
         invalid(actual.deepCopy().put("timestamp", "now"));
         invalid(actual.deepCopy().putNull("apis"));
         actual.putArray("apis");
@@ -101,7 +99,7 @@ class ServerCapabilitiesSchemaTest {
     }
 
     @Test
-    void permitsLegacyAndExtendedV1ButChecksKnownVersionTypes() throws IOException {
+    void permitsExtraFieldsButChecksOptionalSoftwareVersionTypes() throws IOException {
         ObjectNode event = notice();
         event.remove("core_version");
         event.remove("queqiao_version");

@@ -43,12 +43,12 @@ jobs:
           artifact = Path.home() / ".m2/repository/io/github/17theword/queqiao/core" / version / f"core-{version}.jar"
           root = "META-INF/io.github.17theword.queqiao/core/"
           with ZipFile(artifact) as jar:
-              for name in ("version.txt", "server-capabilities-v1.schema.json"):
+              for name in ("version.txt", "server-capabilities.schema.json"):
                   if jar.namelist().count(root + name) != 1:
                       raise SystemExit(f"Missing or duplicate resource: {name}")
               if jar.read(root + "version.txt").decode("utf-8").strip() != version:
                   raise SystemExit("Core resource does not match candidate projectVersion")
-              schema = root + "server-capabilities-v1.schema.json"
+              schema = root + "server-capabilities.schema.json"
               if jar.read(schema) != (Path("src/main/resources") / schema).read_bytes():
                   raise SystemExit("Packaged capability schema differs from source")
           PY
