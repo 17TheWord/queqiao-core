@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
@@ -55,8 +56,9 @@ class ServerCapabilitiesSchemaTest {
         assertTrue(errors.isEmpty(), errors::toString);
     }
 
-    private static void invalid(ObjectNode event) {
-        assertFalse(schema.validate(event).isEmpty(), event::toString);
+    private static void invalid(String sample, ObjectNode event) {
+        assertFalse(schema.validate(event).isEmpty(),
+                () -> "Schema 未拒绝非法样本 [" + sample + "] " + event);
     }
 
     @Test
@@ -82,18 +84,18 @@ class ServerCapabilitiesSchemaTest {
                 "server_name", "server_type", "server_version", "apis")) {
             ObjectNode copy = actual.deepCopy();
             copy.remove(field);
-            invalid(copy);
+            invalid("缺少 " + field, copy);
         }
         for (String field : Arrays.asList("name", "aliases", "support", "state")) {
             ObjectNode copy = actual.deepCopy();
             firstApi(copy).remove(field);
-            invalid(copy);
+            invalid("缺少 apis[0]." + field, copy);
         }
-        invalid(actual.deepCopy().put("event_name", "OtherEvent"));
-        invalid(actual.deepCopy().put("post_type", "message"));
-        invalid(actual.deepCopy().put("sub_type", "other"));
-        invalid(actual.deepCopy().put("timestamp", "now"));
-        invalid(actual.deepCopy().putNull("apis"));
+        invalid("event_name=OtherEvent", actual.deepCopy().put("event_name", "OtherEvent"));
+        invalid("post_type=message", actual.deepCopy().put("post_type", "message"));
+        invalid("sub_type=other", actual.deepCopy().put("sub_type", "other"));
+        invalid("timestamp=now", actual.deepCopy().put("timestamp", "now"));
+        invalid("apis=null", actual.deepCopy().putNull("apis"));
         actual.putArray("apis");
         valid(actual);
     }
@@ -110,8 +112,8 @@ class ServerCapabilitiesSchemaTest {
         for (String field : Arrays.asList("core_version", "queqiao_version")) {
             valid(event.put(field, "1.2.3-candidate-abc"));
             valid(event.putNull(field));
-            invalid(event.deepCopy().put(field, 123));
-            invalid(event.deepCopy().put(field, "  "));
+            invalid(field + "=123", event.deepCopy().put(field, 123));
+            invalid(field + " 仅含空格", event.deepCopy().put(field, "  "));
         }
     }
 
@@ -128,17 +130,33 @@ class ServerCapabilitiesSchemaTest {
             api.put("state", value);
             valid(event);
             api.put("support", value);
-            invalid(event);
+            invalid("apis[0].support=" + value, event);
             api.put("support", "unknown");
         }
         api.put("state", "other");
-        invalid(event);
+        invalid("apis[0].state=other", event);
         api.put("state", "unknown");
         api.putArray("aliases").add("same").add("same");
-        invalid(event);
+        invalid("apis[0].aliases 重复", event);
         api.putArray("aliases").add(42);
-        invalid(event);
+        invalid("apis[0].aliases[0]=42", event);
         api.putArray("aliases");
         valid(event);
+    }
+
+    @Test
+    void validatesLaterItemsInBothArrays() throws IOException {
+        ObjectNode event = notice();
+        ObjectNode first = firstApi(event);
+        ObjectNode second = first.deepCopy();
+        second.put("name", "extra_api");
+        ArrayNode aliases = second.putArray("aliases").add("extra_alias");
+        event.putArray("apis").add(first).add(second);
+        valid(event);
+        aliases.add(42);
+        invalid("apis[1].aliases[1]=42", event);
+        aliases.remove(1);
+        second.remove("name");
+        invalid("缺少 apis[1].name", event);
     }
 }

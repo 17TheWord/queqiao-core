@@ -52,7 +52,10 @@ dependencies {
 
     testImplementation("org.slf4j:slf4j-simple:${property("slf4jSimpleVersion")}")
     testImplementation("org.junit.jupiter:junit-jupiter-api:${property("junitJupiterApiVersion")}")
-    testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}")
+    // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
+    testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
+        exclude(group = "org.slf4j", module = "slf4j-api")
+    }
 
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${property("junitJupiterApiVersion")}")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:${property("junitJupiterPlatformLauncherVersion")}")
