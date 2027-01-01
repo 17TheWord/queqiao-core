@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
+import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.support.RuntimeConfigFixture;
 import io.github.theword.queqiao.core.websocket.WsClient;
@@ -232,6 +233,9 @@ class CapabilityNoticeIntegrationTest {
         assertEquals("TestServer", event.get("server_name").getAsString());
         assertEquals("spigot", event.get("server_type").getAsString());
         assertEquals("1.20.1", event.get("server_version").getAsString());
+        assertEquals(1, event.get("schema_version").getAsInt());
+        assertEquals(System.getProperty("queqiao.test.projectVersion"), event.get("core_version").getAsString());
+        assertEquals("test-plugin-2.0", event.get("queqiao_version").getAsString());
         assertFalse(text.contains("fixture-key"));
         for (JsonElement element : event.getAsJsonArray("apis")) {
             JsonObject api = element.getAsJsonObject();
@@ -250,12 +254,14 @@ class CapabilityNoticeIntegrationTest {
         assertEquals("no_such_api", response.get("api").getAsString());
     }
 
-    private final class Platform extends PlatformStubs.RecordingPlatformContext implements PlatformCapabilityProvider {
+    private final class Platform extends PlatformStubs.RecordingPlatformContext
+            implements PlatformCapabilityProvider, QueQiaoVersionProvider {
         final CountDownLatch entered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         final AtomicInteger reads = new AtomicInteger();
 
         @Override public Path getDataDirectory() { return directory; }
+        @Override public String getQueQiaoVersion() { return "test-plugin-2.0"; }
 
         @Override
         public Map<String, Support> platformApiSupport() {

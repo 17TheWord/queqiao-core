@@ -6,6 +6,7 @@ import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import com.networknt.schema.ValidationMessage;
+import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -16,6 +17,7 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,8 +35,12 @@ class ServerCapabilitiesSchemaTest {
     }
 
     private static ObjectNode notice() throws IOException {
+        return notice(null);
+    }
+
+    private static ObjectNode notice(QueQiaoVersionProvider provider) throws IOException {
         QueQiaoRuntime runtime = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
-        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(runtime.capabilities());
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(runtime.capabilities(), provider);
         event.fillServerContext("demo", null, "test");
         // 先用生产 Gson 生成线上文本，Jackson 仅作为 Schema 校验器的输入。
         return (ObjectNode) new ObjectMapper().readTree(GsonUtils.getGson().toJson(event));
@@ -51,6 +57,21 @@ class ServerCapabilitiesSchemaTest {
 
     private static void invalid(ObjectNode event) {
         assertFalse(schema.validate(event).isEmpty(), event::toString);
+    }
+
+    @Test
+    void optionalHostVersionNeverSubstitutesForCoreOrServer() throws IOException {
+        ObjectNode supplied = notice(() -> " plugin-4.5.6 ");
+        valid(supplied);
+        assertEquals("plugin-4.5.6", supplied.get("queqiao_version").textValue());
+        assertTrue(supplied.get("server_version").isNull());
+        QueQiaoVersionProvider broken = () -> { throw new IllegalStateException("unavailable"); };
+        for (ObjectNode unknown : Arrays.asList(notice(), notice(() -> null), notice(() -> "  "), notice(broken))) {
+            valid(unknown);
+            assertTrue(unknown.get("queqiao_version").isNull());
+            assertEquals(supplied.get("core_version"), unknown.get("core_version"));
+            assertEquals(1, unknown.get("schema_version").intValue());
+        }
     }
 
     @Test

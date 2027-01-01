@@ -23,6 +23,7 @@ import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
 import io.github.theword.queqiao.core.platform.PlatformResult;
+import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
@@ -184,7 +185,9 @@ public final class QueQiaoRuntime {
         if (!snapshot.websocketEnabled) {
             return null;
         }
-        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot);
+        QueQiaoVersionProvider versionProvider = platformContext instanceof QueQiaoVersionProvider
+                ? (QueQiaoVersionProvider) platformContext : null;
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot, versionProvider);
         event.fillServerContext(config.valueOf(ConfigKeys.SERVER_NAME),
                 platformContext.getServerVersion(), platformContext.getServerType());
         String json = gson.toJson(event);

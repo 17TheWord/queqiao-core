@@ -54,7 +54,9 @@ class RuntimeCapabilitiesTest {
         assertTrue(json.get("server_version").isJsonNull());
         assertEquals("test", json.get("server_type").getAsString());
         assertEquals(1, json.get("schema_version").getAsInt());
-        assertEquals(9, json.entrySet().size());
+        assertEquals(System.getProperty("queqiao.test.projectVersion"), json.get("core_version").getAsString());
+        assertTrue(json.get("queqiao_version").isJsonNull());
+        assertEquals(11, json.entrySet().size());
 
         Map<String, JsonObject> apis = new HashMap<>();
         Set<String> routes = new HashSet<>();

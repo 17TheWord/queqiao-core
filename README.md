@@ -89,7 +89,8 @@ Runtime 在 WebSocket 总开关开启时，为每条新连接异步单播一次 
 Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再检查凭据，Core 无法判断后续鉴权结果。
 需要此保证的反向对端应在升级前校验，接入时须单独确认。
 
-下面用裁剪过的路由和假设的平台声明举例，具体支持状态由运行中的实例决定。
+[ServerCapabilitiesEvent v1 的 JSON Schema](src/main/resources/META-INF/io.github.17theword.queqiao/core/server-capabilities-v1.schema.json)
+使用 JSON Schema Draft 2020-12，也随 Core JAR 分发。下面用裁剪过的路由、示例候选版本和未提供本体版本的平台举例。
 
 ```json
 {
@@ -101,6 +102,8 @@ Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再
   "server_type": "spigot",
   "server_version": "1.20.1",
   "schema_version": 1,
+  "core_version": "0.8.2-candidate-0123456789abcdef0123456789abcdef01234567",
+  "queqiao_version": null,
   "apis": [
     {"name": "broadcast", "aliases": ["send_msg"], "support": "supported", "state": "supported"},
     {"name": "get_world_list", "aliases": [], "support": "unsupported", "state": "unsupported"},
@@ -111,12 +114,20 @@ Core 没有升级后的业务鉴权确认信号。如果对端先接受升级再
 }
 ```
 
-- 沿用 `BaseNoticeEvent` 的七个字段，`timestamp` 单位为秒。平台元数据按原上下文填充，未知值可为 `null`。
-- 新增必填整数 `schema_version` 和数组 `apis`。版本 1 只标识此通知的结构，与软件版本无关。
+- v1 必填项为 `BaseNoticeEvent` 的七个字段、整数 `schema_version` 和数组 `apis`。`timestamp` 单位为秒。
+  `server_name`、`server_type`、`server_version` 未知时可为 `null`。`server_version` 始终表示服务端版本。
+- `schema_version` 由事件合同维护，只有不兼容变更才递增。软件发布、候选构建及增加可选字段均保持 `1`。
+- `core_version` 和 `queqiao_version` 是可选的非空字符串，未知时本实现输出 `null`。旧 v1 事件可缺少任一字段，
+  接收方应将缺失与 `null` 同等处理。三个软件版本各自独立，不互相回填。
+- `core_version` 取自构建 Core 的 Gradle `projectVersion`，保留候选 SHA 等后缀。
+  本体合并打包时请保留 `META-INF/io.github.17theword.queqiao/core/version.txt`，资源缺失或不可读时为未知，不读取外层 JAR Manifest。
+- 平台上下文可独立实现 `QueQiaoVersionProvider.getQueQiaoVersion()`，返回当前鹊桥插件或模组版本。
+  该方法应支持并发读取本地元数据。旧平台无需改动，未实现、返回空值或抛出运行时异常时 `queqiao_version` 为未知。
+- `apis` 按实际注册的 API 主名分组。
   每项的 `name`、`aliases`、`support` 和 `state` 均必填。每个注册主名出现一次，别名无重复，无别名或无路由时使用空数组。顺序无语义。
 - `support` 取 `supported`、`unsupported` 或 `unknown`。通常 `state` 与它一致，配置关闭时为 `disabled`，
   启用 RCON 但没有已发布连接时为 `temporarily_unavailable`。未注册的 API 不列出。声明不授予权限，不保证调用结果。
-- v1 后续可增加可选字段，接收方应忽略未知字段与未知事件，未知状态按未知处理。遇到不兼容结构需换版本，
+- 事件和 API 条目均允许新增可选字段，接收方应忽略未知字段与未知事件。Schema 校验生产者的枚举值，接收方遇到未知状态按未知处理。
   未识别版本或未收到通知时沿用原有调用流程。通知无需应答，不保证是第一帧，按 `echo` 关联响应。
 - 同一物理连接至多尝试一次，失败或队列满时跳过，重连时重新采集。暂停、重载或关闭使旧任务失效，
   已交给发送队列的帧无法撤回。此通知不持续跟踪配置和 RCON 变化。
