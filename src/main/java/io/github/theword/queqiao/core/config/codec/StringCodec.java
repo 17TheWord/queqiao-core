@@ -1,6 +1,6 @@
 package io.github.theword.queqiao.core.config.codec;
 
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 
 /**
  * 字符串编解码器。配置中的空字符串应显式写成 ""，而非 null。

@@ -2,7 +2,7 @@ package io.github.theword.queqiao.core.config.sync;
 
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.schema.ConfigTree;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
 
 import java.util.ArrayList;

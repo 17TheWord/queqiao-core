@@ -1,6 +1,6 @@
 package io.github.theword.queqiao.core.config.validation;
 
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 
 import java.util.Arrays;
 import java.util.Collection;

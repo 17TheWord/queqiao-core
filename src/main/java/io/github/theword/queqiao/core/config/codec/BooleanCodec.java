@@ -1,6 +1,6 @@
 package io.github.theword.queqiao.core.config.codec;
 
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 
 /**
  * 布尔值编解码器

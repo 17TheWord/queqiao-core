@@ -6,7 +6,7 @@ import io.github.theword.queqiao.core.config.schema.ConfigSectionNode;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.schema.ConfigTree;
-import io.github.theword.queqiao.core.config.exception.ConfigValidationException;
+import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.sync.ConfigPaths;
 
 import java.util.ArrayList;
