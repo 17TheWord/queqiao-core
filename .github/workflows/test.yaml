@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - dev
 
   pull_request:
     types:
@@ -29,10 +30,48 @@ jobs:
           java-version: '21'
 
       - name: Run Check
-        run: ./gradlew check
+        id: check
+        run: ./gradlew check --console=plain
+
+      - name: Show failing capability schema samples
+        if: failure() && steps.check.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          for report in Path("build/test-results/test").glob("TEST-*.ServerCapabilitiesSchemaTest.xml"):
+              for case in ElementTree.parse(report).iter("testcase"):
+                  for failure in case.findall("failure"):
+                      print(case.get("name"), failure.get("message") or failure.text)
+          PY
 
       - name: Run Compile
         run: ./gradlew compileJava
+
+      - name: Generate Javadoc and verify candidate resources
+        run: |
+          base_version=$(sed -n 's/^projectVersion=//p' gradle.properties | tr -d '\r')
+          export CANDIDATE_VERSION="${base_version%-SNAPSHOT}-candidate-${GITHUB_SHA}"
+          ./gradlew javadoc publishToMavenLocal "-PprojectVersion=$CANDIDATE_VERSION" -PsigningRequired=false --console=plain
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ["CANDIDATE_VERSION"]
+          artifact = Path.home() / ".m2/repository/io/github/17theword/queqiao/core" / version / f"core-{version}.jar"
+          root = "META-INF/io.github.17theword.queqiao/core/"
+          with ZipFile(artifact) as jar:
+              for name in ("version.txt", "server-capabilities.schema.json"):
+                  if jar.namelist().count(root + name) != 1:
+                      raise SystemExit(f"Missing or duplicate resource: {name}")
+              if jar.read(root + "version.txt").decode("utf-8").strip() != version:
+                  raise SystemExit("Core resource does not match candidate projectVersion")
+              schema = root + "server-capabilities.schema.json"
+              if jar.read(schema) != (Path("src/main/resources") / schema).read_bytes():
+                  raise SystemExit("Packaged capability schema differs from source")
+          PY
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v6
