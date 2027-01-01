@@ -14,10 +14,11 @@ version = coreProjectVersion
 
 tasks.processResources {
     // 同一工作区从默认版本切换到候选版本时，必须重新生成这个资源。
-    inputs.property("coreVersion", coreProjectVersion)
+    val versionProperties = mapOf("coreVersion" to coreProjectVersion)
+    inputs.properties(versionProperties)
     filteringCharset = "UTF-8"
     filesMatching("META-INF/io.github.17theword.queqiao/core/version.txt") {
-        expand(mapOf("coreVersion" to coreProjectVersion))
+        expand(versionProperties)
     }
 }
 
