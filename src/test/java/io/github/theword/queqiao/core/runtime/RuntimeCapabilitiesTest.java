@@ -44,15 +44,15 @@ class RuntimeCapabilitiesTest {
         RuntimeCapabilities snapshot = runtime.capabilities();
         runtime.getConfig().set(ConfigKeys.Rcon.ENABLE, false);
         ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot);
-        event.fillServerContext("demo", null, "test");
+        runtime.fillEventContext(event, "demo");
         JsonObject json = GsonUtils.getGson().toJsonTree(event).getAsJsonObject();
         assertEquals("ServerCapabilitiesEvent", json.get("event_name").getAsString());
         assertEquals("notice", json.get("post_type").getAsString());
         assertEquals("server_capabilities", json.get("sub_type").getAsString());
         assertTrue(json.get("timestamp").getAsInt() > 0);
         assertEquals("demo", json.get("server_name").getAsString());
-        assertTrue(json.get("server_version").isJsonNull());
-        assertEquals("test", json.get("server_type").getAsString());
+        assertEquals("1.20.1", json.get("server_version").getAsString());
+        assertEquals("spigot", json.get("server_type").getAsString());
         assertFalse(json.has("schema_version"));
         assertEquals(System.getProperty("queqiao.test.projectVersion"), json.get("core_version").getAsString());
         assertTrue(json.get("queqiao_version").isJsonNull());

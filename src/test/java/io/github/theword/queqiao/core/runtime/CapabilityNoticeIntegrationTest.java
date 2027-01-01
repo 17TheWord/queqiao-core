@@ -4,10 +4,22 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
+import io.github.theword.queqiao.core.event.PlayerAchievementEvent;
+import io.github.theword.queqiao.core.event.PlayerCallbackEvent;
+import io.github.theword.queqiao.core.event.PlayerChatEvent;
+import io.github.theword.queqiao.core.event.PlayerCommandEvent;
+import io.github.theword.queqiao.core.event.PlayerDeathEvent;
+import io.github.theword.queqiao.core.event.PlayerJoinEvent;
+import io.github.theword.queqiao.core.event.PlayerQuitEvent;
+import io.github.theword.queqiao.core.event.base.BaseEvent;
+import io.github.theword.queqiao.core.event.model.PlayerModel;
+import io.github.theword.queqiao.core.event.model.TranslateModel;
+import io.github.theword.queqiao.core.event.model.achievement.AchievementModel;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
 import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.support.RuntimeConfigFixture;
+import io.github.theword.queqiao.core.utils.GsonUtils;
 import io.github.theword.queqiao.core.websocket.WsClient;
 import org.java_websocket.WebSocket;
 import org.java_websocket.client.WebSocketClient;
@@ -29,6 +41,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -84,7 +97,8 @@ class CapabilityNoticeIntegrationTest {
             first.send(REQUEST);
             assertLegacyResponse(take(first.messages));
             platform.release.countDown();
-            assertNotice(take(first.messages), "disabled");
+            JsonObject notice = assertNotice(take(first.messages), "disabled");
+            assertPublishedEvents(runtime, first, notice);
 
             second.connect();
             assertNotice(take(second.messages), "disabled");
@@ -227,7 +241,43 @@ class CapabilityNoticeIntegrationTest {
         return value;
     }
 
-    private static void assertNotice(String text, String commandState) {
+    private static final class ExtensionEvent extends BaseEvent {
+        private final String detail = "custom";
+
+        ExtensionEvent() {
+            super("ExtensionEvent", "notice", "extension");
+        }
+    }
+
+    private static void assertPublishedEvents(QueQiaoRuntime runtime, Probe peer, JsonObject notice)
+            throws InterruptedException {
+        PlayerModel player = new PlayerModel("Alex");
+        for (BaseEvent event : Arrays.asList(
+                new PlayerChatEvent(player, "1", "hello", "hello"),
+                new PlayerCommandEvent(player, "2", "/help", "help"),
+                new PlayerJoinEvent(player),
+                new PlayerQuitEvent(player),
+                new PlayerAchievementEvent(player, new AchievementModel("story/root", null, null)),
+                new PlayerDeathEvent(player, TranslateModel.of("Alex fell")),
+                new PlayerCallbackEvent(player, "callback-token"),
+                new ExtensionEvent())) {
+            // 发布前只包含原始事件数据。发布后除共享上下文外，整个 JSON 结构应保持不变。
+            JsonObject expected = GsonUtils.getGson().toJsonTree(event).getAsJsonObject();
+            assertTrue(expected.get("core_version").isJsonNull());
+            assertTrue(expected.get("queqiao_version").isJsonNull());
+            for (String key : Arrays.asList("server_name", "server_type", "server_version",
+                    "core_version", "queqiao_version")) {
+                expected.add(key, notice.get(key));
+            }
+            runtime.sendEvent(event);
+            JsonObject actual = new JsonParser().parse(take(peer.messages)).getAsJsonObject();
+            assertEquals(expected, actual, event.getEventName());
+            assertFalse(actual.has("server_info"));
+            assertFalse(actual.has("schema_version"));
+        }
+    }
+
+    private static JsonObject assertNotice(String text, String commandState) {
         JsonObject event = new JsonParser().parse(text).getAsJsonObject();
         assertEquals("ServerCapabilitiesEvent", event.get("event_name").getAsString());
         assertEquals("TestServer", event.get("server_name").getAsString());
@@ -241,7 +291,7 @@ class CapabilityNoticeIntegrationTest {
             JsonObject api = element.getAsJsonObject();
             if ("send_command".equals(api.get("name").getAsString())) {
                 assertEquals(commandState, api.get("state").getAsString());
-                return;
+                return event;
             }
         }
         throw new AssertionError("缺少 send_command");
@@ -249,6 +299,8 @@ class CapabilityNoticeIntegrationTest {
 
     private static void assertLegacyResponse(String text) {
         JsonObject response = new JsonParser().parse(text).getAsJsonObject();
+        assertFalse(response.has("core_version"));
+        assertFalse(response.has("queqiao_version"));
         assertEquals(404, response.get("code").getAsInt());
         assertEquals("legacy", response.get("echo").getAsString());
         assertEquals("no_such_api", response.get("api").getAsString());

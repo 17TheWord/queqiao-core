@@ -13,6 +13,7 @@
 ### 新增
 
 - WebSocket 新连接可收到 [`server_capabilities`](https://github.com/17TheWord/queqiao-docs/blob/dev/docs/events/v2/notice/server-capabilities.md)，了解已注册 API、别名、支持情况、当前状态及 Core 和鹊桥版本。
+- 所有 V2 事件均在根级提供可空的 `core_version` 和 `queqiao_version`，旧对接端可忽略这两个字段。
 - 平台可声明 API 支持情况和鹊桥版本，随包提供通知的 JSON Schema。
 
 ### 修复

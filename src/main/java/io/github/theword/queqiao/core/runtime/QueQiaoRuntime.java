@@ -185,11 +185,8 @@ public final class QueQiaoRuntime {
         if (!snapshot.websocketEnabled) {
             return null;
         }
-        QueQiaoVersionProvider versionProvider = platformContext instanceof QueQiaoVersionProvider
-                ? (QueQiaoVersionProvider) platformContext : null;
-        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot, versionProvider);
-        event.fillServerContext(config.valueOf(ConfigKeys.SERVER_NAME),
-                platformContext.getServerVersion(), platformContext.getServerType());
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(snapshot);
+        fillEventContext(event, config.valueOf(ConfigKeys.SERVER_NAME));
         String json = gson.toJson(event);
         return canAnnounce() ? json : null;
     }
@@ -698,12 +695,26 @@ public final class QueQiaoRuntime {
             utils.debugLog("运行时尚未启动或已关闭，事件未分发");
             return;
         }
-        // 事件对象的构造不再读全局状态；服务器上下文在发布前统一填充
-        baseEvent.fillServerContext(
-                getConfig().get(ConfigKeys.SERVER_NAME),
-                platformContext.getServerVersion(),
-                platformContext.getServerType());
+        fillEventContext(baseEvent, getConfig().get(ConfigKeys.SERVER_NAME));
         manager.sendEvent(baseEvent);
+    }
+
+    void fillEventContext(BaseEvent event, String serverName) {
+        event.fillServerContext(serverName, platformContext.getServerVersion(), platformContext.getServerType(),
+                CoreVersion.VALUE, readQueQiaoVersion());
+    }
+
+    private String readQueQiaoVersion() {
+        if (!(platformContext instanceof QueQiaoVersionProvider)) {
+            return null;
+        }
+        try {
+            String version = ((QueQiaoVersionProvider) platformContext).getQueQiaoVersion();
+            return version == null || version.trim().isEmpty() ? null : version.trim();
+        } catch (RuntimeException unavailable) {
+            // 可选元数据读取失败不影响事件发布。
+            return null;
+        }
     }
 
     private void initWebsocketManager() {

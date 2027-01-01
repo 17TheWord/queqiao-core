@@ -40,9 +40,14 @@ class ServerCapabilitiesSchemaTest {
     }
 
     private static ObjectNode notice(QueQiaoVersionProvider provider) throws IOException {
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
-        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(runtime.capabilities(), provider);
-        event.fillServerContext("demo", null, "test");
+        class VersionedPlatform extends PlatformStubs.RecordingPlatformContext implements QueQiaoVersionProvider {
+            @Override public String getQueQiaoVersion() { return provider.getQueQiaoVersion(); }
+            @Override public String getServerVersion() { return null; }
+        }
+        QueQiaoRuntime runtime = QueQiaoRuntime.create(provider == null
+                ? PlatformStubs.noopPlatformContext() : new VersionedPlatform());
+        ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(runtime.capabilities());
+        runtime.fillEventContext(event, "demo");
         // 先用生产 Gson 生成线上文本，Jackson 仅作为 Schema 校验器的输入。
         return (ObjectNode) new ObjectMapper().readTree(GsonUtils.getGson().toJson(event));
     }
