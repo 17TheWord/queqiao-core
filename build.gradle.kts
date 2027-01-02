@@ -79,6 +79,7 @@ subprojects {
     }
 
     val moduleId = if (name == "core") coreArtifact else "$coreArtifact-$name"
+    val moduleName = if (name == "core") providers.gradleProperty("name").get() else "QueQiao Core $name"
     extensions.configure<BasePluginExtension> {
         archivesName.set(moduleId)
     }
@@ -94,7 +95,7 @@ subprojects {
         signAllPublications()
 
         pom {
-            name.set(providers.gradleProperty("name"))
+            name.set(moduleName)
             description.set(providers.gradleProperty("description"))
             url.set(providers.gradleProperty("url"))
             licenses {

@@ -12,12 +12,20 @@ tasks.processResources {
 
 dependencies {
     api(project(":config"))
-    implementation("com.google.code.gson:gson:${property("gsonVersion")}")
+    api(project(":common"))
+    api(project(":json"))
+    api(project(":event"))
+    api(project(":payload"))
+    api(project(":response"))
+    api(project(":translation"))
+    api(project(":status"))
+    api(project(":rcon"))
     implementation("commons-io:commons-io:${property("commonsIoVersion")}")
-    implementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
+    // Runtime 关停测试通过包内连接工厂注入 RCON 故障。
+    testImplementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
+    testImplementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
     implementation("org.java-websocket:Java-WebSocket:${property("javaWebSocketVersion")}")
     implementation("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
-    implementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
 
     // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
     testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
