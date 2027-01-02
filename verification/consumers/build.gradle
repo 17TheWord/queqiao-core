@@ -1,0 +1,55 @@
+// Independent build: resolve published coordinates, never Gradle project dependencies.
+plugins { id 'java' }
+
+def sdk = 'io.github.17theword.queqiao'
+def candidate = providers.gradleProperty('candidate').get()
+def java8 = providers.gradleProperty('java8Home').get()
+repositories {
+    mavenLocal { content { includeGroup sdk } }
+    mavenCentral { content { excludeGroup sdk } }
+}
+
+def runtime = ['core', 'core-addon-api', 'core-common', 'core-config', 'core-ws']
+def verify = tasks.register('verifyConsumers')
+def consumer = { String name, List requested, List expected ->
+    def sources = sourceSets.create(name) {
+        java.srcDir 'src'
+        java.include "${name}.java"
+        if (requested.contains('core-rcon')) {
+            // Share only the JDK-based TCP fixture. No defaults bytecode.
+            java.srcDir '../../defaults/src/test/java'
+            java.include 'io/github/theword/queqiao/core/support/FakeRconServer.java'
+        }
+    }
+    requested.each { dependencies.add(sources.implementationConfigurationName, "${sdk}:${it}:${candidate}") }
+    tasks.named(sources.compileJavaTaskName) {
+        options.release.set(8)
+        options.encoding = 'UTF-8'
+    }
+    def probe = tasks.register("run${name}", JavaExec) {
+        executable = "${java8}/bin/java"
+        classpath = sources.runtimeClasspath
+        mainClass = name
+        enableAssertions = true
+        args candidate
+        jvmArgs "-XX:ActiveProcessorCount=2", "-Xmx192m"
+        doFirst {
+            [sources.compileClasspathConfigurationName, sources.runtimeClasspathConfigurationName].each { key ->
+                def modules = configurations[key].resolvedConfiguration.resolvedArtifacts.collect { it.moduleVersion.id }
+                def actual = modules.findAll { it.group == sdk }
+                assert actual*.name.sort() == expected.sort(false)
+                assert actual.every { it.version == candidate }
+                assert modules*.name.contains('gson')
+                if (key == sources.runtimeClasspathConfigurationName) {
+                    assert modules*.name.contains('rcon-java') == requested.contains('core-rcon')
+                }
+                println "${key} ${modules*.name.sort()}"
+            }
+        }
+    }
+    verify.configure { dependsOn probe }
+}
+
+consumer('Standalone', ['core'], runtime)
+consumer('RawClient', ['core-rcon'], ['core-common', 'core-addon-api', 'core-rcon'])
+consumer('RconOnly', ['core', 'core-rcon'], runtime + 'core-rcon')
