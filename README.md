@@ -10,18 +10,19 @@
 
 ## 构建与依赖
 
-- Java 8 编译目标。完整 Runtime 仍使用 `io.github.17theword.queqiao:core`，Maven 会传递引入同版本的各个模块。
-- 只使用配置功能时可依赖 `io.github.17theword.queqiao:core-config`。手动打包完整 Runtime 时，请按 `core` 的运行时依赖图收集 `core` 和全部 `core-*` 主 JAR，各一份。
+- 0.8.3 开发中，Java 8 目标。`io.github.17theword.queqiao:core` 传递提供 `core-common`、`core-addon-api`、`core-config`、`core-ws`，独立工具只需这五个同组制品及其第三方依赖。
+- 宿主要默认功能时同时声明同版 `core-defaults`，它公开依赖 `core`，运行期引入 `core-rcon`。加载器显式嵌包时核对全部七件及第三方依赖，契约和版本资源只保留一份。只需配置可直接依赖 `core-config`。
 - [Releases](https://github.com/17TheWord/queqiao-core/releases) · [历史更新记录](https://github.com/17TheWord/queqiao-core/blob/190ec5ccbc6d940b08aa066a9c47f5d7d0de358f/CHANGELOG.md) · [路线图](./ROADMAP.md)
 
 ## Runtime 装配与附属
 
-旧 `QueQiaoRuntime.create/start` 保留完整默认集合和服务。即使旧回调删除路由，对应服务也会启动。新 `builder(platform)` 默认只有配置与空路由，按需选择服务。以下 Java 8 片段分别用于不同宿主。
+从 0.8.2 或上一候选迁移时重新编译，将 `QueQiaoRuntime.create/start` 改为 `io.github.theword.queqiao.core.defaults.Defaults.create/start`，仍选择全部默认服务。即使旧回调删除路由，对应服务也会启动。新 `builder(platform)` 默认只有配置与空路由，按需选择服务。以下 Java 8 片段分别用于不同宿主。
 
 ```java
 // 本体在装配窗口发现扩展，显式选择完整默认行为。
-QueQiaoRuntime host = QueQiaoRuntime.builder(platform)
-        .defaultsAll().translation().websocket().discover(discovery).build();
+Defaults selection = new Defaults().defaultsAll().translation().websocket();
+QueQiaoRuntime host = selection.assemble(platform, logger).discover(discovery).build();
+// 启动后，宿主可另行调用 DefaultCommands.createCommandRouter(host)。
 
 // 独立项目可仅装自己的扩展，也可用 defaultsOnly 选择内置操作。
 QueQiaoRuntime own = QueQiaoRuntime.builder(ownPlatform)
@@ -34,9 +35,9 @@ QueQiaoRuntime events = plan.build();
 ```
 
 - 由各自宿主绑定上下文后调用 `start()`，退出时调用 `shutdown()`。实例分别使用独立平台上下文、目录和端点。网络和 RCON 仍受配置开关约束。
-- `defaultsOnly(DefaultApis.Operation.GET_STATUS)` 仅开启状态 API 和采集器。`DYNAMIC_COMMANDS` 成对注册和注销。`defaultsNone()` 清空内置选择，保留显式服务，如 `rcon()`。选择路由不会自行开启 WS。
+- `Defaults` 是每个 Runtime 独享的一次性选择器。`defaultsOnly(DefaultApis.Operation.GET_STATUS)` 仅开启状态 API 和采集器。`DYNAMIC_COMMANDS` 成对注册和注销。`defaultsNone()` 清空内置选择，保留显式服务，如 `rcon()`。选择路由不会自行开启 WS。
 - 附属用 `compileOnly("io.github.17theword.queqiao:core-addon-api:$version")` 或 Maven provided，契约由宿主提供。宿主将 `plan.setting(key)` 返回的只读 Supplier、`plan.events()` 和业务依赖注入附属。通过 `service(instance)` 交给 Runtime 管理，先登记依赖，逆序释放。启动前注册，普通 reload 不重新装配，不支持在线卸载。
-- 运行时按需与发布依赖分开。完整入口仍传递引入 common、config、addon-api、defaults、ws 和 rcon 六个同组制品（均有 `core-` 前缀）。[回环及内存方块示例](core/src/test/java/example/blocks/AddonAssemblyTest.java)
+- 管理命令由 `io.github.theword.queqiao.core.command.DefaultCommands` 提供，延迟树使用 `createDeferredCommandTree(logger, supplier)`。原 Runtime 的状态采集器、动态命令服务和 RCON 访问方法移到 `selection`。仅装配自定义 API 或发布事件无需默认模块。[回环及内存方块示例](defaults/src/test/java/example/blocks/AddonAssemblyTest.java)
 
 ## 文档
 

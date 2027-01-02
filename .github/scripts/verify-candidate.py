@@ -42,9 +42,20 @@ def verify_metadata(artifact, base):
         if key[0] == group:
             check(key[1] in modules and required == version, f"{artifact}: wrong dependency {key}")
             graph[artifact].add(key[1])
-    if artifact == "core":
-        for child in modules.keys() - {"core"}:
-            check(deps.get((group, child)) == (version, "compile"), f"core must expose {child}")
+    expected_edges = {
+        "core": {"core-addon-api", "core-common", "core-config", "core-ws"},
+        "core-defaults": {"core"},
+        "core-common": set(),
+        "core-config": {"core-common"},
+        "core-addon-api": {"core-common"},
+        "core-rcon": {"core-common"},
+        "core-ws": {"core-addon-api", "core-config"},
+    }
+    expected_scopes = {child: "compile" for child in expected_edges[artifact]}
+    if artifact == "core-defaults":
+        expected_scopes["core-rcon"] = "runtime"
+    actual_scopes = {child: deps[(group, child)][1] for child in graph[artifact]}
+    check(actual_scopes == expected_scopes, f"{artifact}: unexpected module dependencies {actual_scopes}")
     if artifact == "core-addon-api":
         check(set(deps) == {(group, "core-common"), ("com.google.code.gson", "gson")}, "Unexpected addon dependencies")
     if artifact == "core-config":
@@ -94,6 +105,19 @@ for artifact, project in sorted(modules.items()):
     base = repo / group.replace(".", "/") / artifact / version / f"{artifact}-{version}"
     verify_metadata(artifact, base)
     verify_jars(artifact, project, base)
+
+for name, artifact in {
+    "runtime/QueQiaoRuntime": "core",
+    "command/CommandNode": "core-addon-api",
+    "command/CommandExecutionContext": "core-addon-api",
+    "command/DefaultCommands": "core-defaults",
+    "command/RootCommand": "core-defaults",
+    "api/DefaultApis": "core-defaults",
+    "defaults/Defaults": "core-defaults",
+    "rcon/RconClient": "core-rcon",
+}.items():
+    check(owners.get(f"io/github/theword/queqiao/core/{name}.class") == artifact,
+          f"{name} must be packaged in {artifact}")
 
 order = list(TopologicalSorter(graph).static_order())
 print(f"{version}: {len(owners)} classes in {len(order)} artifacts (dependency order)")
