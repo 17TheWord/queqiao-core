@@ -37,8 +37,9 @@ final class RuntimeCapabilities {
     final Map<String, Entry> routes;
 
     RuntimeCapabilities(Map<String, String> names, Set<String> builtIns,
-                        PlatformCapabilityProvider provider, ConfigSnapshot config, RuntimeRcon.Availability rcon) {
-        websocketEnabled = config.valueOf(ConfigKeys.ENABLE);
+                        PlatformCapabilityProvider provider, ConfigSnapshot config, RuntimeRcon.Availability rcon,
+                        boolean websocketSelected) {
+        websocketEnabled = websocketSelected && config.valueOf(ConfigKeys.ENABLE);
         Map<String, Support> declarations = declarations(provider);
         Map<String, Entry> byPrimary = new LinkedHashMap<>();
         Map<String, Entry> entries = new LinkedHashMap<>();

@@ -114,7 +114,7 @@ class QueQiaoRuntimeIsolationTest {
      * <p>断言对象是"该实例自己持有的 executor"，而不是线程名——后者在 JVM 内全局可见，
      * 会被其它用例正在退出的线程污染，导致断言不稳定。
      */
-    private static ScheduledThreadPoolExecutor readRefreshExecutor(ServerStatusCollector collector) throws Exception {
+    static ScheduledThreadPoolExecutor readRefreshExecutor(ServerStatusCollector collector) throws Exception {
         Field field = ServerStatusCollector.class.getDeclaredField("refreshExecutor");
         field.setAccessible(true);
         return (ScheduledThreadPoolExecutor) field.get(collector);

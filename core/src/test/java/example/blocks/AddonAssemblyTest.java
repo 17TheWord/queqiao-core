@@ -3,6 +3,9 @@ package example.blocks;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.theword.queqiao.core.api.DefaultApis.Operation;
+import io.github.theword.queqiao.core.lifecycle.RuntimeService;
+import io.github.theword.queqiao.core.runtime.RuntimeBuilder;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.codec.BooleanCodec;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
@@ -30,7 +33,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,31 +56,34 @@ class AddonAssemblyTest {
     private final List<Peer> peers = new ArrayList<>();
     private QueQiaoRuntime runtime;
 
-    private final class Platform extends PlatformStubs.RecordingPlatformContext {
+    private class Platform extends PlatformStubs.RecordingPlatformContext {
         @Override public Path getDataDirectory() { return directory; }
     }
 
-    private BlockAddon addon() {
+    private BlockAddon addon(Supplier<Boolean> allowed) {
         // 仅测试：整个回环端点共用一条策略。连接 ID 不是用户身份。
         return new BlockAddon(game, (source, area, write) ->
                 source.getConnectionId() != null && "demo".equals(area.world)
-                        && (!write || runtime.getConfig().get(WRITE)),
+                        && (!write || allowed.get()),
                 game, LoggerFactory.getLogger("blocks"));
     }
 
     @Test
     void hostSelectsDefaultsAndKeepsAddonAcrossReload() throws Exception {
-        BlockAddon blocks = addon();
+        RuntimeBuilder plan = QueQiaoRuntime.builder(new Platform()).websocket().defaultsOnly(Operation.BROADCAST);
+        Supplier<Boolean> allowed = plan.setting(WRITE);
+        BlockAddon blocks = addon(allowed);
         AtomicReference<QueQiaoExtensionContext> captured = new AtomicReference<>();
-        runtime = QueQiaoRuntime.create(keys -> keys.register(WRITE), new Platform(),
-                apis -> apis.removeIf(api -> !"broadcast".equals(api.name())),
-                Collections.singletonList(context -> {
-                    captured.set(context);
-                    blocks.register(context);
-                }));
+        runtime = plan.extension(context -> {
+            captured.set(context);
+            blocks.register(context);
+        }).build();
+        assertThrows(IllegalStateException.class, allowed::get);
         assertThrows(IllegalStateException.class, () -> blocks.register(captured.get()));
         int port = configure(false);
         runtime.start();
+        assertNull(runtime.getServerStatusCollector());
+        assertNull(runtime.getDynamicCommandService());
         Config initial = runtime.getConfig();
         assertTrue(runtime.getConfigRegistry().isFrozen());
         Peer first = connect(port);
@@ -96,14 +103,18 @@ class AddonAssemblyTest {
         assertEquals(routes, second.notice(3));
         second.request("set_blocks", FILL, 200);
         assertEquals("stone", second.readState());
+        runtime.shutdown();
+        assertThrows(IllegalStateException.class, allowed::get);
     }
 
     @Test
     void independentInstanceKeepsOnlyBlockRoutes() throws Exception {
-        runtime = QueQiaoRuntime.create(keys -> keys.register(WRITE), new Platform(),
-                List::clear, Collections.singletonList(addon()));
+        RuntimeBuilder plan = QueQiaoRuntime.builder(new Platform()).websocket();
+        runtime = plan.extension(addon(plan.setting(WRITE))).build();
         int port = configure(true);
         runtime.start();
+        assertNull(runtime.getServerStatusCollector());
+        assertNull(runtime.getDynamicCommandService());
         Peer peer = connect(port);
         Map<String, JsonObject> routes = peer.notice(2);
         assertEquals("unknown", routes.get("get_blocks").get("support").getAsString());
@@ -122,14 +133,70 @@ class AddonAssemblyTest {
 
     @Test
     void eventOnlyHasEmptyNoticeAndStillPublishes() throws Exception {
-        runtime = QueQiaoRuntime.create(null, new Platform(), List::clear);
+        RuntimeBuilder plan = QueQiaoRuntime.builder(new Platform()).websocket();
+        Consumer<BaseEvent> publish = plan.events();
+        runtime = plan.build();
         int port = configure(false);
         runtime.start();
+        assertNull(runtime.getServerStatusCollector());
+        assertNull(runtime.getDynamicCommandService());
         Peer peer = connect(port);
         peer.notice(0);
         peer.request("get_status", "{}", 404);
-        runtime.sendEvent(new BuildEvent());
+        publish.accept(new BuildEvent());
         assertEquals("BuildEvent", peer.receive().get("event_name").getAsString());
+    }
+
+    @Test
+    void simultaneousHostsHaveIndependentConnectionsCommandsAndSettings() throws Exception {
+        Path rightDir = Files.createDirectory(directory.resolve("other"));
+        Platform left = new Platform(), right = new Platform() {
+            @Override public Path getDataDirectory() { return rightDir; }
+        };
+        left.setDynamicCommandsSupported(true);
+        right.setDynamicCommandsSupported(true);
+        RuntimeBuilder first = QueQiaoRuntime.builder(left).websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
+        RuntimeBuilder second = QueQiaoRuntime.builder(right).websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
+        Supplier<Boolean> a = first.setting(WRITE), b = second.setting(WRITE);
+        CountDownLatch disconnected = new CountDownLatch(1);
+        runtime = first.service(new RuntimeService() {
+            @Override public void start() {}
+            @Override public void onConnectionClosed(String id) { disconnected.countDown(); }
+            @Override public void stop() {}
+        }).build();
+        QueQiaoRuntime other = second.build();
+        String name = "{\"name\":\"demoaction\"}";
+        try {
+            int port = configure(false);
+            runtime.start();
+            Peer one = connect(port);
+            one.notice(2);
+            int rightPort = configure(rightDir, true);
+            other.start();
+            Peer two = connect(rightPort);
+            two.notice(2);
+            assertNotSame(runtime.getConfigRegistry(), other.getConfigRegistry());
+            assertNotSame(runtime.getDynamicCommandService(), other.getDynamicCommandService());
+            assertNotSame(runtime.getWebsocketManager(), other.getWebsocketManager());
+            assertFalse(a.get());
+            assertTrue(b.get());
+            one.request("register_command", name, 200);
+            two.request("register_command", name, 200);
+            assertEquals(1, left.getSyncedDynamicCommands().size());
+            one.close();
+            assertTrue(disconnected.await(8, TimeUnit.SECONDS));
+            assertTrue(left.getSyncedDynamicCommands().isEmpty());
+            runtime.shutdown();
+            assertTrue(runtime.getShutdownFailures().isEmpty());
+            assertThrows(IllegalStateException.class, a::get);
+            assertTrue(b.get());
+            assertEquals(1, right.getSyncedDynamicCommands().size());
+            two.request("unregister_command", name, 200);
+            assertTrue(right.getSyncedDynamicCommands().isEmpty());
+        } finally {
+            other.shutdown();
+            assertTrue(other.getShutdownFailures().isEmpty());
+        }
     }
 
     private static final class BuildEvent extends BaseEvent {
@@ -137,6 +204,10 @@ class AddonAssemblyTest {
     }
 
     private int configure(boolean write) throws IOException {
+        return configure(directory, write);
+    }
+
+    private int configure(Path directory, boolean write) throws IOException {
         int port;
         try (ServerSocket free = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             port = free.getLocalPort();

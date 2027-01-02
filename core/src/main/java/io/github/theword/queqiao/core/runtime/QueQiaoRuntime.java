@@ -7,6 +7,8 @@ import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis;
+import io.github.theword.queqiao.core.api.DefaultApis.Operation;
+import io.github.theword.queqiao.core.lifecycle.RuntimeService;
 import io.github.theword.queqiao.core.command.CommandRouter;
 import io.github.theword.queqiao.core.command.RootCommand;
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
@@ -61,6 +63,10 @@ public final class QueQiaoRuntime {
     /** 持有构造时的 Config 与 Logger。 */
     public final RuntimeUtils utils;
 
+    private final RuntimeLifecycle lifecycle = new RuntimeLifecycle();
+    private final RuntimeBuilder.Access access;
+    private final boolean websocketSelected;
+    private boolean reloading;
     private final Gson gson;
     private final RuntimeConfig runtimeConfig;
     private final RuntimeRcon rcon;
@@ -76,42 +82,47 @@ public final class QueQiaoRuntime {
     private volatile List<String> shutdownFailures = Collections.emptyList();
     private volatile JsonElement messagePrefixJsonElement;
 
-    private QueQiaoRuntime(
-            Logger logger,
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            Consumer<List<Api<?, ?>>> apiConfigurer,
-            Collection<? extends QueQiaoExtension> extensions
-    ) {
-        this.logger = logger;
+    /** 新的一次性装配窗口。默认无路由、无 WS、无可选后台服务。 */
+    public static RuntimeBuilder builder(AbstractPlatformContext<?, ?, ?> platform) {
+        return new RuntimeBuilder(platform);
+    }
+
+    QueQiaoRuntime(RuntimeBuilder plan, Consumer<List<Api<?, ?>>> apiConfigurer) {
+        this.logger = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
+        this.platformContext = plan.platform;
+        this.access = plan.access;
+        this.websocketSelected = plan.websocket;
         this.rcon = new RuntimeRcon(() -> this.logger);
         this.gson = GsonUtils.getGson();
-        this.platformContext = platformContext;
         this.runtimeConfig = new RuntimeConfig();
         this.utils = new RuntimeUtils(runtimeConfig.current(), logger);
-        this.serverStatusCollector = new ServerStatusCollector(
-                platformContext::getServerType,
-                platformContext::getServerVersion,
-                () -> {
-                    PlatformResult<ServerPerformance> result = platformContext.getServerPerformance();
-                    return result == null || !result.isSuccess() ? null : result.getData();
-                },
-                logger);
-        DynamicCommandStore dynamicCommandStore = new DynamicCommandStore(
-                platformContext.getDataDirectory().resolve("custom-commands.json"), this.gson, logger);
-        this.dynamicCommandService = new DynamicCommandService(logger, platformContext, dynamicCommandStore);
-        // 默认 API → apiConfigurer → Extension，统一装配后构造路由。
-        List<Api<?, ?>> defaults = DefaultApis.all(
-                platformContext,
-                this.serverStatusCollector,
-                this::sendRconCommand,
-                runtimeConfig::current,
-                logger,
-                this.dynamicCommandService);
+        this.serverStatusCollector = plan.status || plan.defaults.contains(Operation.GET_STATUS)
+                ? new ServerStatusCollector(platformContext::getServerType, platformContext::getServerVersion,
+                        () -> {
+                            PlatformResult<ServerPerformance> result = platformContext.getServerPerformance();
+                            return result == null || !result.isSuccess() ? null : result.getData();
+                        }, logger) : null;
+        this.dynamicCommandService = plan.dynamic || plan.defaults.contains(Operation.DYNAMIC_COMMANDS)
+                ? new DynamicCommandService(logger, platformContext, new DynamicCommandStore(
+                        platformContext.getDataDirectory().resolve("custom-commands.json"), gson, logger))
+                : null;
+
+        if (plan.translation) lifecycle.add(new Translation());
+        if (serverStatusCollector != null) lifecycle.add(new Status());
+        if (plan.rcon || plan.defaults.contains(Operation.SEND_RCON_COMMAND)) lifecycle.add(new RconClientService());
+        // 先准备传输资源，等所有服务启动后才开放端点。关闭时先阻断分发、撤销动态命令。
+        if (plan.websocket) lifecycle.add(new WebsocketManagerService());
+        if (dynamicCommandService != null) lifecycle.add(new DynamicCommands());
+        plan.services.forEach(lifecycle::add);
+
+        List<Api<?, ?>> defaults = DefaultApis.selected(plan.defaults, platformContext,
+                serverStatusCollector, this::sendRconCommand, runtimeConfig::current, logger, dynamicCommandService);
         List<Api<?, ?>> apis = new ArrayList<>(defaults);
+        apis.addAll(plan.apis);
         if (apiConfigurer != null) {
             apiConfigurer.accept(apis);
         }
-        installExtensions(extensions, apis);
+        installExtensions(plan.extensions, apis);
         this.handleProtocolMessage = new HandleProtocolMessage(logger, this.gson, apis, this.utils);
         Set<String> retained = new HashSet<>();
         for (Api<?, ?> original : defaults) {
@@ -120,6 +131,7 @@ public final class QueQiaoRuntime {
             }
         }
         this.builtInNames = Collections.unmodifiableSet(retained);
+        plan.declarations.forEach(declaration -> declaration.accept(runtimeConfig.registry()));
     }
 
     /** 仅供 Core 内读取，不执行请求、不发送事件，也不等待生命周期操作。 */
@@ -131,7 +143,7 @@ public final class QueQiaoRuntime {
         PlatformCapabilityProvider provider = platformContext instanceof PlatformCapabilityProvider
                 ? (PlatformCapabilityProvider) platformContext : null;
         return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), builtInNames,
-                provider, config, rcon.availability());
+                provider, config, rcon.availability(), websocketSelected);
     }
 
     /** 端点在 doStart 的最后一步启动，首个握手可能早于 RUNNING。 */
@@ -212,8 +224,10 @@ public final class QueQiaoRuntime {
                 platformContext, "platformContext 不能为 null：平台必须提供 AbstractPlatformContext 实现");
         Objects.requireNonNull(
                 extensions, "extensions 不能为 null：无扩展时请传 Collections.emptyList()");
-        Logger runtimeLogger = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
-        QueQiaoRuntime runtime = new QueQiaoRuntime(runtimeLogger, platformContext, apiConfigurer, extensions);
+        // 兼容入口始终准备全部服务，即使旧 apiConfigurer 删除了相应路由。
+        RuntimeBuilder plan = builder(platformContext).defaultsAll().translation().websocket();
+        plan.extensions.addAll(extensions);
+        QueQiaoRuntime runtime = new QueQiaoRuntime(plan, apiConfigurer);
         if (configurer != null) {
             configurer.accept(runtime.getConfigRegistry());
         }
@@ -221,7 +235,7 @@ public final class QueQiaoRuntime {
     }
 
     /**
-     * 创建运行时（不安装任何扩展）
+     * 兼容入口，启用全部默认 API 与服务，不安装扩展。按需装配请使用 {@link #builder}。
      *
      * <p>等价于 {@code create(null, platformContext, null, Collections.emptyList())}。
      *
@@ -366,7 +380,7 @@ public final class QueQiaoRuntime {
     }
 
     /**
-     * @return 动态命令服务
+     * @return 动态命令服务，显式装配未选择时为 null
      */
     public DynamicCommandService getDynamicCommandService() {
         return dynamicCommandService;
@@ -399,7 +413,7 @@ public final class QueQiaoRuntime {
             } catch (Throwable startupError) {
                 // STARTING 时 shutdown() 不执行清理。
                 try {
-                    shutdownResources();
+                    shutdownResources(startupError);
                 } catch (Throwable cleanupError) {
                     logger.error("Runtime 启动失败后的清理也失败", cleanupError);
                 }
@@ -425,21 +439,13 @@ public final class QueQiaoRuntime {
         logger.info(BaseConstant.INITIALIZED);
 
         messagePrefixJsonElement = initMessagePrefixJsonObject(getConfig().get(ConfigKeys.MESSAGE_PREFIX));
-        platformContext.getTranslationService()
-                .reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
-        serverStatusCollector.initPingTarget();
-        serverStatusCollector.startRefreshScheduler(
-                getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
-        // 接受 WebSocket 请求前先完成 RCON 连接尝试。
-        if (!rcon.apply(getConfig().snapshot())) {
-            logger.info("Rcon 未启用，跳过 Rcon 客户端初始化");
-        }
-        dynamicCommandService.start();
-        initWebsocketManager();
+        access.owner = this;
+        lifecycle.start();
+        if (websocketManager != null) websocketManager.start();
     }
 
     /**
-     * 仅 RUNNING 状态可重载。暂停 WebSocket，在当前 Config 实例上加载配置，然后切换 RCON 并更新其余组件。
+     * 仅 RUNNING 状态可重载。暂停 WebSocket，在当前 Config 实例上加载配置，然后按服务注册顺序重载。
      * 校验失败保留旧值和文档。提交之后的组件故障不会回滚已提交的配置。
      * 即使暂停失败也在 finally 中尝试恢复已有 Manager，恢复异常追加到主异常。进度消息不保证端点已就绪。
      *
@@ -447,49 +453,52 @@ public final class QueQiaoRuntime {
      */
     public ReloadResult reload() {
         synchronized (operationLock) {
-            if (state != RuntimeState.RUNNING) {
-                throw new IllegalStateException("QueQiaoRuntime 当前状态不允许 reload: " + state);
+            if (reloading) throw new IllegalStateException("Recursive reload");
+            reloading = true;
+            try {
+                return doReload();
+            } finally {
+                reloading = false;
+            }
+        }
+    }
+
+    private ReloadResult doReload() {
+        if (state != RuntimeState.RUNNING) {
+            throw new IllegalStateException("QueQiaoRuntime 当前状态不允许 reload: " + state);
+        }
+
+        List<String> messages = new ArrayList<>();
+        WebsocketManager manager = websocketManager;
+        Throwable reloadFailure = null;
+
+        try {
+            if (manager != null) {
+                // 先停止接入：RCON 切换期间不应再有新的协议请求进入 Runtime。
+                messages.addAll(manager.suspend());
             }
 
-            List<String> messages = new ArrayList<>();
-            WebsocketManager manager = websocketManager;
-            Throwable reloadFailure = null;
-
-            try {
-                if (manager != null) {
-                    // 先停止接入：RCON 切换期间不应再有新的协议请求进入 Runtime。
-                    messages.addAll(manager.suspend());
-                }
-
-                runtimeConfig.load(platformContext.getDataDirectory(), logger);
-                // 先切换 RCON，再更新其它组件；中止旧连接也有助于释放在途协议回调。
-                if (!rcon.apply(getConfig().snapshot())) {
-                    logger.info("Rcon 已根据新配置禁用并关闭连接");
-                }
-                messagePrefixJsonElement = initMessagePrefixJsonObject(getConfig().get(ConfigKeys.MESSAGE_PREFIX));
-                platformContext.getTranslationService()
-                        .reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
-                serverStatusCollector.initPingTarget();
-                serverStatusCollector.updateRefreshInterval(getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
-            } catch (RuntimeException | Error e) {
-                reloadFailure = e;
-                throw e;
-            } finally {
-                if (manager != null) {
-                    try {
-                        // 配置加载失败时 config 仍是原配置，因此这里等价于"按原配置恢复"。
-                        messages.addAll(manager.restart(getConfig()));
-                    } catch (RuntimeException | Error restartError) {
-                        if (reloadFailure != null) {
-                            reloadFailure.addSuppressed(restartError);
-                        } else {
-                            throw restartError;
-                        }
+            runtimeConfig.load(platformContext.getDataDirectory(), logger);
+            messagePrefixJsonElement = initMessagePrefixJsonObject(getConfig().get(ConfigKeys.MESSAGE_PREFIX));
+            lifecycle.reload();
+        } catch (RuntimeException | Error e) {
+            reloadFailure = e;
+            throw e;
+        } finally {
+            if (manager != null) {
+                try {
+                    // 配置加载失败时 config 仍是原配置，因此这里等价于"按原配置恢复"。
+                    messages.addAll(manager.restart(getConfig()));
+                } catch (RuntimeException | Error restartError) {
+                    if (reloadFailure != null) {
+                        if (reloadFailure != restartError) reloadFailure.addSuppressed(restartError);
+                    } else {
+                        throw restartError;
                     }
                 }
             }
-            return new ReloadResult(messages);
         }
+        return new ReloadResult(messages);
     }
 
     /**
@@ -497,12 +506,13 @@ public final class QueQiaoRuntime {
      */
     public void shutdown() {
         synchronized (operationLock) {
+            if (reloading) throw new IllegalStateException("Cannot shutdown during reload");
             if (state != RuntimeState.RUNNING) {
                 return;
             }
             state = RuntimeState.STOPPING;
             try {
-                shutdownResources();
+                shutdownResources(null);
             } finally {
                 state = RuntimeState.STOPPED;
             }
@@ -514,69 +524,72 @@ public final class QueQiaoRuntime {
         }
     }
 
-    /** 依次停止状态采集器、动态命令、WebSocket、RCON 并停用翻译。单项失败不阻断后续步骤，客户端异步关闭不等待握手。 */
-    private void shutdownResources() {
-        List<String> failures = new ArrayList<>();
-
+    private void shutdownResources(Throwable startupFailure) {
+        handleProtocolMessage.closeDispatch();
         try {
-            serverStatusCollector.stopRefreshScheduler();
-        } catch (RuntimeException | Error e) {
-            recordShutdownFailure(failures, "ServerStatusCollector", e);
+            shutdownFailures = lifecycle.stop(logger, startupFailure);
+        } finally {
+            access.owner = null;
         }
-
-        // 先停用动态命令执行与重试，避免 WebSocket 关闭回调或旧的主线程任务重建命令表。
-        try {
-            PlatformResult<Void> result = dynamicCommandService.stop();
-            if (!result.isSuccess()) {
-                String detail = result.getMessage();
-                failures.add("DynamicCommandService: " + detail);
-                logger.error("关闭资源失败：DynamicCommandService - {}", detail);
-            }
-        } catch (RuntimeException | Error e) {
-            recordShutdownFailure(failures, "DynamicCommandService", e);
-        }
-
-        WebsocketManager manager = websocketManager;
-        if (manager != null) {
-            try {
-                WebsocketManager.StopResult result = manager.stopWithResult(
-                        1000, WebsocketConstantMessage.SHUTDOWN);
-                if (result.isServerStopped()) {
-                    websocketManager = null;
-                } else {
-                    String detail = "WebSocket Server 未确认停止（selector 线程可能仍在运行，端口可能仍在监听）";
-                    failures.add("WebsocketManager: " + detail);
-                    logger.error("关闭资源失败：WebsocketManager - {}", detail);
-                }
-            } catch (RuntimeException | Error e) {
-                recordShutdownFailure(failures, "WebsocketManager", e);
-            }
-        }
-
-        try {
-            if (!rcon.stop()) {
-                String detail = "连接未确认释放（abort 失败，连接引用仍被保留）";
-                failures.add("RconClient: " + detail);
-                logger.error("关闭资源失败：RconClient - {}", detail);
-            }
-        } catch (RuntimeException | Error e) {
-            recordShutdownFailure(failures, "RconClient", e);
-        }
-
-        // 翻译服务归属平台，Runtime 仅停用。
-        try {
-            platformContext.getTranslationService().disable();
-        } catch (RuntimeException | Error e) {
-            recordShutdownFailure(failures, "TranslationService", e);
-        }
-
-        shutdownFailures = Collections.unmodifiableList(failures);
     }
 
-    private void recordShutdownFailure(List<String> failures, String resource, Throwable error) {
-        String detail = error.getClass().getSimpleName() + ": " + error.getMessage();
-        failures.add(resource + ": " + detail);
-        logger.error("关闭资源失败：{} - {}", resource, detail, error);
+    private final class Translation implements RuntimeService {
+        @Override public void start() { reload(); }
+        @Override public void reload() {
+            platformContext.getTranslationService().reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+        }
+        @Override public void stop() { platformContext.getTranslationService().disable(); }
+    }
+
+    private final class Status implements RuntimeService {
+        @Override public void start() {
+            serverStatusCollector.initPingTarget();
+            serverStatusCollector.startRefreshScheduler(getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
+        }
+        @Override public void reload() {
+            serverStatusCollector.initPingTarget();
+            serverStatusCollector.updateRefreshInterval(getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
+        }
+        @Override public void stop() { serverStatusCollector.stopRefreshScheduler(); }
+    }
+
+    private final class RconClientService implements RuntimeService {
+        @Override public void start() { reload(); }
+        @Override public void reload() { rcon.apply(getConfig().snapshot()); }
+        @Override public void stop() {
+            if (!rcon.stop()) throw new IllegalStateException("RCON 连接未确认释放");
+        }
+    }
+
+    private final class DynamicCommands implements RuntimeService {
+        @Override public void start() { dynamicCommandService.start(); }
+        @Override public void onConnectionClosed(String id) { dynamicCommandService.onConnectionClosed(id); }
+        @Override public void stop() {
+            PlatformResult<Void> result = dynamicCommandService.stop();
+            if (!result.isSuccess()) throw new IllegalStateException("DynamicCommandService: " + result.getMessage());
+        }
+    }
+
+    private final class WebsocketManagerService implements RuntimeService {
+        @Override public void start() {
+            websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, getConfig(), utils,
+                    QueQiaoRuntime.this::capabilityNotice);
+            websocketManager.setConnectionCloseListener(id -> {
+                if (state == RuntimeState.RUNNING || state == RuntimeState.STARTING) {
+                    lifecycle.connectionClosed(id, logger);
+                }
+            });
+        }
+
+        @Override public void stop() {
+            if (websocketManager == null) return;
+            WebsocketManager.StopResult result = websocketManager.stopWithResult(
+                    1000, WebsocketConstantMessage.SHUTDOWN);
+            if (!result.isServerStopped()) {
+                throw new IllegalStateException("WebSocket Server 未确认停止（端口可能仍在监听）");
+            }
+            websocketManager = null;
+        }
     }
 
     /**
@@ -619,13 +632,6 @@ public final class QueQiaoRuntime {
             // 可选元数据读取失败不影响事件发布。
             return null;
         }
-    }
-
-    private void initWebsocketManager() {
-        websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, getConfig(), utils,
-                this::capabilityNotice);
-        websocketManager.setConnectionCloseListener(dynamicCommandService::onConnectionClosed);
-        websocketManager.start();
     }
 
     public String sendRconCommand(String command) throws RconException {
@@ -712,7 +718,7 @@ public final class QueQiaoRuntime {
     }
 
     /**
-     * @return 本 Runtime 独占的状态采集器（实例级，不与其他 Runtime 共享）
+     * @return 本 Runtime 独占的状态采集器，显式装配未选择时为 null
      */
     public ServerStatusCollector getServerStatusCollector() {
         return serverStatusCollector;

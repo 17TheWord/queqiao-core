@@ -1,7 +1,9 @@
 package io.github.theword.queqiao.core.api;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
@@ -17,6 +19,12 @@ import org.slf4j.Logger;
  * @since 0.7.0
  */
 public final class DefaultApis {
+
+    /** 内置操作选择。动态命令的注册和注销始终成对启用。 */
+    public enum Operation {
+        BROADCAST, SEND_TITLE, SEND_ACTIONBAR, SEND_PRIVATE_MSG, GET_PLAYER, GET_PLAYER_LIST,
+        GET_WORLD_LIST, GET_WORLD, SEND_COMMAND, SEND_RCON_COMMAND, GET_STATUS, DYNAMIC_COMMANDS
+    }
 
     private DefaultApis() {
     }
@@ -38,6 +46,7 @@ public final class DefaultApis {
             Logger logger
     ) {
         return build(
+                EnumSet.complementOf(EnumSet.of(Operation.DYNAMIC_COMMANDS)),
                 platformContext,
                 serverStatusCollector,
                 rconCommandExecutor,
@@ -65,6 +74,7 @@ public final class DefaultApis {
             Logger logger
     ) {
         return build(
+                EnumSet.complementOf(EnumSet.of(Operation.DYNAMIC_COMMANDS)),
                 platformContext,
                 serverStatusCollector,
                 rconCommandExecutor,
@@ -92,6 +102,7 @@ public final class DefaultApis {
             Logger logger
     ) {
         return build(
+                EnumSet.complementOf(EnumSet.of(Operation.DYNAMIC_COMMANDS)),
                 platformContext,
                 serverStatusCollector,
                 rconCommandExecutor,
@@ -119,36 +130,70 @@ public final class DefaultApis {
             Logger logger,
             DynamicCommandService dynamicCommandService
     ) {
-        return build(
-                platformContext,
-                serverStatusCollector,
-                rconCommandExecutor,
-                new SendCommandApi(logger, platformContext, configSupplier),
-                dynamicCommandService,
-                logger);
+        EnumSet<Operation> operations = EnumSet.allOf(Operation.class);
+        if (dynamicCommandService == null) operations.remove(Operation.DYNAMIC_COMMANDS);
+        return selected(operations, platformContext, serverStatusCollector, rconCommandExecutor,
+                configSupplier, logger, dynamicCommandService);
+    }
+
+    /** 只构造所选实现。没有选择对应操作时允许省略其服务。 */
+    public static List<Api<?, ?>> selected(
+            Set<Operation> operations,
+            AbstractPlatformContext<?, ?, ?> platformContext,
+            ServerStatusCollector serverStatusCollector,
+            RconCommandExecutor rconCommandExecutor,
+            Supplier<Config> configSupplier,
+            Logger logger,
+            DynamicCommandService dynamicCommandService) {
+        return build(operations, platformContext, serverStatusCollector, rconCommandExecutor,
+                operations.contains(Operation.SEND_COMMAND)
+                        ? new SendCommandApi(logger, platformContext, configSupplier) : null,
+                dynamicCommandService, logger);
     }
 
     private static List<Api<?, ?>> build(
+            Set<Operation> operations,
             AbstractPlatformContext<?, ?, ?> platformContext,
             ServerStatusCollector serverStatusCollector,
             RconCommandExecutor rconCommandExecutor,
             SendCommandApi sendCommandApi,
             DynamicCommandService dynamicCommandService,
-            Logger logger
-    ) {
+            Logger logger) {
         List<Api<?, ?>> apis = new ArrayList<>();
-        apis.add(new BroadcastApi(logger, platformContext));
-        apis.add(new SendTitleApi(logger, platformContext));
-        apis.add(new SendActionBarApi(logger, platformContext));
-        apis.add(new SendPrivateMessageApi(logger, platformContext));
-        apis.add(new GetPlayerApi(logger, platformContext));
-        apis.add(new GetPlayerListApi(logger, platformContext));
-        apis.add(new GetWorldListApi(logger, platformContext));
-        apis.add(new GetWorldApi(logger, platformContext));
-        apis.add(sendCommandApi);
-        apis.add(new SendRconCommandApi(logger, rconCommandExecutor));
-        apis.add(new GetStatusApi(logger, serverStatusCollector));
-        if (dynamicCommandService != null) {
+        if (operations.contains(Operation.BROADCAST)) {
+            apis.add(new BroadcastApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.SEND_TITLE)) {
+            apis.add(new SendTitleApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.SEND_ACTIONBAR)) {
+            apis.add(new SendActionBarApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.SEND_PRIVATE_MSG)) {
+            apis.add(new SendPrivateMessageApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.GET_PLAYER)) {
+            apis.add(new GetPlayerApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.GET_PLAYER_LIST)) {
+            apis.add(new GetPlayerListApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.GET_WORLD_LIST)) {
+            apis.add(new GetWorldListApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.GET_WORLD)) {
+            apis.add(new GetWorldApi(logger, platformContext));
+        }
+        if (operations.contains(Operation.SEND_COMMAND)) {
+            apis.add(sendCommandApi);
+        }
+        if (operations.contains(Operation.SEND_RCON_COMMAND)) {
+            apis.add(new SendRconCommandApi(logger, rconCommandExecutor));
+        }
+        if (operations.contains(Operation.GET_STATUS)) {
+            apis.add(new GetStatusApi(logger, serverStatusCollector));
+        }
+        if (operations.contains(Operation.DYNAMIC_COMMANDS)) {
             apis.add(new RegisterCommandApi(logger, dynamicCommandService));
             apis.add(new UnregisterCommandApi(logger, dynamicCommandService));
         }
