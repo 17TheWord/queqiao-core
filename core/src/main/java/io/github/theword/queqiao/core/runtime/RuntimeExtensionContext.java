@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionContext;
 
@@ -11,6 +12,7 @@ import java.util.Objects;
  */
 final class RuntimeExtensionContext implements QueQiaoExtensionContext {
 
+    private final Logger logger;
     private final List<Api<?, ?>> apis;
 
     /** 注册阶段是否仍开放；{@code false} 表示已 seal */
@@ -19,9 +21,13 @@ final class RuntimeExtensionContext implements QueQiaoExtensionContext {
     /**
      * @param apis Runtime 正在装配的 API 列表，不得为 null
      */
-    RuntimeExtensionContext(List<Api<?, ?>> apis) {
+    RuntimeExtensionContext(List<Api<?, ?>> apis, Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
         this.apis = Objects.requireNonNull(apis, "apis");
     }
+
+    @Override
+    public Logger getLogger() { return logger; }
 
     @Override
     public void registerApi(Api<?, ?> api) {

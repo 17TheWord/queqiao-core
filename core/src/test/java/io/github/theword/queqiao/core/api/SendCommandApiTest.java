@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.Gson;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
@@ -10,8 +11,6 @@ import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.List;
@@ -25,11 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证命令开关、规范化、平台映射、无输出响应及配置实时生效。 */
 class SendCommandApiTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(SendCommandApiTest.class);
+    private static final Logger LOGGER = Logger.jdk(SendCommandApiTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static Config defaultConfig() {

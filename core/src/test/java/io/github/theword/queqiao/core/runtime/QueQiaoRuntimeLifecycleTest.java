@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.codec.StringCodec;
 import io.github.theword.queqiao.core.event.PlayerChatEvent;
@@ -13,8 +14,6 @@ import com.google.gson.JsonElement;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.util.UUID;
@@ -32,11 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证 Runtime 构造、启动、关闭与启动失败的状态迁移。 */
 class QueQiaoRuntimeLifecycleTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeLifecycleTest.class);
+    private static final Logger LOGGER = Logger.jdk(QueQiaoRuntimeLifecycleTest.class.getName());
 
     /** 空平台上下文：本用例只关心 Runtime 的生命周期，不需要平台行为 */
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =

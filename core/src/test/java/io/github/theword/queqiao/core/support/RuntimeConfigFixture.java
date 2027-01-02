@@ -1,8 +1,7 @@
 package io.github.theword.queqiao.core.support;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +11,7 @@ import java.nio.file.Path;
 /** 真实启动与重载测试的可写配置夹具；close 时还原旧文件或删除新文件。 */
 public final class RuntimeConfigFixture implements AutoCloseable {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeConfigFixture.class);
+    private static final Logger LOGGER = Logger.jdk(RuntimeConfigFixture.class.getName());
 
     private static final Path CONFIG_PATH = ConfigStore.resolveConfigPath(
             PlatformStubs.noopPlatformContext().getDataDirectory());

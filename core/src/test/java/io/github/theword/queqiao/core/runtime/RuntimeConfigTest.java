@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.codec.StringCodec;
@@ -10,8 +11,6 @@ import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RuntimeConfigTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeConfigTest.class);
+    private static final Logger LOGGER = Logger.jdk(RuntimeConfigTest.class.getName());
 
     @Test
     void missingAndEmptyFilesGenerateCoreAndAddonDefaults(@TempDir Path directory) throws IOException {
@@ -65,11 +64,11 @@ class RuntimeConfigTest {
     void writeFailureKeepsLoadedDefaults(@TempDir Path directory) throws IOException {
         RuntimeConfig runtime = new RuntimeConfig();
         runtime.registry().freeze();
-        runtime.current().set(ConfigKeys.DEBUG, true);
+        runtime.current().set(ConfigKeys.ENABLE_TRANSLATION, true);
         // 普通文件不能作为配置目录，在生成 YAML 时稳定触发 IOException。
         Path file = Files.createFile(directory.resolve("not-a-directory"));
         runtime.load(file, LOGGER);
-        assertTrue(runtime.current().isDefault(ConfigKeys.DEBUG));
+        assertTrue(runtime.current().isDefault(ConfigKeys.ENABLE_TRANSLATION));
         assertTrue(Files.isRegularFile(file));
     }
 }

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
@@ -9,8 +10,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -28,11 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Isolated
 class QueQiaoRuntimeStartupRollbackTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeStartupRollbackTest.class);
+    private static final Logger LOGGER = Logger.jdk(QueQiaoRuntimeStartupRollbackTest.class.getName());
 
     /** 空平台上下文：本用例只关心 Runtime 的启动失败语义，不需要平台行为 */
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.utils;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.config.Config;
@@ -14,8 +15,6 @@ import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
@@ -46,11 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 使用内存配置和真实端点验证 Manager 生命周期及启动失败。 */
 class WebsocketManagerLifecycleTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WebsocketManagerLifecycleTest.class);
+    private static final Logger LOGGER = Logger.jdk(WebsocketManagerLifecycleTest.class.getName());
     private static final Gson GSON = new Gson();
 
     /** 与生产一致：协议分发入口由上层创建后注入 Manager */

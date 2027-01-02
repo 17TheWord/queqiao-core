@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.platform;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
@@ -12,8 +13,6 @@ import io.github.theword.queqiao.core.translation.TranslationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("AbstractPlatformContext：数据目录与翻译服务")
 class PlatformTranslationServiceTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(PlatformTranslationServiceTest.class);
+    private static final Logger LOGGER = Logger.jdk(PlatformTranslationServiceTest.class.getName());
 
     @TempDir
     Path tempDir;
@@ -156,9 +155,16 @@ class PlatformTranslationServiceTest {
         writeConfig(tempDir, true);
         writeTranslate(tempDir, "zh_cn.json", "{\"hello\": \"你好\"}");
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
         TranslationService service = platform.getTranslationService();
+        java.util.List<String> messages = new java.util.ArrayList<>();
+        Logger logger = new Logger() {
+            public boolean isEnabled(Level level) { return true; }
+            public void log(Level level, String message, Throwable cause) { messages.add(message); }
+        };
+        QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).logger(logger).translation().build();
+        runtime.start();
         try {
+            assertTrue(messages.stream().anyMatch(message -> message.contains("翻译服务已就绪")));
             // ① 配置启用 → 启动即加载
             assertEquals(RuntimeState.RUNNING, runtime.getState(), "前置条件：Runtime 应已启动");
             assertTrue(service.isEnabled(), "启用配置下应加载翻译");
@@ -169,6 +175,7 @@ class PlatformTranslationServiceTest {
             runtime.reload();
             assertSame(service, platform.getTranslationService(), "reload 不应更换翻译服务实例");
             assertFalse(service.isEnabled(), "配置关闭后应禁用翻译");
+            assertTrue(messages.stream().anyMatch(message -> message.contains("翻译功能已在配置中禁用")));
             assertEquals("hello", service.translate("hello", new Object[0]));
 
             // ③ 改动 JSON 但不 reload → 暂不生效

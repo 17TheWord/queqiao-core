@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Map;
 import java.util.UUID;
 
@@ -11,8 +12,6 @@ import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -22,11 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证单查的 UUID 优先规则、400/404 映射及完整玩家模型。 */
 class GetPlayerApiTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(GetPlayerApiTest.class);
+    private static final Logger LOGGER = Logger.jdk(GetPlayerApiTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static Response dispatch(PlatformStubs.RecordingPlatformContext platform, String rawJson) {

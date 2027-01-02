@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
@@ -11,8 +12,6 @@ import io.github.theword.queqiao.core.utils.WebsocketManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
@@ -39,11 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 使用真实 TCP 验证 RCON 启动顺序、重载暂停接入与在途命令期间的关闭行为。 */
 class QueQiaoRuntimeRconReloadTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeRconReloadTest.class);
+    private static final Logger LOGGER = Logger.jdk(QueQiaoRuntimeRconReloadTest.class.getName());
     private static final String RCON_PASSWORD = "test-rcon-password";
 
     /** 端口竞争时的最大重试次数 */
@@ -260,7 +255,7 @@ class QueQiaoRuntimeRconReloadTest {
     @Test
     @DisplayName("RCON 组件停止后，迟到的建连结果不能重新发布")
     void lateConnectionCannotPublishAfterStop() throws Exception {
-        RuntimeRcon rcon = new RuntimeRcon(() -> LOGGER);
+        RuntimeRcon rcon = new RuntimeRcon(LOGGER);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try (FakeRconServer server = new FakeRconServer("late", true, false)) {
             Config config = PlatformStubs.defaultConfig();
@@ -295,7 +290,7 @@ class QueQiaoRuntimeRconReloadTest {
     @Test
     @DisplayName("两次启用都在认证时，先完成的旧连接不能占用新切换的空位")
     void earlierConnectionCannotPublishWhileNewerOneIsPending() throws Exception {
-        RuntimeRcon rcon = new RuntimeRcon(() -> LOGGER);
+        RuntimeRcon rcon = new RuntimeRcon(LOGGER);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try (FakeRconServer first = new FakeRconServer("old", true, false);
              FakeRconServer second = new FakeRconServer("new", true, false)) {

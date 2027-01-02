@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.io.ConfigDocument;
@@ -11,7 +12,6 @@ import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.config.io.ConfigWriteSnapshot;
 import io.github.theword.queqiao.core.config.io.ConfigWriter;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
-import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -72,11 +72,11 @@ final class RuntimeConfig {
 
         List<String> unknownCore = loaded.getUnknownCorePaths();
         if (!unknownCore.isEmpty()) {
-            logger.warn("配置文件存在当前版本不支持的字段（已保留、不会生效）：{}", unknownCore);
+            logger.warn("配置文件存在当前版本不支持的字段（已保留、不会生效），共 {} 项", unknownCore.size());
         }
         List<String> unknownAddons = loaded.getUnknownAddonPaths();
         if (!unknownAddons.isEmpty()) {
-            logger.info("检测到 {} 个扩展配置项（已保留）：{}", unknownAddons.size(), unknownAddons);
+            logger.info("检测到 {} 个扩展配置项（已保留）", unknownAddons.size());
         }
     }
 
@@ -84,7 +84,7 @@ final class RuntimeConfig {
         try {
             new ConfigWriter().write(ConfigWriteSnapshot.of(registry, target, document), path, logger);
         } catch (IOException e) {
-            logger.warn("生成配置文件 {} 失败：{}", path, e.getMessage());
+            logger.warn("生成配置文件 {} 失败：{}", path, e.getClass().getSimpleName());
         }
     }
 }

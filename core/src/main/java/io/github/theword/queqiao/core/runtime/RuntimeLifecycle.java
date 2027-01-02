@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.lifecycle.RuntimeService;
-import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,7 +57,7 @@ final class RuntimeLifecycle {
                 if (startupFailure != null && error != startupFailure) startupFailure.addSuppressed(error);
                 String detail = service.getClass().getName() + ": " + error;
                 failures.add(detail);
-                logger.error("关闭资源失败：{}", detail, error);
+                logger.error("关闭资源失败：{} ({})", service.getClass().getName(), error.getClass().getSimpleName());
             }
         }
         return Collections.unmodifiableList(failures);

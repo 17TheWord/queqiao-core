@@ -33,11 +33,6 @@ public final class ConfigKeys {
             .comment("是否启用 WebSocket 消息接收与事件分发（关闭不等于停止全部服务）")
             .build();
 
-    public static final ConfigKey<Boolean> DEBUG = ConfigKey.builder("debug", BooleanCodec.INSTANCE)
-            .defaultValue(false)
-            .comment("是否输出额外的调试日志（可能包含消息、命令等敏感内容）")
-            .build();
-
     public static final ConfigKey<String> SERVER_NAME = ConfigKey.builder("server_name", StringCodec.INSTANCE)
             .defaultValue("Server")
             .comment("服务器名称，当有多个服务器时，请使用不同的命名")
@@ -275,7 +270,6 @@ public final class ConfigKeys {
     public static List<ConfigKey<?>> all() {
         return Collections.unmodifiableList(Arrays.<ConfigKey<?>>asList(
                 ENABLE,
-                DEBUG,
                 SERVER_NAME,
                 ACCESS_TOKEN,
                 MESSAGE_PREFIX,

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -13,8 +14,6 @@ import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,11 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证 get_status 的 JSON 字段、嵌套、Ping 动态字段和 null 兼容性。 */
 class ServerStatusResponseTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ServerStatusResponseTest.class);
+    private static final Logger LOGGER = Logger.jdk(ServerStatusResponseTest.class.getName());
 
     private static Set<String> keysOf(JsonObject object) {
         Set<String> keys = new HashSet<>();

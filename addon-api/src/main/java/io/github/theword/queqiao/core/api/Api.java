@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -14,7 +15,6 @@ import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 import io.github.theword.queqiao.core.utils.GsonUtils;
-import org.slf4j.Logger;
 
 /**
  * 协议 API 基类。execute 统一解析负载和映射错误，子类实现 doExecute。实例跨连接和线程复用，不得保存请求状态；依赖通过构造器注入。

@@ -37,6 +37,7 @@ def verify_metadata(artifact, base):
         required = dep.findtext("{*}version")
         check(key not in deps and scope in {"compile", "runtime"}
               and dep.findtext("{*}optional", "false") == "false", f"{artifact}: unexpected {key}")
+        check(key[0] != "org.slf4j", f"{artifact}: direct SLF4J dependency")
         deps[key] = (required, scope)
         if key[0] == group:
             check(key[1] in modules and required == version, f"{artifact}: wrong dependency {key}")
@@ -45,10 +46,9 @@ def verify_metadata(artifact, base):
         for child in modules.keys() - {"core"}:
             check(deps.get((group, child)) == (version, "compile"), f"core must expose {child}")
     if artifact == "core-addon-api":
-        check(set(deps) == {(group, "core-common"), ("com.google.code.gson", "gson"),
-                            ("org.slf4j", "slf4j-api")}, "Unexpected addon dependencies")
+        check(set(deps) == {(group, "core-common"), ("com.google.code.gson", "gson")}, "Unexpected addon dependencies")
     if artifact == "core-config":
-        check(set(deps) == {("org.yaml", "snakeyaml"), ("org.slf4j", "slf4j-api")},
+        check(set(deps) == {("org.yaml", "snakeyaml"), (group, "core-common")},
               "Unexpected core-config dependencies")
 
     metadata = json.loads(Path(f"{base}.module").read_text())
@@ -72,6 +72,7 @@ def verify_jars(artifact, project, base):
                 continue
             check(name not in owners, f"{name} duplicated in {artifact} and {owners.get(name)}")
             owners[name] = artifact
+            check(b"org/slf4j" not in jar.read(entry), f"{name}: SLF4J reference")
             check(int.from_bytes(jar.read(entry)[6:8], "big") == 52, f"{name}: expected Java 8")
         sources = project / "src/main/java"
         for source in sources.rglob("*.java"):

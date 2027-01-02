@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.List;
 
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
@@ -8,7 +9,6 @@ import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.WorldQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.WorldQueries;
-import org.slf4j.Logger;
 
 /** 按 get_world_list 的世界名称查询单个世界。空名称返回 400，不存在返回 404，不支持返回 503。 */
 public final class GetWorldApi extends PlatformApi<WorldQueryPayload, WorldModel> {

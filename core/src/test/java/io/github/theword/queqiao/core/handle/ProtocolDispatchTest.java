@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.handle;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
@@ -12,8 +13,6 @@ import io.github.theword.queqiao.core.response.Response;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,11 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 通过 HTTP 入口验证分发状态码、负载校验及错误响应，不启动网络。 */
 class ProtocolDispatchTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProtocolDispatchTest.class);
+    private static final Logger LOGGER = Logger.jdk(ProtocolDispatchTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static final int BAD_REQUEST = ProtocolConstants.Status.BAD_REQUEST;
@@ -410,5 +405,27 @@ class ProtocolDispatchTest {
         dispatcher.openDispatch();
         assertNotNull(dispatcher.handleHttpJson(request));
         assertEquals(1, invocations.get(), "只有门控开启期间的那一条报文应被处理");
+    }
+
+    @Test
+    void debugDoesNotDiscloseRequestsOrExceptionMessages() {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        Logger logger = new Logger() {
+            public boolean isEnabled(Level level) { return true; }
+            public void log(Level level, String message, Throwable cause) {
+                assertNull(cause);
+                lines.add(level + " " + message);
+            }
+        };
+        HandleProtocolMessage handler = PlatformStubs.newDispatcher(logger, GSON);
+        handler.handleHttpJson("{\"api\":\"send_rcon_command\",\"data\":{\"command\":\"SECRET\"}}");
+        handler.handleHttpJson("{\"api\":\"SECRET\",\"unknown\":\"SECRET\"}");
+        handler.handleHttpJson("{\"malformed\":SECRET");
+        PlatformStubs.newDispatcher(logger, GSON, Collections.<Api<?, ?>>singletonList(new ThrowingApi()))
+                .handleHttpJson("{\"api\":\"boom\"}");
+        assertTrue(lines.stream().anyMatch(line -> line.startsWith("DEBUG 收到来自")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Rcon")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("RuntimeException")));
+        assertFalse(lines.toString().contains("SECRET"));
     }
 }

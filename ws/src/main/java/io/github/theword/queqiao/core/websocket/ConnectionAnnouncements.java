@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import org.java_websocket.WebSocket;
-import org.slf4j.Logger;
 
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;

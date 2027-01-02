@@ -1,10 +1,9 @@
 package io.github.theword.queqiao.core.translation;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -19,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @DisplayName("TranslationService：目录驱动的翻译加载与查询")
 class TranslationServiceTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TranslationServiceTest.class);
+    private static final Logger LOGGER = Logger.jdk(TranslationServiceTest.class.getName());
 
     @TempDir
     Path tempDir;

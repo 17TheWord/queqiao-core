@@ -35,7 +35,7 @@ class ConfigSynchronizerTest {
     private final ConfigWriter writer = new ConfigWriter();
 
     /** 配置项总数（用于测试空文档补齐默认值） */
-    private final Integer configSize = 26;
+    private final int configSize = ConfigKeys.all().size();
 
     private static ConfigRegistry newRegistry() {
         ConfigRegistry registry = new ConfigRegistry();

@@ -72,7 +72,8 @@ class QueQiaoRuntimeConfigTest {
             assertSame(registry, runtime.getConfigRegistry());
             assertSame(config, runtime.getConfig());
             assertSame(manager, runtime.getWebsocketManager());
-            assertTrue(runtime.utils.isDebugEnabled());
+            assertTrue(runtime.getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+            assertFalse(runtime.utils.isDebugEnabled());
             assertServerPort(router, 18102);
             assertEquals("custom", config.get(model));
             assertEquals("preserved", runtime.getConfigDocument().get("future_option"));
@@ -95,7 +96,8 @@ class QueQiaoRuntimeConfigTest {
                 assertThrows(ConfigValidationException.class, runtime::reload);
                 assertSame(config, runtime.getConfig());
                 assertSame(document, runtime.getConfigDocument());
-                assertTrue(runtime.utils.isDebugEnabled());
+                assertTrue(runtime.getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+                assertFalse(runtime.utils.isDebugEnabled());
                 assertEquals(Integer.valueOf(18101), config.get(ConfigKeys.WebSocket.PORT));
                 assertArrayEquals(bytes, Files.readAllBytes(ConfigStore.resolveConfigPath(directory)));
                 assertEquals(RuntimeState.RUNNING, runtime.getState());
@@ -119,7 +121,7 @@ class QueQiaoRuntimeConfigTest {
             assertSame(original, runtime.getConfig());
 
             Config replacement = new Config(runtime.getConfigRegistry());
-            replacement.set(ConfigKeys.DEBUG, true);
+            replacement.set(ConfigKeys.ENABLE_TRANSLATION, true);
             replacement.set(ConfigKeys.WebSocket.ENABLE, false);
             replacement.set(ConfigKeys.WebSocket.PORT, 18102);
             replacement.set(ConfigKeys.Command.ENABLE, true);
@@ -160,7 +162,7 @@ class QueQiaoRuntimeConfigTest {
             assertSame(manager, runtime.getWebsocketManager());
             assertSame(replacement, runtime.getConfig());
             assertSame(replacement, managerConfig(manager));
-            assertTrue(replacement.get(ConfigKeys.DEBUG));
+            assertTrue(replacement.get(ConfigKeys.ENABLE_TRANSLATION));
             assertFalse(runtime.utils.isDebugEnabled());
             assertServerPort(oldRouter, 18101);
             assertServerPort(newRouter, 18103);
@@ -181,7 +183,7 @@ class QueQiaoRuntimeConfigTest {
         try {
             runtime.start();
             assertSame(replacement, managerConfig(runtime.getWebsocketManager()));
-            assertTrue(replacement.get(ConfigKeys.DEBUG));
+            assertTrue(replacement.get(ConfigKeys.ENABLE_TRANSLATION));
             assertFalse(runtime.utils.isDebugEnabled());
             assertServerPort(runtime.createCommandRouter(), 18104);
         } finally {
@@ -212,7 +214,8 @@ class QueQiaoRuntimeConfigTest {
             manager.failRestart = false;
             runtime.reload();
             assertEquals(2, manager.restarts);
-            assertTrue(runtime.utils.isDebugEnabled());
+            assertTrue(runtime.getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+            assertFalse(runtime.utils.isDebugEnabled());
         } finally {
             runtime.shutdown();
         }
@@ -229,7 +232,8 @@ class QueQiaoRuntimeConfigTest {
             assertSame(manager.restartFailure, assertThrows(IllegalStateException.class, runtime::reload));
             assertEquals(1, manager.restarts);
             assertSame(runtime.getConfig(), manager.received);
-            assertTrue(runtime.utils.isDebugEnabled());
+            assertTrue(runtime.getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+            assertFalse(runtime.utils.isDebugEnabled());
             assertEquals(Boolean.TRUE, runtime.getConfigDocument().get("debug"));
             assertEquals(RuntimeState.RUNNING, runtime.getState());
         } finally {
@@ -296,8 +300,8 @@ class QueQiaoRuntimeConfigTest {
         return bytes;
     }
 
-    private static String yaml(boolean debug, int port) {
-        return "debug: " + debug + "\nenable_translation: false\n"
+    private static String yaml(boolean translation, int port) {
+        return "debug: true\nenable_translation: " + translation + "\n"
                 + "websocket_server:\n  enable: false\n  port: " + port + "\n"
                 + "websocket_client:\n  enable: false\n";
     }

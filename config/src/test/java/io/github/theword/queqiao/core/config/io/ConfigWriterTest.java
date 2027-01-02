@@ -207,7 +207,7 @@ class ConfigWriterTest {
         String yaml = render();
 
         assertTrue(yaml.contains("enable: true"));
-        assertTrue(yaml.contains("debug: false"));
+        assertFalse(yaml.contains("debug:"));
         assertTrue(yaml.contains("port: 8080"));
     }
 

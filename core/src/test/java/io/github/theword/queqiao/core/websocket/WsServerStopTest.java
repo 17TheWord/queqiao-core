@@ -1,11 +1,10 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -23,11 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证 selector 有界停止与端口释放，避免无限 join。 */
 class WsServerStopTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsServerStopTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsServerStopTest.class.getName());
     private static final Gson GSON = new Gson();
 
     /** 停止时使用的等待上限，与 {@code WebsocketManager} 的生产取值同一量级 */

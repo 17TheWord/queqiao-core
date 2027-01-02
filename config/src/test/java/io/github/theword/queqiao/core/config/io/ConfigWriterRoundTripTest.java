@@ -50,7 +50,7 @@ class ConfigWriterRoundTripTest {
 
         // 若干非默认值 + 代表性列表
         original.set(ConfigKeys.SERVER_NAME, "MyServer");
-        original.set(ConfigKeys.DEBUG, true);
+        original.set(ConfigKeys.ENABLE_TRANSLATION, true);
         original.set(ConfigKeys.WebSocket.PORT, 19132);
         original.set(ConfigKeys.WebSocketClient.URL_LIST, Arrays.asList("ws://a", "ws://b"));
         original.set(ConfigKeys.IGNORED_COMMANDS, Arrays.asList("say", "help"));
@@ -85,8 +85,8 @@ class ConfigWriterRoundTripTest {
         assertFalse(reloaded.isDefault(ConfigKeys.SERVER_NAME));
 
         // §31：默认值一旦被写入文件，再读回自然是 USER——这是正确行为
-        assertTrue(reloaded.contains(ConfigKeys.DEBUG), "被写入文件的默认值读回后应为 USER");
-        assertFalse(reloaded.isDefault(ConfigKeys.DEBUG));
+        assertTrue(reloaded.contains(ConfigKeys.ENABLE_TRANSLATION), "被写入文件的默认值读回后应为 USER");
+        assertFalse(reloaded.isDefault(ConfigKeys.ENABLE_TRANSLATION));
     }
 
     // 特殊字符串

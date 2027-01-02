@@ -1,11 +1,11 @@
 package example.blocks;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionContext;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
-import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.concurrent.Callable;

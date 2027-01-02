@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.utils;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
@@ -11,7 +12,6 @@ import io.github.theword.queqiao.core.websocket.WebSocketUrlNormalizer;
 import io.github.theword.queqiao.core.websocket.WsClient;
 import io.github.theword.queqiao.core.websocket.WsServer;
 import com.google.gson.Gson;
-import org.slf4j.Logger;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -128,7 +128,7 @@ public class WebsocketManager {
         try {
             listener.accept(connectionId);
         } catch (RuntimeException e) {
-            this.logger.warn("处理连接关闭回调失败：{}", e.getMessage());
+            this.logger.warn("处理连接关闭回调失败：{}", e.getClass().getSimpleName());
         }
     }
 
@@ -255,7 +255,7 @@ public class WebsocketManager {
                 WebSocketUrlNormalizer.normalize(this.config.get(ConfigKeys.WebSocketClient.URL_LIST));
 
         for (String rejectedUrl : normalized.getRejected()) {
-            this.logger.warn("WebSocket URL scheme 不受支持（仅支持 ws:// 与 wss://），已跳过：{}", rejectedUrl);
+            this.logger.warn("WebSocket URL scheme 不受支持（仅支持 ws:// 与 wss://），已跳过");
             messages.add(buildUriErrorMessage(rejectedUrl));
         }
 
@@ -299,12 +299,12 @@ public class WebsocketManager {
             wsClient.connect();
         } catch (URISyntaxException e) {
             discardFailedClient(wsClient);
-            this.logger.warn("WebSocket URL 格式错误，无法连接：{}", WebSocketUrlNormalizer.sanitizeForLog(websocketUrl));
+            this.logger.warn("WebSocket URL 格式错误，无法连接");
             messages.add(buildUriErrorMessage(websocketUrl));
         } catch (RuntimeException e) {
             discardFailedClient(wsClient);
             this.logger.warn(
-                    "WebSocket 客户端启动失败，url={}，error={}", WebSocketUrlNormalizer.sanitizeForLog(websocketUrl), e.getMessage());
+                    "WebSocket 客户端启动失败，error={}", e.getClass().getSimpleName());
             messages.add(buildUriErrorMessage(websocketUrl));
         }
     }
@@ -322,7 +322,7 @@ public class WebsocketManager {
         try {
             wsClient.stopWithoutReconnect(CLOSE_CODE_NORMAL, WebsocketConstantMessage.CLOSE_BY_RELOAD);
         } catch (RuntimeException e) {
-            utils.debugLog("清理启动失败的 WebSocket 客户端时出现异常：{}", e.getMessage());
+            utils.debugLog("清理启动失败的 WebSocket 客户端时出现异常：{}", e.getClass().getSimpleName());
         }
     }
 
@@ -353,7 +353,7 @@ public class WebsocketManager {
 
     private static void stopClient(WsClient client, int code, String reason, List<String> messages) {
         client.stopWithoutReconnect(code, reason);
-        messages.add(Tool.format(WebsocketConstantMessage.Client.CLOSING_CONNECTION, client.getURI(), code, reason));
+        messages.add(Tool.format(WebsocketConstantMessage.Client.CLOSING_CONNECTION, client.getURI().getHost(), code, reason));
     }
 
     /** 先停止旧 Client，再按新配置逐个尝试启动，失败记录日志且不回滚旧配置；启动不等于已握手。 */
@@ -689,6 +689,9 @@ public class WebsocketManager {
         }
 
         String json = gson.toJson(event);
+        if (utils.isDebugEnabled()) {
+            utils.debugLog("分发 WebSocket 事件（长度 {}）", json.length());
+        }
         wsClientSnapshot.forEach(wsClient -> sendClientEvent(wsClient, json));
         if (wsServerSnapshot != null) {
             broadcastServerEvent(wsServerSnapshot, json);
@@ -705,21 +708,17 @@ public class WebsocketManager {
         try {
             if (wsClient.isOpen()) {
                 wsClient.send(json);
-                utils.debugLog("WebSocket Client {} send message {}", wsClient.getURI(), json);
-            } else {
-                utils.debugLog("WebSocket Client {} is not connected, skip message {}", wsClient.getURI(), json);
             }
         } catch (RuntimeException e) {
-            logger.warn("WebSocket Client send failed, uri={}, error={}", wsClient.getURI(), e.getMessage());
+            logger.warn("WebSocket Client send failed, uri={}, error={}", wsClient.getURI().getHost(), e.getClass().getSimpleName());
         }
     }
 
     private void broadcastServerEvent(WsServer server, String json) {
         try {
             server.broadcast(json);
-            utils.debugLog("WebSocket Server broadcast message: {}", json);
         } catch (RuntimeException e) {
-            logger.warn("WebSocket Server broadcast failed, error={}", e.getMessage());
+            logger.warn("WebSocket Server broadcast failed, error={}", e.getClass().getSimpleName());
         }
     }
 

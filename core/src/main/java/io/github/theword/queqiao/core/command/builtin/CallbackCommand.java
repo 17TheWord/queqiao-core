@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command.builtin;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.ArgumentSpec;
 import io.github.theword.queqiao.core.command.ArgumentType;
 import io.github.theword.queqiao.core.command.CommandExecutionContext;
@@ -7,7 +8,6 @@ import io.github.theword.queqiao.core.command.CommandNode;
 import io.github.theword.queqiao.core.event.PlayerCallbackEvent;
 import io.github.theword.queqiao.core.event.base.BaseEvent;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
-import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.Objects;

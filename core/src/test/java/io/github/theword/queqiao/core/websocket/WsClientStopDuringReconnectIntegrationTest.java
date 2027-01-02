@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.support.RawWebSocketPeer;
@@ -8,8 +9,6 @@ import org.java_websocket.WebSocket;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.util.Collections;
@@ -24,11 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 使用受控真实对端验证 stop 与阻塞重连并发时的连接清理。 */
 class WsClientStopDuringReconnectIntegrationTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsClientStopDuringReconnectIntegrationTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsClientStopDuringReconnectIntegrationTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private ScheduledThreadPoolExecutor scheduler;

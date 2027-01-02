@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
@@ -8,7 +9,6 @@ import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.PlayerQueries;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
-import org.slf4j.Logger;
 
 /**
  * 查询单个在线玩家（get_player），UUID 优先于昵称，纯空白视为缺失。不在线返回 404，成功返回完整 PlayerModel（含地址等字段）；平台快照可能弱一致。

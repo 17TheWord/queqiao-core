@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -11,8 +12,6 @@ import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,11 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证基础 API 批次的名称、别名与平台依赖划分。 */
 class DefaultApisTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultApisTest.class);
+    private static final Logger LOGGER = Logger.jdk(DefaultApisTest.class.getName());
 
     private static final Set<String> EXPECTED_NAMES = new HashSet<>(Arrays.asList(
             "broadcast",

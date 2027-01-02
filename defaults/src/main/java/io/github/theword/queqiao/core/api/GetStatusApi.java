@@ -1,12 +1,12 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Objects;
 
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusResponse;
-import org.slf4j.Logger;
 
 /** 查询服务器状态（get_status），无负载，仅依赖状态采集器。 */
 public final class GetStatusApi extends Api<EmptyPayload, ServerStatusResponse> {

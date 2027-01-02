@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.platform;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -11,8 +12,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import com.google.gson.JsonElement;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandDefinition;
 import io.github.theword.queqiao.core.constant.BaseConstant;
@@ -55,9 +54,6 @@ public abstract class AbstractPlatformContext<S, C, P> implements PlatformMetada
 
     /** 平台未实现动态命令同步的说明 */
     private static final String MESSAGE_DYNAMIC_COMMANDS_UNSUPPORTED = "当前平台未实现动态命令注册";
-
-    /** 基类自建组件使用的日志实现，logger 名取 {@link BaseConstant#MODULE_NAME}。 */
-    private static final Logger LOGGER = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
 
     /** 服务端实例，构造时给出。 */
     public final S server;
@@ -274,7 +270,7 @@ public abstract class AbstractPlatformContext<S, C, P> implements PlatformMetada
                 service = translationService;
                 if (service == null) {
                     service = new TranslationService(
-                            getDataDirectory().resolve("translate"), LOGGER);
+                            getDataDirectory().resolve("translate"), Logger.jdk(BaseConstant.MODULE_NAME));
                     translationService = service;
                 }
             }

@@ -45,9 +45,9 @@ class LegacyConfigCompatibilityTest {
     }
 
     @Test
-    @DisplayName("注册全部核心配置项，并保持旧版 23 个路径兼容")
+    @DisplayName("注册全部核心配置项，并保留旧版除 debug 外的配置项")
     void declaresAllLegacyPaths() {
-        assertEquals(26, ConfigKeys.all().size(), "核心配置项数量应包含新增状态采集、Rcon 地址与 command.enable 配置");
+        assertEquals(25, ConfigKeys.all().size(), "核心配置项数量应包含新增状态采集、Rcon 地址与 command.enable 配置");
 
         ConfigRegistry registry = new ConfigRegistry();
         ConfigKeys.registerAll(registry);
@@ -73,9 +73,9 @@ class LegacyConfigCompatibilityTest {
     }
 
     @Test
-    @DisplayName("旧配置不产生任何未知字段")
-    void legacyConfigHasNoUnknownFields() {
-        assertEquals(Collections.emptyList(), result.getUnknownCorePaths(), "不应有未知核心字段");
+    @DisplayName("旧 debug 作为未知字段保留，不再控制日志")
+    void legacyDebugIsIgnored() {
+        assertEquals(Collections.singletonList("debug"), result.getUnknownCorePaths());
         assertEquals(Collections.emptyList(), result.getUnknownAddonPaths(), "不应有未知 addons 字段");
     }
 
@@ -84,7 +84,6 @@ class LegacyConfigCompatibilityTest {
     void legacyValuesAndTypes() {
         // 顶层
         assertEquals(Boolean.TRUE, runtime.get(ConfigKeys.ENABLE));
-        assertEquals(Boolean.FALSE, runtime.get(ConfigKeys.DEBUG));
         assertEquals("Server", runtime.get(ConfigKeys.SERVER_NAME));
         assertEquals("", runtime.get(ConfigKeys.ACCESS_TOKEN));
         assertEquals("[鹊桥]", runtime.get(ConfigKeys.MESSAGE_PREFIX));
@@ -133,7 +132,7 @@ class LegacyConfigCompatibilityTest {
         ConfigDocument document = result.getDocument();
 
         assertEquals(ConfigKeys.ENABLE.defaultValue(), document.get("enable"));
-        assertEquals(ConfigKeys.DEBUG.defaultValue(), document.get("debug"));
+        assertEquals(Boolean.FALSE, document.get("debug"));
         assertEquals(ConfigKeys.SERVER_NAME.defaultValue(), document.get("server_name"));
         assertEquals(ConfigKeys.ACCESS_TOKEN.defaultValue(), document.get("access_token"));
         assertEquals(ConfigKeys.MESSAGE_PREFIX.defaultValue(), document.get("message_prefix"));

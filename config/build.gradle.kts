@@ -1,6 +1,6 @@
 dependencies {
     // ConfigStore 和 ConfigWriter 的公开方法接收 Logger。
-    api("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
+    api(project(":common"))
     implementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
 }
 

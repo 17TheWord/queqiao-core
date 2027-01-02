@@ -1,9 +1,8 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,11 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证实例级状态缓存及未启动调度器时的同步回退。 */
 class ServerStatusCollectorCacheTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ServerStatusCollectorCacheTest.class);
+    private static final Logger LOGGER = Logger.jdk(ServerStatusCollectorCacheTest.class.getName());
 
     /** 与实现中的 SNAPSHOT_CACHE_TTL_MILLIS 保持一致，留出余量 */
     private static final long TTL_MILLIS = 2000L;

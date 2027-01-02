@@ -1,10 +1,10 @@
 package io.github.theword.queqiao.core.command.dynamic;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.DynamicCommandSync;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
-import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -77,7 +77,7 @@ public final class DynamicCommandService {
             try {
                 registry.put(definition, null);
             } catch (RuntimeException e) {
-                logger.warn("加载持久化动态命令 {} 失败，已跳过：{}", definition.getName(), e.getMessage());
+                logger.warn("加载持久化动态命令 {} 失败，已跳过：{}", definition.getName(), e.getClass().getSimpleName());
             }
         }
         synchronized (publicationLock) {
@@ -91,7 +91,7 @@ public final class DynamicCommandService {
         PlatformResult<Void> result = syncPlatform();
         if (!result.isSuccess()) {
             if (result.getCode() != PlatformResultCode.UNSUPPORTED || !activeDefinitions.isEmpty()) {
-                logger.warn("启动时同步动态命令到平台失败：{}", result.getMessage());
+                logger.warn("启动时同步动态命令到平台失败：{}", result.getCode());
             }
             scheduleRetry(result);
         }
@@ -169,7 +169,7 @@ public final class DynamicCommandService {
         }
         // 原操作可能已耗尽平台同步的等待预算；不要在请求线程再等待第二次提交。
         // 已发布定义仍是旧快照，失效节点不能执行；由后台重试恢复实际命令表。
-        logger.warn("动态命令 {} 已回滚注册表，等待恢复平台快照：{}", name, failure.getMessage());
+        logger.warn("动态命令 {} 已回滚注册表，等待恢复平台快照：{}", name, failure.getClass().getSimpleName());
         scheduleRetry(failure);
     }
 
@@ -196,7 +196,7 @@ public final class DynamicCommandService {
             }
             PlatformResult<Void> result = syncPlatform();
             if (!result.isSuccess()) {
-                logger.warn("连接断开，已从注册表清理 {} 条命令；平台同步失败：{}", removed.size(), result.getMessage());
+                logger.warn("连接断开，已从注册表清理 {} 条命令；平台同步失败：{}", removed.size(), result.getCode());
                 scheduleRetry(result);
             } else {
                 for (DynamicCommandDefinition definition : removed) {
@@ -301,7 +301,7 @@ public final class DynamicCommandService {
             logger.info("动态命令平台快照已恢复一致");
         } else {
             // 限制持续故障的日志噪音，首次失败已通过调用路径告警。
-            logger.debug("动态命令平台同步重试失败：{}", result.getMessage());
+            logger.debug("动态命令平台同步重试失败：{}", result.getCode());
             scheduleRetry(result);
         }
     }
@@ -353,7 +353,7 @@ public final class DynamicCommandService {
             store.save(registry.persistentDefinitions());
             return true;
         } catch (IOException | RuntimeException e) {
-            logger.error("保存持久化动态命令失败（{}）：{}", store.getFile(), e.getMessage());
+            logger.error("保存持久化动态命令失败（{}）：{}", store.getFile(), e.getClass().getSimpleName());
             return false;
         }
     }

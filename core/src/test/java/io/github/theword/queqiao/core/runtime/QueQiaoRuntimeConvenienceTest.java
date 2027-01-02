@@ -24,10 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证创建、便捷启动与命令路由 API；启动用例禁用连接以避免网络依赖。 */
 class QueQiaoRuntimeConvenienceTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
     private static final AbstractPlatformContext<?, ?, ?> PLATFORM =
             PlatformStubs.noopPlatformContext();
 

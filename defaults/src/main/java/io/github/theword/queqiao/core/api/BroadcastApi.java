@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Collections;
 import java.util.Set;
 
@@ -8,7 +9,6 @@ import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.MessagePayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.Messaging;
-import org.slf4j.Logger;
 
 /** 广播消息（broadcast，别名 send_msg），成功不返回平台数据。 */
 public final class BroadcastApi extends PlatformApi<MessagePayload, Void> {

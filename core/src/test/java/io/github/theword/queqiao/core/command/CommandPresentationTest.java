@@ -1,11 +1,10 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.CommandConstant;
 import io.github.theword.queqiao.core.support.FakeCommandExecutionContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -25,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 命令展示与权限元数据测试：listed / silent / requiresPermission / arguments */
 class CommandPresentationTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CommandPresentationTest.class);
+    private static final Logger LOGGER = Logger.jdk(CommandPresentationTest.class.getName());
 
     /** 可配置元数据的探针节点 */
     private static final class ProbeNode extends CommandNode<Object> {

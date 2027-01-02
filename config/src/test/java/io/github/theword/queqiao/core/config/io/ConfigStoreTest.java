@@ -1,10 +1,9 @@
 package io.github.theword.queqiao.core.config.io;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -18,11 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证配置写盘及备份轮换。 */
 class ConfigStoreTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(ConfigStoreTest.class);
+    private static final Logger LOGGER = Logger.jdk(ConfigStoreTest.class.getName());
 
     private static String read(Path path) throws IOException {
         return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
@@ -38,8 +39,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -82,7 +81,7 @@ public final class QueQiaoRuntime {
     /** 最终路由中仍由默认实例处理的主名。自定义同名替换不继承默认能力。 */
     private final Set<String> builtInNames;
 
-    private volatile Logger logger;
+    private final Logger logger;
     private volatile WebsocketManager websocketManager;
     private volatile List<String> shutdownFailures = Collections.emptyList();
     private volatile JsonElement messagePrefixJsonElement;
@@ -102,7 +101,7 @@ public final class QueQiaoRuntime {
     }
 
     QueQiaoRuntime(RuntimeBuilder plan, Consumer<List<Api<?, ?>>> apiConfigurer) {
-        this.logger = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
+        this.logger = plan.logger != null ? plan.logger : Logger.jdk(BaseConstant.MODULE_NAME);
         this.metadata = plan.platform;
         this.platformContext = metadata instanceof AbstractPlatformContext
                 ? (AbstractPlatformContext<?, ?, ?>) metadata : null;
@@ -115,7 +114,7 @@ public final class QueQiaoRuntime {
         }
         this.access = plan.access;
         this.websocketSelected = plan.websocket;
-        this.rcon = new RuntimeRcon(() -> this.logger);
+        this.rcon = new RuntimeRcon(logger);
         this.gson = GsonUtils.getGson();
         this.runtimeConfig = new RuntimeConfig();
         this.utils = new RuntimeUtils(runtimeConfig.current(), logger);
@@ -192,9 +191,9 @@ public final class QueQiaoRuntime {
         return canAnnounce() ? json : null;
     }
 
-    private static void installExtensions(
+    private void installExtensions(
             Collection<? extends QueQiaoExtension> extensions, List<Api<?, ?>> apis) {
-        RuntimeExtensionContext context = new RuntimeExtensionContext(apis);
+        RuntimeExtensionContext context = new RuntimeExtensionContext(apis, logger);
         try {
             for (QueQiaoExtension extension : extensions) {
                 Objects.requireNonNull(extension, "extensions 中不得包含 null 元素");
@@ -544,7 +543,7 @@ public final class QueQiaoRuntime {
             if (shutdownFailures.isEmpty()) {
                 logger.info("鹊桥关闭流程已执行完毕（未观察到明确的资源停止失败）");
             } else {
-                logger.error("鹊桥关闭流程已执行完毕，但以下资源未确认停止：{}", shutdownFailures);
+                logger.error("鹊桥关闭流程已执行完毕，有 {} 项资源未确认停止", shutdownFailures.size());
             }
         }
     }
@@ -561,7 +560,7 @@ public final class QueQiaoRuntime {
     private final class Translation implements RuntimeService {
         @Override public void start() { reload(); }
         @Override public void reload() {
-            platformContext.getTranslationService().reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
+            platformContext.getTranslationService().reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION), logger);
         }
         @Override public void stop() { platformContext.getTranslationService().disable(); }
     }
@@ -693,12 +692,12 @@ public final class QueQiaoRuntime {
                 }
             } catch (JsonSyntaxException e) {
                 if (criteria.startsWith("{")) {
-                    logger.warn("检测到前缀尝试使用 JSON 格式但语法错误: {}", e.getMessage());
+                    logger.warn("检测到前缀尝试使用 JSON 格式但语法错误: {}", e.getClass().getSimpleName());
                 }
             }
         }
 
-        logger.info("消息前缀将采用默认风格的文本前缀: {}", messagePrefixText);
+        logger.info("消息前缀将采用默认风格的文本前缀");
         JsonObject obj = new JsonObject();
         obj.addProperty("text", messagePrefixText);
         obj.addProperty("color", "yellow");
@@ -726,16 +725,6 @@ public final class QueQiaoRuntime {
 
     public Logger getLogger() {
         return logger;
-    }
-
-    /**
-     * 替换日志实现。只影响之后通过 {@link #getLogger()} 读取的路径；已构造的协作者
-     * 在构造时即捕获 logger，不受影响。
-     *
-     * @param logger 新的日志实现
-     */
-    public void setLogger(Logger logger) {
-        this.logger = logger;
     }
 
     public WebsocketManager getWebsocketManager() {

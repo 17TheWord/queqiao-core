@@ -17,7 +17,6 @@ dependencies {
     api(project(":defaults"))
     api(project(":rcon"))
     api(project(":ws"))
-    api("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
 
     // 保留既有 Runtime 依赖，不向编译类路径暴露。
     runtimeOnly("commons-io:commons-io:${property("commonsIoVersion")}")
@@ -26,7 +25,7 @@ dependencies {
     testImplementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
     testImplementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
 
-    // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
+    // 1.0.80 为 Draft 2020-12 注册了 items。测试使用 Java-WebSocket 已带入的 SLF4J API。
     testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
         exclude(group = "org.slf4j", module = "slf4j-api")
     }

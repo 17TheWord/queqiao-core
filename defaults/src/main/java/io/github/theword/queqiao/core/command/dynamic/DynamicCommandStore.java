@@ -1,10 +1,10 @@
 package io.github.theword.queqiao.core.command.dynamic;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.payload.RegisterCommandPayload;
-import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -51,7 +51,7 @@ public final class DynamicCommandStore {
         try {
             content = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            logger.warn("读取持久化动态命令文件失败（{}）：{}", file, e.getMessage());
+            logger.warn("读取持久化动态命令文件失败（{}）：{}", file, e.getClass().getSimpleName());
             return Collections.emptyList();
         }
         if (content.trim().isEmpty()) {
@@ -62,7 +62,7 @@ public final class DynamicCommandStore {
         try {
             payloads = gson.fromJson(content, RegisterCommandPayload[].class);
         } catch (JsonParseException e) {
-            logger.warn("解析持久化动态命令文件失败（{}），已忽略：{}", file, e.getMessage());
+            logger.warn("解析持久化动态命令文件失败（{}），已忽略：{}", file, e.getClass().getSimpleName());
             return Collections.emptyList();
         }
         if (payloads == null) {
@@ -81,7 +81,7 @@ public final class DynamicCommandStore {
                 }
                 result.add(definition);
             } catch (IllegalArgumentException e) {
-                logger.warn("跳过非法的持久化动态命令定义（{}）：{}", payload.getName(), e.getMessage());
+                logger.warn("跳过非法的持久化动态命令定义（{}）：{}", payload.getName(), e.getClass().getSimpleName());
             }
         }
         return result;

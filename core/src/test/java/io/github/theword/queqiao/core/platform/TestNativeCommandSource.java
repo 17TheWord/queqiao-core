@@ -1,11 +1,10 @@
 package io.github.theword.queqiao.core.platform;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import io.github.theword.queqiao.core.logging.Logger;
 
 public class TestNativeCommandSource {
 
-    private static final Logger log = LoggerFactory.getLogger(TestNativeCommandSource.class);
+    private static final Logger log = Logger.jdk(TestNativeCommandSource.class.getName());
 
     public boolean hasPermission(String permission) {
         if (permission.equals("permission")) {

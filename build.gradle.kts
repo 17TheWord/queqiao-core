@@ -51,7 +51,6 @@ subprojects {
     }
 
     dependencies {
-        "testImplementation"("org.slf4j:slf4j-simple:${property("slf4jSimpleVersion")}")
         "testImplementation"("org.junit.jupiter:junit-jupiter-api:${property("junitJupiterApiVersion")}")
         "testRuntimeOnly"("org.junit.jupiter:junit-jupiter-engine:${property("junitJupiterApiVersion")}")
         "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:${property("junitJupiterPlatformLauncherVersion")}")

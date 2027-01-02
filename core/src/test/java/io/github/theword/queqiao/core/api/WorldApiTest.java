@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.Gson;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.WorldModel;
@@ -8,8 +9,6 @@ import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.List;
@@ -23,11 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** {@code get_world_list} / {@code get_world} 协议测试 */
 class WorldApiTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WorldApiTest.class);
+    private static final Logger LOGGER = Logger.jdk(WorldApiTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static WorldModel overworld() {

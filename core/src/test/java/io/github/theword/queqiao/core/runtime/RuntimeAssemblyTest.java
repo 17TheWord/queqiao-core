@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
 import io.github.theword.queqiao.core.config.ConfigKeys;
@@ -12,7 +13,6 @@ import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.support.RuntimeConfigFixture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.helpers.NOPLogger;
 
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -121,7 +121,7 @@ class RuntimeAssemblyTest {
     }
 
     private Api<?, ?> named(String name) {
-        return new Api<EmptyPayload, String>(EmptyPayload.class, NOPLogger.NOP_LOGGER) {
+        return new Api<EmptyPayload, String>(EmptyPayload.class, Logger.jdk("test")) {
             @Override public String name() { return name; }
             @Override protected String doExecute(EmptyPayload ignored) { return "ok"; }
         };

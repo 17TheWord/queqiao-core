@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.builtin.HelpCommand;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.constant.CommandConstant;
@@ -13,8 +14,6 @@ import io.github.theword.queqiao.core.utils.WebsocketManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -32,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Isolated
 class DeferredCommandTreeTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DeferredCommandTreeTest.class);
+    private static final Logger LOGGER = Logger.jdk(DeferredCommandTreeTest.class.getName());
 
     private static final Object NATIVE_SOURCE = new Object();
 

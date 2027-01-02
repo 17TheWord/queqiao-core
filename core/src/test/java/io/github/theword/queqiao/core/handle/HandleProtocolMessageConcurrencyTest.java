@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.handle;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import io.github.theword.queqiao.core.payload.BasePayload;
@@ -7,8 +8,6 @@ import io.github.theword.queqiao.core.response.Response;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,11 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /** 验证共享分发入口的并发请求、异常映射及处理隔离。 */
 class HandleProtocolMessageConcurrencyTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(HandleProtocolMessageConcurrencyTest.class);
+    private static final Logger LOGGER = Logger.jdk(HandleProtocolMessageConcurrencyTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static final int THREAD_COUNT = 8;

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.theword.queqiao.core.utils.GsonUtils;
@@ -16,7 +17,6 @@ import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.runtime.RuntimeCapabilities.State;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -227,7 +227,7 @@ class RuntimeCapabilitiesTest {
         int aliasReads;
 
         ProbeApi(String primary, String alias) {
-            super(EmptyPayload.class, LoggerFactory.getLogger(ProbeApi.class));
+            super(EmptyPayload.class, Logger.jdk(ProbeApi.class.getName()));
             this.primary = primary;
             aliases.add(alias);
         }

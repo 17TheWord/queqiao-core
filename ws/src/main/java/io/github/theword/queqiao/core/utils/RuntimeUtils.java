@@ -1,8 +1,8 @@
 package io.github.theword.queqiao.core.utils;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
-import org.slf4j.Logger;
 
 import java.util.Objects;
 
@@ -56,10 +56,7 @@ public final class RuntimeUtils {
      * @param message 消息
      */
     public void debugLog(String message) {
-        if (!isDebugEnabled()) {
-            return;
-        }
-        logger.info("[DEBUG] " + message);
+        logger.debug(message);
     }
 
     /**
@@ -69,10 +66,7 @@ public final class RuntimeUtils {
      * @param args   参数
      */
     public void debugLog(String format, Object... args) {
-        if (!isDebugEnabled()) {
-            return;
-        }
-        logger.info("[DEBUG] " + format, args);
+        logger.debug(format, args);
     }
 
     /**
@@ -81,6 +75,6 @@ public final class RuntimeUtils {
      * @return true 表示开启了 debug
      */
     public boolean isDebugEnabled() {
-        return Boolean.TRUE.equals(config.get(ConfigKeys.DEBUG));
+        return logger.isDebugEnabled();
     }
 }

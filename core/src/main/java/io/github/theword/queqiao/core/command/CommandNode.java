@@ -1,8 +1,8 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.CommandConstant;
 import io.github.theword.queqiao.core.utils.Tool;
-import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -370,7 +370,7 @@ public abstract class CommandNode<NCS> {
             }
             return CommandConstant.SUCCESS_SIGNAL;
         } catch (Exception e) {
-            logger.error("命令执行出错", e);
+            logger.error("命令执行出错：{}", e.getClass().getSimpleName());
             if (!silent) {
                 context.reply("命令执行出错，请查看服务端日志。");
             }

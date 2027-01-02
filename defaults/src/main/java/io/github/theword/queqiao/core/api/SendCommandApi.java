@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -11,10 +12,9 @@ import io.github.theword.queqiao.core.payload.CommandPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.ConsoleCommands;
 import io.github.theword.queqiao.core.platform.PlatformResult;
-import org.slf4j.Logger;
 
 /**
- * 发送控制台命令（send_command），默认关闭（503）。去除首尾空白和一个前导斜杠，空命令返回 400。成功无执行输出，不保证命令业务成功；重复请求不去重。完整命令仅在 debug 日志输出。
+ * 发送控制台命令（send_command），默认关闭（503）。去除首尾空白和一个前导斜杠，空命令返回 400。成功无执行输出，不保证命令业务成功；重复请求不去重。日志不输出命令正文。
  */
 public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
 
@@ -98,9 +98,6 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
         requireSuccess(result);
 
         logger.info("已提交服务端控制台命令（长度 {}）", command.length());
-        if (logger.isDebugEnabled()) {
-            logger.debug("控制台命令内容（可能含敏感信息，仅 debug 级别输出）：{}", command);
-        }
         return null;
     }
 

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
@@ -32,6 +33,14 @@ public final class RuntimeBuilder {
     final Access access = new Access();
     boolean websocket, status, rcon, dynamic, translation;
     private boolean built;
+    Logger logger;
+
+    /** 构建前选择日志出口。未指定时采用 JDK 日志。 */
+    public RuntimeBuilder logger(Logger logger) {
+        checkOpen();
+        this.logger = Objects.requireNonNull(logger, "logger");
+        return this;
+    }
 
     RuntimeBuilder(PlatformMetadata platform) {
         this.platform = Objects.requireNonNull(platform, "platform");

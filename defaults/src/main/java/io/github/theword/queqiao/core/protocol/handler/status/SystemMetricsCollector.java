@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
-import org.slf4j.Logger;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;

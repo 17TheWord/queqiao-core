@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
@@ -10,8 +11,6 @@ import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.UnsupportedEncodingException;
 import java.net.InetSocketAddress;
@@ -34,11 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class WsServerHandshakeAuthTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsServerHandshakeAuthTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsServerHandshakeAuthTest.class.getName());
     private static final Gson GSON = new Gson();
 
     /** 与生产一致：Server 与 Client 共用同一个协议分发入口 */

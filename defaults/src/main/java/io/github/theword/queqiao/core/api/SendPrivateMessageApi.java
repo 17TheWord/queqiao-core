@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
@@ -9,7 +10,6 @@ import io.github.theword.queqiao.core.platform.Messaging;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import io.github.theword.queqiao.core.response.PrivateMessageResponse;
-import org.slf4j.Logger;
 
 /**
  * 发送私聊（send_private_msg）。昵称与 UUID 至少提供一项，UUID 优先。平台返回目标不存在时保留旧协议的 200 + playerNotFound。

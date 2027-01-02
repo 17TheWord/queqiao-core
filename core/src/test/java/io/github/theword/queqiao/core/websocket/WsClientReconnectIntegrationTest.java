@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import com.google.gson.Gson;
@@ -9,8 +10,6 @@ import org.java_websocket.handshake.ServerHandshake;
 import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -31,12 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 使用真实 Socket 验证重连、客户端隔离与线程数量控制。 */
 class WsClientReconnectIntegrationTest {
 
-    static {
-        // 必须在 LoggerFactory 初始化前设置，避免测试输出被大量 warn 淹没
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsClientReconnectIntegrationTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsClientReconnectIntegrationTest.class.getName());
     private static final Gson GSON = new Gson();
 
     /** 与生产一致：所有 Client 共用同一个协议分发入口 */

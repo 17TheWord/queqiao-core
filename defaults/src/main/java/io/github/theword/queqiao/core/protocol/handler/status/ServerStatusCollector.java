@@ -1,10 +1,10 @@
 package io.github.theword.queqiao.core.protocol.handler.status;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.event.model.ServerPerformance;
 import io.github.theword.queqiao.core.event.model.TpsInformation;
 import io.github.theword.queqiao.core.exception.status.MinecraftPingException;
-import org.slf4j.Logger;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
@@ -274,7 +274,7 @@ public final class ServerStatusCollector {
             }
             return logPath;
         } catch (Exception e) {
-            logger.warn("读取 regex.yml 失败，无法获取 server.properties：{}，错误：{}", regexConfigPath, e.getMessage());
+            logger.warn("读取 regex.yml 失败，无法获取 server.properties：{}，错误：{}", regexConfigPath, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -284,7 +284,7 @@ public final class ServerStatusCollector {
         try {
             logPathObject = Paths.get(logPath);
         } catch (Exception e) {
-            logger.warn("log_path 非法，无法获取 server.properties：{}，错误：{}", logPath, e.getMessage());
+            logger.warn("log_path 非法，无法获取 server.properties：{}，错误：{}", logPath, e.getClass().getSimpleName());
             return null;
         }
 
@@ -375,7 +375,7 @@ public final class ServerStatusCollector {
             }
             port = parsePort(configuredPort);
         } catch (IOException e) {
-            logger.warn("读取 server.properties 失败，状态接口将使用默认地址 {}:{}，错误：{}", host, port, e.getMessage());
+            logger.warn("读取 server.properties 失败，状态接口将使用默认地址 {}:{}，错误：{}", host, port, e.getClass().getSimpleName());
             setPingTarget(host, port, false);
             return;
         }

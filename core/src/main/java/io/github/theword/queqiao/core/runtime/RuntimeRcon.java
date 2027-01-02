@@ -1,18 +1,15 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import io.github.theword.queqiao.core.rcon.RconClient;
-import org.slf4j.Logger;
-
-import java.util.function.Supplier;
 
 /** 单个 Runtime 所有的 RCON 客户端、配置切换及连接状态。 */
 final class RuntimeRcon {
 
-    /** 切换时获取当前 Logger，保留 Runtime.setLogger 对后续客户端的影响。 */
-    private final Supplier<Logger> logger;
+    private final Logger logger;
 
     /** 写入时只在实例锁内交换快照。读侧一次读取启用标志与客户端，不等网络 IO。 */
     private volatile RconState rconState = RconState.DISABLED;
@@ -29,7 +26,7 @@ final class RuntimeRcon {
         }
     }
 
-    RuntimeRcon(Supplier<Logger> logger) {
+    RuntimeRcon(Logger logger) {
         this.logger = logger;
     }
 
@@ -51,7 +48,7 @@ final class RuntimeRcon {
         }
 
         RconClient replacement = new RconClient(
-                logger.get(),
+                logger,
                 snapshot.valueOf(ConfigKeys.Rcon.HOST),
                 snapshot.valueOf(ConfigKeys.Rcon.PORT),
                 snapshot.valueOf(ConfigKeys.Rcon.PASSWORD));

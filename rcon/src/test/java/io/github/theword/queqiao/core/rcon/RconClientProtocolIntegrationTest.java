@@ -1,10 +1,9 @@
 package io.github.theword.queqiao.core.rcon;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
@@ -31,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Wire-level tests against a small local TCP peer that speaks Minecraft RCON. */
 class RconClientProtocolIntegrationTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RconClientProtocolIntegrationTest.class);
+    private static final Logger LOGGER = Logger.jdk(RconClientProtocolIntegrationTest.class.getName());
     private static final String PASSWORD = "test-rcon-password";
     private static final long WAIT_SECONDS = 5L;
 

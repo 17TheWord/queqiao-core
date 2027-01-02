@@ -1,12 +1,12 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
 import org.java_websocket.WebSocket;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
-import org.slf4j.Logger;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URI;
@@ -29,6 +29,7 @@ public class WsClient extends WebSocketClient {
     private static final int CONNECTION_LOST_TIMEOUT_SECONDS = 60;
 
     private final Logger logger;
+    private final String endpoint;
     private final boolean enabled;
     private final HandleProtocolMessage handleProtocolMessage;
     private final ConnectionAnnouncements announcements;
@@ -112,6 +113,7 @@ public class WsClient extends WebSocketClient {
                     HandleProtocolMessage handleProtocolMessage, String serverName, String accessToken,
                     boolean enabled, RuntimeUtils utils, ConnectionAnnouncements announcements) {
         super(uri);
+        endpoint = uri.getHost() + ":" + uri.getPort();
         this.announcements = announcements;
         this.logger = logger;
         this.reconnectScheduler = reconnectScheduler;
@@ -141,7 +143,7 @@ public class WsClient extends WebSocketClient {
         WebSocket socket = getConnection();
         // stop 与重连可能竞争；已停止实例的迟到连接应关闭。
         if (this.stopped) {
-            this.logger.warn(WebsocketConstantMessage.Client.STOPPED_DISCARD_CONNECTION, getURI());
+            this.logger.warn(WebsocketConstantMessage.Client.STOPPED_DISCARD_CONNECTION, endpoint);
             close();
             return;
         }
@@ -159,7 +161,7 @@ public class WsClient extends WebSocketClient {
             cancelPendingReconnect();
             this.reconnectAttempts = 0;
         }
-        this.logger.info(WebsocketConstantMessage.Client.CONNECT_SUCCESSFUL, getURI());
+        this.logger.info(WebsocketConstantMessage.Client.CONNECT_SUCCESSFUL, endpoint);
         if (enabled && announcements != null) {
             announcements.opened(socket, () -> !stopped && openConnection == socket && getConnection() == socket);
         }
@@ -183,7 +185,7 @@ public class WsClient extends WebSocketClient {
                 send(response);
             }
         } catch (RuntimeException e) {
-            this.logger.error(WebsocketConstantMessage.Client.MESSAGE_HANDLE_FAILED, getURI(), e);
+            this.logger.error(WebsocketConstantMessage.Client.MESSAGE_HANDLE_FAILED, endpoint);
         }
     }
 
@@ -201,7 +203,7 @@ public class WsClient extends WebSocketClient {
             openConnection = null;
             announcements.closed(socket);
         }
-        this.logger.warn(WebsocketConstantMessage.Client.CLOSING_CONNECTION, getURI(), code, reason);
+        this.logger.warn(WebsocketConstantMessage.Client.CLOSING_CONNECTION, endpoint, code, "***");
         java.util.function.Consumer<String> listener = this.connectionCloseListener;
         if (listener != null) {
             String connectionId = HandleProtocolMessage.connectionIdOf(this);
@@ -209,7 +211,7 @@ public class WsClient extends WebSocketClient {
                 try {
                     listener.accept(connectionId);
                 } catch (RuntimeException e) {
-                    this.logger.warn("处理连接关闭回调失败：{}", e.getMessage());
+                    this.logger.warn("处理连接关闭回调失败：{}", e.getClass().getSimpleName());
                 }
             }
         }
@@ -224,7 +226,7 @@ public class WsClient extends WebSocketClient {
     @Override
     public void onError(Exception exception) {
         this.logger.warn(
-                WebsocketConstantMessage.Client.CONNECTION_ERROR, getURI(), exception.getMessage(), exception);
+                WebsocketConstantMessage.Client.CONNECTION_ERROR, endpoint, exception.getClass().getSimpleName());
     }
 
     /**
@@ -234,7 +236,7 @@ public class WsClient extends WebSocketClient {
      */
     private void requestReconnect(ReconnectReason reason) {
         if (this.stopped) {
-            utils.debugLog("WebSocket {} 已停止，跳过重连请求（reason={}）", getURI(), reason);
+            utils.debugLog("WebSocket {} 已停止，跳过重连请求（reason={}）", endpoint, reason);
             return;
         }
 
@@ -250,22 +252,22 @@ public class WsClient extends WebSocketClient {
                 // 该重置必须发生在 in-progress 检查之前，否则"重置计数"的意图会丢失。
                 this.reconnectAttempts = 0;
                 if (this.reconnectInProgress.get()) {
-                    this.logger.info("WebSocket {} 已有重连正在执行，跳过本次手动重连", getURI());
+                    this.logger.info("WebSocket {} 已有重连正在执行，跳过本次手动重连", endpoint);
                     return;
                 }
                 delaySeconds = 0L;
             } else {
                 if (!this.reconnectPolicy.isAutoReconnectEnabled()) {
-                    utils.debugLog("WebSocket {} 未启用自动重连，跳过（reason={}）", getURI(), reason);
+                    utils.debugLog("WebSocket {} 未启用自动重连，跳过（reason={}）", endpoint, reason);
                     return;
                 }
                 if (!this.reconnectPolicy.canAttempt(this.reconnectAttempts)) {
-                    this.logger.info(WebsocketConstantMessage.Client.MAX_RECONNECT_ATTEMPTS_REACHED, getURI());
+                    this.logger.info(WebsocketConstantMessage.Client.MAX_RECONNECT_ATTEMPTS_REACHED, endpoint);
                     return;
                 }
                 delaySeconds = this.reconnectPolicy.calculateReconnectDelay(this.reconnectAttempts);
                 this.reconnectAttempts++;
-                this.logger.warn(WebsocketConstantMessage.Client.RECONNECTING, getURI(), this.reconnectAttempts);
+                this.logger.warn(WebsocketConstantMessage.Client.RECONNECTING, endpoint, this.reconnectAttempts);
             }
 
             // 同一时刻最多一个逻辑 pending 重连：取消旧的并推进代际，使旧任务自行失效
@@ -286,7 +288,7 @@ public class WsClient extends WebSocketClient {
      */
     private void scheduleReconnectTask(long generation, long delaySeconds, ReconnectReason reason) {
         if (this.reconnectScheduler.isShutdown()) {
-            utils.debugLog("WebSocket {} 的重连调度器已关闭，跳过重连（reason={}）", getURI(), reason);
+            utils.debugLog("WebSocket {} 的重连调度器已关闭，跳过重连（reason={}）", endpoint, reason);
             return;
         }
         try {
@@ -301,7 +303,7 @@ public class WsClient extends WebSocketClient {
                 }
             }
         } catch (RejectedExecutionException e) {
-            utils.debugLog("WebSocket {} 的重连任务被拒绝（调度器已关闭）：{}", getURI(), e.getMessage());
+            utils.debugLog("WebSocket {} 的重连任务被拒绝（调度器已关闭）：{}", endpoint, e.getClass().getSimpleName());
         }
     }
 
@@ -318,7 +320,7 @@ public class WsClient extends WebSocketClient {
             }
             if (generation != this.reconnectGeneration) {
                 utils.debugLog(
-                        "WebSocket {} 的重连任务已过期（generation {} != {}），跳过", getURI(), generation, this.reconnectGeneration);
+                        "WebSocket {} 的重连任务已过期（generation {} != {}），跳过", endpoint, generation, this.reconnectGeneration);
                 return;
             }
             this.reconnectFuture = null;
@@ -326,7 +328,7 @@ public class WsClient extends WebSocketClient {
 
         // 代次过滤过期任务，CAS 阻止并发重连；阻塞操作不持状态锁。
         if (!this.reconnectInProgress.compareAndSet(false, true)) {
-            utils.debugLog("WebSocket {} 已有重连正在执行，跳过本次（reason={}）", getURI(), reason);
+            utils.debugLog("WebSocket {} 已有重连正在执行，跳过本次（reason={}）", endpoint, reason);
             return;
         }
 
@@ -334,14 +336,14 @@ public class WsClient extends WebSocketClient {
             super.reconnect();
         } catch (RuntimeException e) {
             // 重连自身异常不得逃出调度线程
-            this.logger.warn("WebSocket {} 重连执行异常：{}", getURI(), e.getMessage(), e);
+            this.logger.warn("WebSocket {} 重连执行异常：{}", endpoint, e.getClass().getSimpleName());
         } finally {
             this.reconnectInProgress.set(false);
         }
 
         // reset 可能重建 engine；停止期间完成的重连需再次关闭。
         if (this.stopped) {
-            utils.debugLog("WebSocket {} 在重连完成时已停止，关闭本次建立/残留的连接", getURI());
+            utils.debugLog("WebSocket {} 在重连完成时已停止，关闭本次建立/残留的连接", endpoint);
             close();
         }
     }

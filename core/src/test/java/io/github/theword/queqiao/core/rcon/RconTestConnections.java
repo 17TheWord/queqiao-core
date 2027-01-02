@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.rcon;
 
-import org.slf4j.Logger;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.io.IOException;
 
 /**

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.builtin.ListCommand;
 import io.github.theword.queqiao.core.command.builtin.ReconnectCommand;
 import io.github.theword.queqiao.core.command.builtin.HelpCommand;
@@ -15,8 +16,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -43,11 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Isolated
 class CommandLayerTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(CommandLayerTest.class);
+    private static final Logger LOGGER = Logger.jdk(CommandLayerTest.class.getName());
 
     private static final String SERVER_NAME = "TestServer";
 

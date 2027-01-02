@@ -1,10 +1,9 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.HandshakeImpl1Client;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
@@ -21,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConnectionAnnouncementsTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ConnectionAnnouncementsTest.class);
+    private static final Logger LOGGER = Logger.jdk(ConnectionAnnouncementsTest.class.getName());
     private final Queue<Runnable> tasks = new ArrayDeque<>();
     private final AtomicInteger reads = new AtomicInteger();
     private final ConnectionAnnouncements notices = new ConnectionAnnouncements(

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -16,7 +17,6 @@ import io.github.theword.queqiao.core.platform.PlayerQueries;
 import io.github.theword.queqiao.core.platform.ConsoleCommands;
 import io.github.theword.queqiao.core.protocol.RconCommandExecutor;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
-import org.slf4j.Logger;
 
 /**
  * 内置 API 装配器。基础批次包含 11 个 API；注入动态命令服务时另含注册与注销接口。返回列表交给路由器，可按需裁剪或追加。

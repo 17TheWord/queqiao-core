@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import java.io.UnsupportedEncodingException;
@@ -14,7 +15,6 @@ import java.util.function.Consumer;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
 import org.java_websocket.server.WebSocketServer;
-import org.slf4j.Logger;
 
 /**
  * WebSocket 服务端。校验服务器名、来源与已配置的访问令牌；令牌为空时不做 token 鉴权。
@@ -262,7 +262,7 @@ public class WsServer extends WebSocketServer {
             }
             this.logger.info(WebsocketConstantMessage.Server.CLIENT_CONNECTED, getClientAddress(webSocket));
         } catch (RuntimeException e) {
-            this.logger.error("处理连接握手时发生未预期异常，已主动关闭该连接。来自：{}", getClientAddress(webSocket), e);
+            this.logger.error("处理连接握手时发生未预期异常，已主动关闭该连接。来自：{}", getClientAddress(webSocket));
             closeQuietly(webSocket, CLOSE_CODE_INTERNAL_ERROR, "Internal server error during handshake");
             return;
         }
@@ -307,7 +307,7 @@ public class WsServer extends WebSocketServer {
             decodedServerName = URLDecoder.decode(rawServerName, StandardCharsets.UTF_8.name());
         } catch (IllegalArgumentException | UnsupportedEncodingException e) {
             this.logger.error(
-                    WebsocketConstantMessage.Server.SERVER_NAME_DECODE_FAILED_HEADER, getClientAddress(webSocket), rawServerName, e.getMessage());
+                    WebsocketConstantMessage.Server.SERVER_NAME_DECODE_FAILED_HEADER, getClientAddress(webSocket), "***", e.getClass().getSimpleName());
             closeQuietly(webSocket, CLOSE_CODE_POLICY_VIOLATION, "X-Self-name Header decode failed");
             return false;
         }
@@ -321,7 +321,7 @@ public class WsServer extends WebSocketServer {
 
         if (!decodedServerName.equals(this.serverName)) {
             this.logger.warn(
-                    WebsocketConstantMessage.Server.INVALID_SERVER_NAME_HEADER, getClientAddress(webSocket), decodedServerName);
+                    WebsocketConstantMessage.Server.INVALID_SERVER_NAME_HEADER, getClientAddress(webSocket), "***");
             closeQuietly(webSocket, CLOSE_CODE_POLICY_VIOLATION, "X-Self-name Header is wrong");
             return false;
         }
@@ -401,7 +401,7 @@ public class WsServer extends WebSocketServer {
                 try {
                     listener.accept(connectionId);
                 } catch (RuntimeException e) {
-                    this.logger.warn("处理连接关闭回调失败：{}", e.getMessage());
+                    this.logger.warn("处理连接关闭回调失败：{}", e.getClass().getSimpleName());
                 }
             }
         }
@@ -444,20 +444,8 @@ public class WsServer extends WebSocketServer {
         }
     }
 
-    /**
-     * 解析异常消息
-     *
-     * <p>{@code getMessage()} 可能为 null，此时回退到类名，避免日志出现无意义的 {@code null}。
-     *
-     * @param exception 异常，允许为 null
-     * @return 可读的错误信息
-     */
     private static String resolveErrorMessage(Exception exception) {
-        if (exception == null) {
-            return "unknown";
-        }
-        String message = exception.getMessage();
-        return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
+        return exception == null ? "unknown" : exception.getClass().getSimpleName();
     }
 
     /** 当服务器启动时执行 */

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command.builtin;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.ArgumentSpec;
 import io.github.theword.queqiao.core.command.ArgumentType;
 import io.github.theword.queqiao.core.command.CommandNode;
@@ -11,8 +12,6 @@ import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.support.FakeCommandExecutionContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** {@link CallbackCommand} 契约测试 */
 class CallbackCommandTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CallbackCommandTest.class);
+    private static final Logger LOGGER = Logger.jdk(CallbackCommandTest.class.getName());
 
     private static PlayerModel player() {
         PlayerModel player = new PlayerModel("Steve");

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command.dynamic;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import io.github.theword.queqiao.core.support.PlatformStubs;
@@ -7,8 +8,6 @@ import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +25,7 @@ import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DynamicCommandReconciliationTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(DynamicCommandReconciliationTest.class);
+    private static final Logger LOGGER = Logger.jdk(DynamicCommandReconciliationTest.class.getName());
 
     @TempDir Path tempDir;
     private DynamicCommandService service;

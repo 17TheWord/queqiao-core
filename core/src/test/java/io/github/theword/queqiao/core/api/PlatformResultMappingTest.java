@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Collections;
 import java.util.Map;
 
@@ -18,8 +19,6 @@ import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,11 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证平台结果的协议映射，以及 API 子类覆盖特殊映射的行为。 */
 class PlatformResultMappingTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(PlatformResultMappingTest.class);
+    private static final Logger LOGGER = Logger.jdk(PlatformResultMappingTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static Response dispatch(AbstractPlatformContext<?, ?, ?> platform, String rawJson) {

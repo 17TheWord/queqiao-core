@@ -1,11 +1,11 @@
 package io.github.theword.queqiao.core.utils;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.helpers.NOPLogger;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,7 +25,7 @@ class RuntimeUtilsTest {
     }
 
     private static RuntimeUtils newUtils(Config config) {
-        return new RuntimeUtils(config, NOPLogger.NOP_LOGGER);
+        return new RuntimeUtils(config, Logger.jdk("test"));
     }
 
     // isIgnoredCommand：返回语义必须保持 String
@@ -80,22 +80,30 @@ class RuntimeUtilsTest {
     void debugDisabledByDefault() {
         RuntimeUtils utils = newUtils(defaultConfig());
 
-        assertFalse(utils.isDebugEnabled(), "DEBUG 的 Schema 默认值为 false");
+        assertFalse(utils.isDebugEnabled(), "默认 JUL 未启用 FINE");
         utils.debugLog("不应输出");
         utils.debugLog("不应输出 {} 与 {}", 1, 2);
     }
 
     @Test
-    @DisplayName("debug 开启后 isDebugEnabled 为 true")
-    void debugEnabledFollowsConfig() {
-        Config config = defaultConfig();
-        RuntimeUtils utils = newUtils(config);
-
-        config.set(ConfigKeys.DEBUG, true);
-        assertTrue(utils.isDebugEnabled(), "配置开启 debug 后应立即生效");
-
-        config.set(ConfigKeys.DEBUG, false);
-        assertFalse(utils.isDebugEnabled(), "配置关闭 debug 后应立即失效");
+    @DisplayName("debug 等级由宿主动态控制")
+    void debugFollowsLogger() {
+        java.util.List<String> messages = new java.util.ArrayList<>();
+        boolean[] enabled = {false};
+        RuntimeUtils utils = new RuntimeUtils(defaultConfig(), new Logger() {
+            public boolean isEnabled(Level level) { return enabled[0] && level == Level.DEBUG; }
+            public void log(Level level, String message, Throwable cause) { messages.add(message); }
+        });
+        utils.debugLog("disabled {}", new Object() {
+            @Override public String toString() { throw new AssertionError(); }
+        });
+        enabled[0] = true;
+        assertTrue(utils.isDebugEnabled());
+        utils.debugLog("one");
+        utils.debugLog("two {}", 2);
+        enabled[0] = false;
+        assertFalse(utils.isDebugEnabled());
+        assertEquals(Arrays.asList("one", "two 2"), messages);
     }
 
     // 构造器不变量
@@ -103,7 +111,7 @@ class RuntimeUtilsTest {
     @Test
     @DisplayName("构造器拒绝 null 依赖")
     void constructorRejectsNulls() {
-        assertThrows(NullPointerException.class, () -> new RuntimeUtils(null, NOPLogger.NOP_LOGGER));
+        assertThrows(NullPointerException.class, () -> new RuntimeUtils(null, Logger.jdk("test")));
         assertThrows(NullPointerException.class, () -> new RuntimeUtils(defaultConfig(), null));
     }
 }

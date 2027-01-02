@@ -1,13 +1,12 @@
 package io.github.theword.queqiao.core.platform;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class TestPlayer extends TestNativeCommandSource {
 
-    private static final Logger log = LoggerFactory.getLogger(TestPlayer.class);
+    private static final Logger log = Logger.jdk(TestPlayer.class.getName());
 
     private final String name;
     private final UUID uuid;

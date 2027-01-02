@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import com.google.gson.Gson;
@@ -7,8 +8,6 @@ import org.java_websocket.WebSocket;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.util.Collections;
@@ -22,11 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证停止后迟到消息不派发，迟到连接不保留。 */
 class WsClientStopTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsClientStopTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsClientStopTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private ScheduledThreadPoolExecutor scheduler;

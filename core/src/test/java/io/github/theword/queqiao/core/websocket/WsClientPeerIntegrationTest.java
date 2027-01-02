@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.websocket;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.protocol.RconCommandExecutor;
@@ -12,8 +13,6 @@ import org.java_websocket.handshake.ClientHandshake;
 import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
@@ -33,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 真实客户端连接本地测试对端，记录握手和消息；不使用生产 WsServer 的来源拒绝规则。 */
 class WsClientPeerIntegrationTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(WsClientPeerIntegrationTest.class);
+    private static final Logger LOGGER = Logger.jdk(WsClientPeerIntegrationTest.class.getName());
     private static final Gson GSON = new Gson();
     private static final long WAIT_SECONDS = 5L;
     private static final String SERVER_NAME = "TestClient";

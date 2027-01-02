@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.rcon.RconClient;
 import io.github.theword.queqiao.core.rcon.RconTestConnections;
@@ -12,8 +13,6 @@ import com.google.gson.Gson;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
@@ -33,11 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 注入关闭失败，验证继续清理其他组件、失败可见性及 STOPPED 语义。 */
 class QueQiaoRuntimeShutdownTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeShutdownTest.class);
+    private static final Logger LOGGER = Logger.jdk(QueQiaoRuntimeShutdownTest.class.getName());
     private static final Gson GSON = new Gson();
     private static final AbstractPlatformContext<?, ?, ?> PLATFORM_CONTEXT = PlatformStubs.noopPlatformContext();
     private static final String RCON_PASSWORD = "test-password";

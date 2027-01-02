@@ -1,15 +1,14 @@
 package io.github.theword.queqiao.core.response;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResponseTest {
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.jdk(getClass().getName());
 
     @Test
     void testJsonData() {

@@ -1,8 +1,7 @@
 package io.github.theword.queqiao.core.support;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +11,7 @@ import java.nio.file.Path;
 /** 禁用 WebSocket Server/Client 和 RCON 的配置夹具；close 还原旧配置或删除新建文件。 */
 public final class DisabledConfigFixture implements AutoCloseable {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(DisabledConfigFixture.class);
+    private static final Logger LOGGER = Logger.jdk(DisabledConfigFixture.class.getName());
 
     private static final Path CONFIG_PATH = ConfigStore.resolveConfigPath(
             PlatformStubs.noopPlatformContext().getDataDirectory());

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.extension;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 
 /**
@@ -8,6 +9,9 @@ import io.github.theword.queqiao.core.api.Api;
  * @since 0.7.0-beta.3
  */
 public interface QueQiaoExtensionContext {
+
+    /** 获取宿主在构建时选择的日志出口。 */
+    Logger getLogger();
 
     /**
      * 装配期间向 Runtime 注册非空 API；与内置或其他扩展重名时构造路由失败。

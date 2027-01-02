@@ -1,9 +1,9 @@
 package io.github.theword.queqiao.core.rcon;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import org.glavo.rcon.AuthenticationException;
 import org.glavo.rcon.Rcon;
-import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -163,7 +163,7 @@ public class RconClient {
             return;
         } catch (IOException e) {
             finishConnecting();
-            logger.warn("Rcon 连接失败：", e);
+            logger.warn("Rcon 连接失败：{}", e.getClass().getSimpleName());
             return;
         } catch (RuntimeException e) {
             finishConnecting();
@@ -243,7 +243,7 @@ public class RconClient {
             target.abort();
         } catch (Exception e) {
             // 中止失败：保留引用，后续 stop() 会再次尝试（不做连接恢复，只是不丢引用）
-            logger.warn("Rcon 连接关闭失败，保留连接引用以便重试：{}", e.getMessage(), e);
+            logger.warn("Rcon 连接关闭失败，保留连接引用以便重试：{}", e.getClass().getSimpleName());
             return;
         }
 
@@ -320,7 +320,7 @@ public class RconClient {
             if (cause != null) {
                 cause.addSuppressed(abortError);
             } else {
-                logger.warn("Rcon 连接释放失败：{}", abortError.getMessage(), abortError);
+                logger.warn("Rcon 连接释放失败：{}", abortError.getClass().getSimpleName());
             }
         }
     }

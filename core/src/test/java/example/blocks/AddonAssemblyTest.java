@@ -1,5 +1,6 @@
 package example.blocks;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -22,7 +23,6 @@ import org.java_websocket.handshake.ServerHandshake;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -65,7 +65,7 @@ class AddonAssemblyTest {
         return new BlockAddon(game, (source, area, write) ->
                 source.getConnectionId() != null && "demo".equals(area.world)
                         && (!write || allowed.get()),
-                game, LoggerFactory.getLogger("blocks"));
+                game, Logger.jdk("blocks"));
     }
 
     @Test

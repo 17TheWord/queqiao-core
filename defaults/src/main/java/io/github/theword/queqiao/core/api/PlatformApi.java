@@ -1,9 +1,9 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.Objects;
 
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
-import org.slf4j.Logger;
 
 /**
  * 平台 API 的兼容基类。内置实现各自保存所需的窄接口；实例跨请求复用，不保存请求状态。

@@ -1,17 +1,16 @@
 package io.github.theword.queqiao.core.payload;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TitlePayloadTest {
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.jdk(getClass().getName());
 
     @Test
     void testAllTitle() {

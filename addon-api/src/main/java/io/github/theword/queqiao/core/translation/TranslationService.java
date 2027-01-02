@@ -1,9 +1,9 @@
 package io.github.theword.queqiao.core.translation;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,7 +31,7 @@ public class TranslationService {
 
     private final Set<String> missingKeys = ConcurrentHashMap.newKeySet();
 
-    private final Logger logger;
+    private volatile Logger logger;
 
     /** 翻译文件所在目录，构造后不再变化。 */
     private final Path directory;
@@ -57,6 +57,12 @@ public class TranslationService {
         return state.enabled;
     }
 
+    /** Runtime 启动时接管平台可能已提前创建的翻译服务，保留服务引用。 */
+    public synchronized void reload(boolean enabled, Logger logger) {
+        this.logger = Objects.requireNonNull(logger, "logger");
+        reload(enabled);
+    }
+
     /**
      * 按开关重载翻译并整体发布。关闭时不读盘；目录读取失败保留旧状态，单文件失败跳过，无有效条目时停用。
      *
@@ -74,7 +80,7 @@ public class TranslationService {
             translations = scanAndLoad(directory);
         } catch (IOException e) {
             // 本轮无法可靠读取目录时保留上一份完整状态，避免短暂 I/O 故障清空翻译。
-            logger.warn("读取翻译目录失败，保留当前翻译状态：{}，原因：{}", directory, e.getMessage());
+            logger.warn("读取翻译目录失败，保留当前翻译状态：{}，原因：{}", directory, e.getClass().getSimpleName());
             return;
         }
 
@@ -156,7 +162,7 @@ public class TranslationService {
         } catch (Exception e) {
             // 单文件失败只影响本文件：丢弃本次可能已解析出的部分结果，返回空 Map，
             // 让调用方继续合并其余文件。目录级失败不经过这里（见 scanAndLoad）。
-            logger.warn("加载翻译文件失败: {}, 原因: {}", file.getFileName(), e.getMessage());
+            logger.warn("加载翻译文件失败: {}, 原因: {}", file.getFileName(), e.getClass().getSimpleName());
             return Collections.emptyMap();
         }
         return data;

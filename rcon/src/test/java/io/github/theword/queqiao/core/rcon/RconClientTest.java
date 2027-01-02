@@ -1,10 +1,9 @@
 package io.github.theword.queqiao.core.rcon;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
@@ -24,11 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RconClientTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(RconClientTest.class);
+    private static final Logger LOGGER = Logger.jdk(RconClientTest.class.getName());
 
     /** 断言"某个操作没有阻塞"时使用的宽松上限（避免慢机器上的抖动） */
     private static final long NON_BLOCKING_UPPER_BOUND_MILLIS = 2_000L;

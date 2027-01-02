@@ -1,12 +1,12 @@
 package io.github.theword.queqiao.core.protocol;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.BasePayload;
 import io.github.theword.queqiao.core.response.Response;
-import org.slf4j.Logger;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -109,7 +109,7 @@ public class ProtocolRouter {
 
         Api<?, ?> apiImpl = apis.get(api);
         if (apiImpl == null) {
-            this.logger.warn(BaseConstant.UNKNOWN_API + "{}", api);
+            this.logger.warn("收到未注册的 API 请求");
             return Response.failed(ProtocolConstants.Status.NOT_FOUND, BaseConstant.UNKNOWN_API + api);
         }
 
@@ -119,8 +119,8 @@ public class ProtocolRouter {
         } catch (ProtocolException e) {
             return Response.failed(e.getCode(), e.getMessage(), e.getData());
         } catch (Exception e) {
-            // 只有真正的内部异常才归 500；此处记录堆栈但不回传任何请求内容
-            this.logger.error("处理 api={} 的请求时发生未预期异常", api, e);
+            // 只有真正的内部异常才归 500；仅记已注册的 API 名和异常类型，异常消息可能包含凭据
+            this.logger.error("处理 api={} 的请求时发生未预期异常：{}", api, e.getClass().getSimpleName());
             // 只回传稳定的通用文案：异常信息 / 堆栈 / 类名可能携带文件路径、URI、token 等内部细节
             return Response.failed(
                     ProtocolConstants.Status.INTERNAL_ERROR, ProtocolConstants.Message.INTERNAL_ERROR);

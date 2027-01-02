@@ -1,11 +1,10 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.CommandConstant;
 import io.github.theword.queqiao.core.support.FakeCommandExecutionContext;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -24,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证命令来源身份、权限、回执与节点执行契约。 */
 class CommandNodeContractTest {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CommandNodeContractTest.class);
+    private static final Logger LOGGER = Logger.jdk(CommandNodeContractTest.class.getName());
 
     /** 探针命令：记录 native source 与执行次数 */
     private static final class ProbeNode<NCS> extends CommandNode<NCS> {

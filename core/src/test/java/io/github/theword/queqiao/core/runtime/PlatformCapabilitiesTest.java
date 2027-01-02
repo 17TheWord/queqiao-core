@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
 import io.github.theword.queqiao.core.api.GetWorldListApi;
 import io.github.theword.queqiao.core.event.model.WorldModel;
@@ -8,7 +9,6 @@ import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.WorldQueries;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.helpers.NOPLogger;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -60,7 +60,7 @@ class PlatformCapabilitiesTest {
         QueQiaoRuntime runtime = QueQiaoRuntime.builder(new Worlds())
                 .defaultsOnly(Operation.GET_WORLD, Operation.GET_WORLD_LIST).build();
         assertEquals(2, runtime.capabilities().routes.size());
-        GetWorldListApi api = new GetWorldListApi(NOPLogger.NOP_LOGGER,
+        GetWorldListApi api = new GetWorldListApi(Logger.jdk("test"),
                 () -> PlatformResult.success(Collections.emptyList()));
         assertTrue(api.execute(null).isEmpty());
     }

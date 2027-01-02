@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -14,8 +15,6 @@ import io.github.theword.queqiao.core.response.Response;
 import io.github.theword.queqiao.core.support.PlatformStubs;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,11 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 验证在线玩家列表只包含昵称和 UUID，不泄露完整模型字段。 */
 class GetPlayerListApiTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(GetPlayerListApiTest.class);
+    private static final Logger LOGGER = Logger.jdk(GetPlayerListApiTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static Response dispatch(PlatformStubs.RecordingPlatformContext platform, String rawJson) {

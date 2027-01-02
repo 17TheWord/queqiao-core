@@ -47,3 +47,12 @@ QueQiaoRuntime events = plan.build();
 ## 许可证
 
 本项目使用 [MIT](./LICENSE) 许可证开源。
+
+## 日志与旧配置迁移
+
+宿主在 `QueQiaoRuntime.builder(platform).logger(logger)` 注入
+`io.github.theword.queqiao.core.logging.Logger`，附属用 `context.getLogger()`。
+原先接收 SLF4J 的构造器改收该接口，移除了构建后的 `setLogger`，平台和附属需重新编译。
+独立配置工具可传 `Logger.jdk("MyTool")`。宿主管理等级，JDK 默认实现将 DEBUG 映射为 FINE。
+新配置不生成 `debug`。旧键作为未知项保留并忽略，可手动删除。日志不回显协议正文或完整命令。
+Java-WebSocket 自身仍需要 SLF4J API，加载器打包时须单独处理它的依赖。

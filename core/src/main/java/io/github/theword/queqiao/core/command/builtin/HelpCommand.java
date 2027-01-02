@@ -1,8 +1,8 @@
 package io.github.theword.queqiao.core.command.builtin;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.CommandExecutionContext;
 import io.github.theword.queqiao.core.command.CommandNode;
-import org.slf4j.Logger;
 
 import java.util.List;
 

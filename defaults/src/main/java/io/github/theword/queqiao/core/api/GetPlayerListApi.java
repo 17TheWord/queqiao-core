@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.util.List;
 
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
@@ -7,7 +8,6 @@ import io.github.theword.queqiao.core.event.model.PlayerSummaryModel;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.PlayerQueries;
-import org.slf4j.Logger;
 
 /** 查询在线玩家列表（get_player_list），忽略 data，仅返回昵称和 UUID，不分页。完整信息需单独调用 get_player。 */
 public final class GetPlayerListApi extends PlatformApi<EmptyPayload, List<PlayerSummaryModel>> {

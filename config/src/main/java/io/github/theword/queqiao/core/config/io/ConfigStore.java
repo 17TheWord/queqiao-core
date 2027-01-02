@@ -1,7 +1,7 @@
 package io.github.theword.queqiao.core.config.io;
 
-import org.slf4j.Logger;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;

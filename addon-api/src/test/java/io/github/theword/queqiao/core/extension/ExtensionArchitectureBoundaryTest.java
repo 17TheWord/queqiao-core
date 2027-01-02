@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.extension;
 
 import io.github.theword.queqiao.core.api.Api;
+import io.github.theword.queqiao.core.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -133,18 +134,12 @@ class ExtensionArchitectureBoundaryTest {
     }
 
     @Test
-    @DisplayName("QueQiaoExtensionContext 只暴露 registerApi(Api)")
-    void queQiaoExtensionContextExposesOnlyRegisterApi() {
-        Method[] methods = QueQiaoExtensionContext.class.getDeclaredMethods();
-
-        assertEquals(1, methods.length,
-                "QueQiaoExtensionContext 应只有 registerApi 一个方法，实际=" + Arrays.toString(methods));
-        assertEquals("registerApi", methods[0].getName());
-        assertEquals(void.class, methods[0].getReturnType());
-        assertArrayEquals(
-                new Class<?>[]{Api.class},
-                methods[0].getParameterTypes(),
-                "registerApi 的参数必须是 Api");
+    @DisplayName("QueQiaoExtensionContext 仅暴露 API 注册与宿主日志")
+    void contextExposesOnlyRegistrationAndLogging() throws NoSuchMethodException {
+        Class<QueQiaoExtensionContext> type = QueQiaoExtensionContext.class;
+        assertEquals(2, type.getDeclaredMethods().length);
+        assertEquals(void.class, type.getMethod("registerApi", Api.class).getReturnType());
+        assertEquals(Logger.class, type.getMethod("getLogger").getReturnType());
     }
 
     @Test

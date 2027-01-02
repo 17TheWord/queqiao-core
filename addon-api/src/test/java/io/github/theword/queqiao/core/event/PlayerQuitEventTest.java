@@ -1,16 +1,15 @@
 package io.github.theword.queqiao.core.event;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerQuitEventTest {
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.jdk(getClass().getName());
 
     private PlayerModel createFakePlayerModel() {
         PlayerModel player = new PlayerModel();

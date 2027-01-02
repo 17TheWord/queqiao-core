@@ -1,10 +1,10 @@
 package io.github.theword.queqiao.core.command.builtin;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.CommandExecutionContext;
 import io.github.theword.queqiao.core.command.CommandNode;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.utils.WebsocketManager;
-import org.slf4j.Logger;
 
 import java.util.function.Supplier;
 

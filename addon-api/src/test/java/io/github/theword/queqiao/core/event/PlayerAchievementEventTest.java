@@ -1,13 +1,12 @@
 package io.github.theword.queqiao.core.event;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.event.model.TranslateModel;
 import io.github.theword.queqiao.core.event.model.achievement.AchievementModel;
 import io.github.theword.queqiao.core.event.model.achievement.DisplayModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
 
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerAchievementEventTest {
 
-    private final Logger logger = LoggerFactory.getLogger(getClass());
+    private final Logger logger = Logger.jdk(getClass().getName());
 
     @BeforeEach
     void setUp() {

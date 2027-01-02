@@ -1,10 +1,10 @@
 package io.github.theword.queqiao.core.config.io;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.schema.ConfigNode;
 import io.github.theword.queqiao.core.config.schema.ConfigSectionNode;
 import io.github.theword.queqiao.core.config.codec.ConfigCodec;
-import org.slf4j.Logger;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.handle;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.CommonConstants;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
@@ -13,7 +14,6 @@ import io.github.theword.queqiao.core.websocket.WsClient;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import org.java_websocket.WebSocket;
-import org.slf4j.Logger;
 
 import java.util.Collection;
 import java.util.Locale;
@@ -162,7 +162,7 @@ public class HandleProtocolMessage {
             return null;
         }
 
-        // 脱敏与截断只在开启 debug 时执行，避免每条消息都多解析一次 JSON
+        // 脱敏与截断只在开启 debug 时执行，不解析或回显正文
         if (utils.isDebugEnabled()) {
             utils.debugLog(
                     "收到来自 {} 的 {} 消息（原始长度 {}）：{}",
@@ -178,7 +178,7 @@ public class HandleProtocolMessage {
                     "解析来自 {} 的 {} 消息失败：请求体不是合法 JSON（原始长度 {}）", address, source, lengthOf(rawJsonMessage));
             return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
         } catch (RuntimeException e) {
-            this.logger.error("解析来自 {} 的 {} 消息时发生未预期异常", address, source, e);
+            this.logger.error("解析来自 {} 的 {} 消息时发生未预期异常：{}", address, source, e.getClass().getSimpleName());
             return Response.failed(ProtocolConstants.Status.INTERNAL_ERROR, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
         }
 
@@ -215,15 +215,5 @@ public class HandleProtocolMessage {
 
     private static int lengthOf(String rawJsonMessage) {
         return rawJsonMessage == null ? 0 : rawJsonMessage.length();
-    }
-
-    /**
-     * 生成调试日志的部分脱敏与截断文本，无法保证任意敏感内容均被遮蔽。
-     *
-     * @param rawJsonMessage 原始消息
-     * @return 脱敏并截断后的文本
-     */
-    private String describeForLog(String rawJsonMessage) {
-        return LogSanitizer.sanitize(rawJsonMessage);
     }
 }

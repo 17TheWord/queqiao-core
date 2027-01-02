@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
@@ -12,8 +13,6 @@ import io.github.theword.queqiao.core.support.PlatformStubs;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,11 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 通过 apiConfigurer 捕获装配的 API 集合，验证扩展注册、路由分发与失败契约。 */
 class QueQiaoRuntimeExtensionTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(QueQiaoRuntimeExtensionTest.class);
+    private static final Logger LOGGER = Logger.jdk(QueQiaoRuntimeExtensionTest.class.getName());
     private static final Gson GSON = new Gson();
 
     private static final AbstractPlatformContext<?, ?, ?> PLATFORM =
@@ -163,7 +158,7 @@ class QueQiaoRuntimeExtensionTest {
     @Test
     @DisplayName("RuntimeExtensionContext.registerApi(null) 抛 NullPointerException")
     void registerNullApiIsRejected() {
-        RuntimeExtensionContext context = new RuntimeExtensionContext(new ArrayList<>());
+        RuntimeExtensionContext context = new RuntimeExtensionContext(new ArrayList<>(), LOGGER);
 
         assertThrows(NullPointerException.class, () -> context.registerApi(null));
     }
@@ -172,7 +167,7 @@ class QueQiaoRuntimeExtensionTest {
     @DisplayName("RuntimeExtensionContext 注册成功后把 API 追加进同一份列表")
     void registerApiAppendsToBackingList() {
         List<Api<?, ?>> apis = new ArrayList<>();
-        RuntimeExtensionContext context = new RuntimeExtensionContext(apis);
+        RuntimeExtensionContext context = new RuntimeExtensionContext(apis, LOGGER);
         NamedApi api = new NamedApi("appended", LOGGER);
 
         context.registerApi(api);
@@ -184,7 +179,7 @@ class QueQiaoRuntimeExtensionTest {
     @Test
     @DisplayName("RuntimeExtensionContext.seal() 幂等，且 seal 后注册一律失败")
     void sealIsIdempotentAndBlocksFurtherRegistration() {
-        RuntimeExtensionContext context = new RuntimeExtensionContext(new ArrayList<>());
+        RuntimeExtensionContext context = new RuntimeExtensionContext(new ArrayList<>(), LOGGER);
 
         context.seal();
         context.seal();

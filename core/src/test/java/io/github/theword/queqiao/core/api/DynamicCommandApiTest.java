@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.api;
 
+import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
@@ -15,8 +16,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -30,11 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /** {@code register_command} / {@code unregister_command} 协议测试 */
 class DynamicCommandApiTest {
 
-    static {
-        System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
-    }
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(DynamicCommandApiTest.class);
+    private static final Logger LOGGER = Logger.jdk(DynamicCommandApiTest.class.getName());
     private static final Gson GSON = GsonUtils.getGson();
 
     @TempDir
