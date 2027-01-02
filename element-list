@@ -4,7 +4,6 @@ io.github.theword.queqiao.core.command.builtin
 io.github.theword.queqiao.core.command.dynamic
 io.github.theword.queqiao.core.config
 io.github.theword.queqiao.core.config.codec
-io.github.theword.queqiao.core.config.exception
 io.github.theword.queqiao.core.config.io
 io.github.theword.queqiao.core.config.schema
 io.github.theword.queqiao.core.config.sync
@@ -17,6 +16,7 @@ io.github.theword.queqiao.core.event.model.achievement
 io.github.theword.queqiao.core.event.model.death
 io.github.theword.queqiao.core.event.player
 io.github.theword.queqiao.core.exception
+io.github.theword.queqiao.core.exception.config
 io.github.theword.queqiao.core.exception.protocol
 io.github.theword.queqiao.core.exception.rcon
 io.github.theword.queqiao.core.exception.response
