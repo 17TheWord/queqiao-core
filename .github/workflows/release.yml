@@ -22,7 +22,7 @@ on:
 concurrency:
   # Prevent the same release tag from being published concurrently.
   # A later run waits instead of cancelling the active release.
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  group: core-release-drafter
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +32,7 @@ jobs:
 
     permissions:
       contents: write
+      pull-requests: read
 
     steps:
       - name: Resolve the release tag
@@ -63,22 +64,30 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ steps.release.outputs.tag }}
+          ref: refs/tags/${{ steps.release.outputs.tag }}
 
-      # Prevent accidentally publishing a release tag that already has
-      # a GitHub Release. This also protects against manual re-runs.
       - name: Check GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::GitHub Release '$TAG' already exists."
-            echo "::error::Publishing the same release tag again is blocked."
-            exit 1
+          if is_draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+            if [ "$is_draft" != true ]; then
+              echo "::error::GitHub Release '$TAG' has already been published."
+              exit 1
+            fi
           fi
 
-          echo "GitHub Release '$TAG' does not exist. Continuing."
+      - name: Prepare release draft for the tag
+        uses: release-drafter/release-drafter@v8.1.0
+        with:
+          config-name: file:.github/release-drafter.yml
+          name: QueQiao Core ${{ steps.release.outputs.version }}
+          tag: ${{ steps.release.outputs.tag }}
+          version: ${{ steps.release.outputs.version }}
+          commitish: refs/tags/${{ steps.release.outputs.tag }}
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          publish: false
 
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
@@ -194,7 +203,7 @@ jobs:
           publish_branch: pages
           keep_files: false
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release.outputs.version }}
@@ -208,14 +217,6 @@ jobs:
             exit 1
           fi
 
-          args=()
-
-          if [ "$PRERELEASE" = true ]; then
-            args+=(--prerelease)
-          fi
-
-          gh release create "$TAG" \
-            --generate-notes \
-            "${args[@]}" \
-            --title "QueQiao Core $VERSION" \
-            "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
+          gh release edit "$TAG" --verify-tag --draft=false --prerelease="$PRERELEASE" \
+            --title "QueQiao Core $VERSION"
