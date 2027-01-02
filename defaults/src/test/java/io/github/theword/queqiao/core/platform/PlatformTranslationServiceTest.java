@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.platform;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
@@ -101,7 +102,7 @@ class PlatformTranslationServiceTest {
         writeConfig(tempDir, true);
         writeTranslate(tempDir, "zh_cn.json", "{\"death.attack.player\": \"%s 被击败了\"}");
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             assertTrue(platform.getTranslationService().isEnabled(), "配置启用后应加载翻译");
             assertEquals("Steve 被击败了", platform.getTranslationService()
@@ -121,7 +122,7 @@ class PlatformTranslationServiceTest {
         writeConfig(tempDir, false);
         writeTranslate(tempDir, "zh_cn.json", "{\"hello\": \"你好\"}");
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             assertFalse(platform.getTranslationService().isEnabled(), "配置禁用时不应加载翻译");
             assertEquals("hello", platform.getTranslationService().translate("hello", new Object[0]));
@@ -137,7 +138,7 @@ class PlatformTranslationServiceTest {
         writeConfig(tempDir, true);
         writeTranslate(tempDir, "zh_cn.json", "{\"a\": \"甲\"}");
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             runtime.reload();
 
@@ -161,7 +162,7 @@ class PlatformTranslationServiceTest {
             public boolean isEnabled(Level level) { return true; }
             public void log(Level level, String message, Throwable cause) { messages.add(message); }
         };
-        QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).logger(logger).translation().build();
+        QueQiaoRuntime runtime = new Defaults().translation().assemble(platform, logger).build();
         runtime.start();
         try {
             assertTrue(messages.stream().anyMatch(message -> message.contains("翻译服务已就绪")));

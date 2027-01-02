@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.builtin.HelpCommand;
 import io.github.theword.queqiao.core.config.Config;
@@ -40,7 +41,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("Runtime 不存在时可构造并完整遍历命令树")
     void treeIsCompleteWithoutRuntime() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> null);
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(LOGGER, () -> null);
 
         assertEquals("queqiao", tree.getName(), "根节点名应为命令前缀");
         assertEquals("queqiao", tree.getFullPermissionNode());
@@ -93,7 +94,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("工厂不在构造期解析 Runtime（供应商抛异常也不影响建树）")
     void factoryDoesNotResolveRuntime() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(
                 LOGGER,
                 () -> { throw new AssertionError("构造期不得读取 Runtime"); });
 
@@ -107,11 +108,11 @@ class DeferredCommandTreeTest {
     @DisplayName("Runtime 启动后 info / list / reconnect / reload / help 均正常执行")
     void commandsWorkAfterRuntimeStarts() throws Exception {
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
-            QueQiaoRuntime runtime = QueQiaoRuntime.start(PlatformStubs.noopPlatformContext());
+            QueQiaoRuntime runtime = Defaults.start(PlatformStubs.noopPlatformContext());
             try {
                 assertEquals(RuntimeState.RUNNING, runtime.getState());
                 RootCommand<Object> tree =
-                        QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> runtime);
+                        DefaultCommands.createDeferredCommandTree(LOGGER, () -> runtime);
 
                 FakeCommandExecutionContext<Object> info =
                         new FakeCommandExecutionContext<>(NATIVE_SOURCE);
@@ -162,7 +163,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("Runtime 为 null 时依赖运行状态的命令回执未就绪且不抛异常")
     void commandsFailSafelyWithoutRuntime() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> null);
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(LOGGER, () -> null);
 
         List<List<String>> paths = Arrays.asList(
                 Arrays.asList("server", "info"),
@@ -187,9 +188,9 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("Runtime 已创建但未启动（WebsocketManager 尚不存在）同样回执未就绪")
     void createdButNotStartedRuntimeIsNotReady() {
-        QueQiaoRuntime notStarted = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
+        QueQiaoRuntime notStarted = Defaults.create(PlatformStubs.noopPlatformContext());
         RootCommand<Object> tree =
-                QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> notStarted);
+                DefaultCommands.createDeferredCommandTree(LOGGER, () -> notStarted);
 
         FakeCommandExecutionContext<Object> context =
                 new FakeCommandExecutionContext<>(NATIVE_SOURCE);
@@ -202,7 +203,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("不依赖运行状态的命令（根命令 / help）在未就绪时仍可用")
     void runtimeIndependentCommandsStillWork() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> null);
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(LOGGER, () -> null);
 
         FakeCommandExecutionContext<Object> root = new FakeCommandExecutionContext<>(NATIVE_SOURCE);
         execute(tree, root, Collections.emptyList());
@@ -221,11 +222,11 @@ class DeferredCommandTreeTest {
     @DisplayName("更换 Runtime 后使用新 Runtime 的依赖，无需重建命令树")
     void swappedRuntimeIsUsedOnNextExecution() throws Exception {
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
-            QueQiaoRuntime running = QueQiaoRuntime.start(PlatformStubs.noopPlatformContext());
-            QueQiaoRuntime notStarted = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
+            QueQiaoRuntime running = Defaults.start(PlatformStubs.noopPlatformContext());
+            QueQiaoRuntime notStarted = Defaults.create(PlatformStubs.noopPlatformContext());
             AtomicReference<QueQiaoRuntime> current = new AtomicReference<>(running);
             RootCommand<Object> tree =
-                    QueQiaoRuntime.createDeferredCommandTree(LOGGER, current::get);
+                    DefaultCommands.createDeferredCommandTree(LOGGER, current::get);
 
             try {
                 FakeCommandExecutionContext<Object> before =
@@ -258,7 +259,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("同一棵树重复执行不会重建节点")
     void repeatedExecutionKeepsSameNodes() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> null);
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(LOGGER, () -> null);
 
         List<CommandNode<Object>> before = new ArrayList<>(tree.getChildren());
         CommandNode<Object> clientBefore = find(tree, "client");
@@ -284,7 +285,7 @@ class DeferredCommandTreeTest {
     @Test
     @DisplayName("工厂返回的树已冻结，晚到的 addChild 被拒绝（含深层节点）")
     void frozenTreeRejectsLateRegistration() {
-        RootCommand<Object> tree = QueQiaoRuntime.createDeferredCommandTree(LOGGER, () -> null);
+        RootCommand<Object> tree = DefaultCommands.createDeferredCommandTree(LOGGER, () -> null);
 
         assertTrue(tree.isFrozen(), "根节点应已冻结");
         assertTrue(find(tree, "client").isFrozen(), "freeze 应递归到深层节点");

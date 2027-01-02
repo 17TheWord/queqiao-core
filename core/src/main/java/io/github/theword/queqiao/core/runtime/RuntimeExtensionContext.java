@@ -22,8 +22,8 @@ final class RuntimeExtensionContext implements QueQiaoExtensionContext {
      * @param apis Runtime 正在装配的 API 列表，不得为 null
      */
     RuntimeExtensionContext(List<Api<?, ?>> apis, Logger logger) {
-        this.logger = Objects.requireNonNull(logger, "logger");
-        this.apis = Objects.requireNonNull(apis, "apis");
+        this.logger = logger;
+        this.apis = apis;
     }
 
     @Override

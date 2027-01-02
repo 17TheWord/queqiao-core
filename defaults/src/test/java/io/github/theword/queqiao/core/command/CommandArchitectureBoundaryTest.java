@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 验证 NCS 与命令执行上下文仅在命令子系统内传播，Runtime 方法级工厂除外。 */
+/** 验证 NCS 与命令执行上下文仅在命令子系统内传播。 */
 class CommandArchitectureBoundaryTest {
 
     private static final String COMMAND_PACKAGE_DIR =
@@ -110,8 +110,7 @@ class CommandArchitectureBoundaryTest {
                 "平台上下文不属于 Command 子系统");
     }
 
-    /** Runtime 的方法级泛型工厂是允许使用 NCS 的唯一例外。 */
-    private static final String NCS_FACTORY_EXCEPTION = "runtime/QueQiaoRuntime.java";
+    private static final String RUNTIME_SOURCE = "runtime/QueQiaoRuntime.java";
 
     /** 形如 {@code private final CommandRouter<NCS> xxx;} 的字段声明 */
     private static final java.util.regex.Pattern NCS_FIELD =
@@ -126,8 +125,7 @@ class CommandArchitectureBoundaryTest {
         for (Path file : javaFilesUnder("src/main/java")) {
             String relative = root.relativize(file).toString().replace('\\', '/');
             // COMMAND_PACKAGE_DIR 是相对路径，因此这里必须用 relative 比较
-            if (relative.contains("/" + COMMAND_PACKAGE_DIR + "/")
-                    || relative.endsWith(NCS_FACTORY_EXCEPTION)) {
+            if (relative.contains("/" + COMMAND_PACKAGE_DIR + "/")) {
                 continue;
             }
             String body = stripComments(read(relative));
@@ -138,14 +136,14 @@ class CommandArchitectureBoundaryTest {
     }
 
     @Test
-    @DisplayName("QueQiaoRuntime 不被 NCS 参数化，也不持有 NCS 字段（工厂例外的补偿断言）")
+    @DisplayName("QueQiaoRuntime 不被 NCS 参数化，也不持有 NCS 字段")
     void runtimeIsNotParameterizedByNcs() throws IOException {
         String body = stripComments(
-                read("core/src/main/java/io/github/theword/queqiao/core/" + NCS_FACTORY_EXCEPTION));
+                read("core/src/main/java/io/github/theword/queqiao/core/" + RUNTIME_SOURCE));
 
         assertTrue(
                 !body.contains("class QueQiaoRuntime<"),
-                "QueQiaoRuntime 不得被 NCS 参数化 —— 泛型只允许出现在 createCommandRouter 的方法签名里");
+                "QueQiaoRuntime 不得被 NCS 参数化");
         assertTrue(
                 !NCS_FIELD.matcher(body).find(),
                 "QueQiaoRuntime 不得持有 NCS 类型的字段");

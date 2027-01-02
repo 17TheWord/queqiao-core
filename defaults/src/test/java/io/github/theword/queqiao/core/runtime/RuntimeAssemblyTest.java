@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
@@ -34,6 +35,7 @@ class RuntimeAssemblyTest {
     private final PlatformStubs.RecordingPlatformContext platform = new PlatformStubs.RecordingPlatformContext() {
         @Override public Path getDataDirectory() { return directory; }
     };
+    private final Defaults selection = new Defaults();
     private final List<String> calls = new ArrayList<>();
 
     private void configure(int port) throws Exception {
@@ -49,19 +51,19 @@ class RuntimeAssemblyTest {
         try (ServerSocket trap = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             trap.setSoTimeout(100);
             configure(trap.getLocalPort());
-            QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).defaultsAll().defaultsNone().build();
+            QueQiaoRuntime runtime = selection.defaultsAll().defaultsNone().assemble(platform).build();
             try {
                 runtime.start();
                 runtime.reload();
                 assertTrue(runtime.getConfig().get(ConfigKeys.Rcon.ENABLE));
                 assertTrue(runtime.capabilities().routes.isEmpty());
                 assertFalse(runtime.capabilities().websocketEnabled);
-                assertNull(runtime.getDynamicCommandService());
-                assertNull(runtime.getServerStatusCollector());
+                assertNull(selection.getDynamicCommandService());
+                assertNull(selection.getServerStatusCollector());
                 assertNull(runtime.getWebsocketManager());
                 assertTrue(platform.getSyncedDynamicCommands().isEmpty());
                 assertEquals(RconException.Kind.DISABLED,
-                        assertThrows(RconException.class, () -> runtime.sendRconCommand("list")).getKind());
+                        assertThrows(RconException.class, () -> selection.sendRconCommand("list")).getKind());
                 assertThrows(SocketTimeoutException.class, trap::accept);
             } finally {
                 runtime.shutdown();
@@ -73,10 +75,10 @@ class RuntimeAssemblyTest {
     void servicesWithoutRoutesAreUsableAndReleased() throws Exception {
         try (FakeRconServer peer = new FakeRconServer("done", false, false)) {
             configure(peer.getPort());
-            QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).dynamicCommands().rcon().build();
+            QueQiaoRuntime runtime = selection.dynamicCommands().rcon().assemble(platform).build();
             try {
                 runtime.start();
-                assertEquals("done", runtime.sendRconCommand("list"));
+                assertEquals("done", selection.sendRconCommand("list"));
                 assertEquals(1, platform.getSyncedDynamicCommands().size());
                 assertTrue(runtime.capabilities().routes.isEmpty());
                 assertFalse(runtime.capabilities().websocketEnabled);
@@ -90,29 +92,30 @@ class RuntimeAssemblyTest {
 
     @Test
     void explicitAllPreservesLegacyRoutesAndLegacyFilteringKeepsServices() {
-        QueQiaoRuntime legacy = QueQiaoRuntime.create(platform);
-        QueQiaoRuntime all = QueQiaoRuntime.builder(platform).defaultsAll().websocket().translation().build();
+        QueQiaoRuntime legacy = Defaults.create(platform);
+        QueQiaoRuntime all = selection.defaultsAll().websocket().translation().assemble(platform).build();
         assertEquals(13, all.capabilities().routes.values().stream().map(e -> e.primaryName).distinct().count());
         assertEquals(legacy.capabilities().routes.keySet(), all.capabilities().routes.keySet());
-        QueQiaoRuntime filtered = QueQiaoRuntime.create(null, platform, List::clear);
+        Defaults full = new Defaults().defaultsAll().websocket().translation();
+        QueQiaoRuntime filtered = full.assemble(platform, Logger.jdk("test"), List::clear).build();
         assertTrue(filtered.capabilities().routes.isEmpty());
-        assertNotNull(filtered.getDynamicCommandService());
-        assertNotNull(filtered.getServerStatusCollector());
+        assertNotNull(full.getDynamicCommandService());
+        assertNotNull(full.getServerStatusCollector());
     }
 
     @Test
     void statusThreadTerminatesAndFailedValidationSkipsServiceReload() throws Exception {
         configure(25575);
-        QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).status().service(new Service("A")).build();
+        QueQiaoRuntime runtime = selection.status().assemble(platform).service(new Service("A")).build();
         runtime.start();
         ScheduledThreadPoolExecutor executor;
         try {
-            executor = QueQiaoRuntimeIsolationTest.readRefreshExecutor(runtime.getServerStatusCollector());
+            executor = QueQiaoRuntimeIsolationTest.readRefreshExecutor(selection.getServerStatusCollector());
             assertFalse(executor.isShutdown());
             Files.write(ConfigStore.resolveConfigPath(directory), "invalid-mapping".getBytes(StandardCharsets.UTF_8));
             assertThrows(io.github.theword.queqiao.core.exception.config.ConfigValidationException.class,
                     runtime::reload);
-            assertSame(executor, QueQiaoRuntimeIsolationTest.readRefreshExecutor(runtime.getServerStatusCollector()));
+            assertSame(executor, QueQiaoRuntimeIsolationTest.readRefreshExecutor(selection.getServerStatusCollector()));
         } finally {
             runtime.shutdown();
         }
@@ -129,14 +132,12 @@ class RuntimeAssemblyTest {
 
     @Test
     void onlyExplicitSelectionCanEnableServiceAndAliasesStillConflict() {
-        QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).api(named("get_status")).build();
-        assertNull(runtime.getServerStatusCollector());
+        QueQiaoRuntime runtime = new Defaults().assemble(platform).api(named("get_status")).build();
         assertEquals(RuntimeCapabilities.State.UNKNOWN, runtime.capabilities().routes.get("get_status").state);
-        assertThrows(IllegalArgumentException.class, () -> QueQiaoRuntime.builder(platform)
-                .defaultsOnly(Operation.BROADCAST).api(named("send_msg")).build());
-        QueQiaoRuntime selected = QueQiaoRuntime.builder(platform).defaultsOnly(Operation.GET_STATUS).build();
-        assertNotNull(selected.getServerStatusCollector());
-        assertNull(selected.getDynamicCommandService());
+        assertThrows(IllegalArgumentException.class, () -> new Defaults().defaultsOnly(Operation.BROADCAST).assemble(platform).api(named("send_msg")).build());
+        QueQiaoRuntime selected = selection.defaultsOnly(Operation.GET_STATUS).assemble(platform).build();
+        assertNotNull(selection.getServerStatusCollector());
+        assertNull(selection.getDynamicCommandService());
         assertEquals(Collections.singleton("get_status"), selected.capabilities().routes.keySet());
     }
 
@@ -159,7 +160,7 @@ class RuntimeAssemblyTest {
             configure(peer.getPort());
             Service a = new Service("A"), b = new Service("B");
             a.failStop = b.failStop = b.failStart = true;
-            QueQiaoRuntime runtime = QueQiaoRuntime.builder(platform).websocket().status().dynamicCommands().rcon()
+            QueQiaoRuntime runtime = selection.websocket().status().dynamicCommands().rcon().assemble(platform)
                     .service(a).service(b).service(new Service("C")).build();
             Throwable error = assertThrows(IllegalStateException.class, runtime::start);
             assertEquals("startB", error.getMessage());

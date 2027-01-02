@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
@@ -60,7 +61,7 @@ class QueQiaoRuntimeExtensionTest {
         AtomicReference<List<Api<?, ?>>> assembled = new AtomicReference<>();
         QueQiaoExtension extension = context -> context.registerApi(new NamedApi("extension_test", LOGGER));
 
-        QueQiaoRuntime.create(null, PLATFORM, assembled::set, Collections.singletonList(extension));
+        Defaults.create(null, PLATFORM, assembled::set, Collections.singletonList(extension));
 
         List<Api<?, ?>> apis = assembled.get();
         assertNotNull(apis, "apiConfigurer 应收到 Runtime 装配的 API 列表");
@@ -86,7 +87,7 @@ class QueQiaoRuntimeExtensionTest {
         QueQiaoExtension first = context -> context.registerApi(new NamedApi("api_a", LOGGER));
         QueQiaoExtension second = context -> context.registerApi(new NamedApi("api_b", LOGGER));
 
-        QueQiaoRuntime.create(null, PLATFORM, assembled::set, Arrays.asList(first, second));
+        Defaults.create(null, PLATFORM, assembled::set, Arrays.asList(first, second));
 
         HandleProtocolMessage dispatcher = PlatformStubs.newDispatcher(LOGGER, GSON, assembled.get());
         assertEquals(200, dispatch(dispatcher, "api_a").getCode().intValue());
@@ -103,7 +104,7 @@ class QueQiaoRuntimeExtensionTest {
 
         assertThrows(
                 NullPointerException.class,
-                () -> QueQiaoRuntime.create(null, PLATFORM, null, Arrays.asList(ok, null)));
+                () -> Defaults.create(null, PLATFORM, null, Arrays.asList(ok, null)));
     }
 
     @Test
@@ -111,7 +112,7 @@ class QueQiaoRuntimeExtensionTest {
     void nullExtensionsCollectionFailsFast() {
         assertThrows(
                 NullPointerException.class,
-                () -> QueQiaoRuntime.create(null, PLATFORM, null, null));
+                () -> Defaults.create(null, PLATFORM, null, null));
     }
 
     @Test
@@ -123,7 +124,7 @@ class QueQiaoRuntimeExtensionTest {
 
         IllegalStateException thrown = assertThrows(
                 IllegalStateException.class,
-                () -> QueQiaoRuntime.create(null, PLATFORM, null, Collections.singletonList(failing)));
+                () -> Defaults.create(null, PLATFORM, null, Collections.singletonList(failing)));
 
         assertNotNull(thrown.getCause(), "包装异常必须保留原始 cause");
         assertEquals("boom", thrown.getCause().getMessage());
@@ -143,7 +144,7 @@ class QueQiaoRuntimeExtensionTest {
             context.registerApi(new NamedApi("sealed_probe", LOGGER));
         };
 
-        QueQiaoRuntime.create(null, PLATFORM, null, Collections.singletonList(extension));
+        Defaults.create(null, PLATFORM, null, Collections.singletonList(extension));
 
         QueQiaoExtensionContext context = saved.get();
         assertNotNull(context, "Extension 应已收到 Context");
@@ -197,7 +198,7 @@ class QueQiaoRuntimeExtensionTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> QueQiaoRuntime.create(null, PLATFORM, null, Collections.singletonList(extension)));
+                () -> Defaults.create(null, PLATFORM, null, Collections.singletonList(extension)));
     }
 
     @Test
@@ -208,7 +209,7 @@ class QueQiaoRuntimeExtensionTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> QueQiaoRuntime.create(null, PLATFORM, null, Arrays.asList(first, second)));
+                () -> Defaults.create(null, PLATFORM, null, Arrays.asList(first, second)));
     }
 
     // 向后兼容：旧 3 参 create
@@ -218,7 +219,7 @@ class QueQiaoRuntimeExtensionTest {
     void legacyCreateOverloadStaysCompatible() {
         AtomicReference<List<Api<?, ?>>> assembled = new AtomicReference<>();
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(null, PLATFORM, assembled::set);
+        QueQiaoRuntime runtime = Defaults.create(null, PLATFORM, assembled::set);
 
         assertNotNull(runtime);
         assertEquals(RuntimeState.NEW, runtime.getState(), "create 不应自动启动");

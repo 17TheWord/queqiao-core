@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
@@ -34,9 +35,8 @@ class QueQiaoRuntimeIsolationTest {
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
-    private static QueQiaoRuntime newRuntime() {
-        return QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
-    }
+    private final Defaults left = new Defaults().defaultsAll();
+    private final Defaults right = new Defaults().defaultsAll().translation().websocket();
 
     @Test
     @DisplayName("两个 Runtime 的 utils / 状态采集器 / 配置互相独立")
@@ -45,15 +45,14 @@ class QueQiaoRuntimeIsolationTest {
             public boolean isEnabled(Level level) { return true; }
             public void log(Level level, String message, Throwable cause) { }
         };
-        QueQiaoRuntime a = QueQiaoRuntime.builder(NOOP_PLATFORM_CONTEXT).defaultsAll()
-                .logger(injected).extension(context -> assertSame(injected, context.getLogger())).build();
-        QueQiaoRuntime b = newRuntime();
+        QueQiaoRuntime a = left.assemble(NOOP_PLATFORM_CONTEXT, injected).extension(context -> assertSame(injected, context.getLogger())).build();
+        QueQiaoRuntime b = right.assemble(NOOP_PLATFORM_CONTEXT).build();
         try {
             assertNotSame(a, b);
             assertNotSame(a.utils, b.utils, "utils 不得共享");
             assertNotSame(
-                    a.getServerStatusCollector(),
-                    b.getServerStatusCollector(),
+                    left.getServerStatusCollector(),
+                    right.getServerStatusCollector(),
                     "状态采集器不得共享");
 
             // 配置独立性：改 A 的忽略命令与 debug 开关，B 不受影响
@@ -75,11 +74,11 @@ class QueQiaoRuntimeIsolationTest {
     @Test
     @DisplayName("状态采集器的线程池属于各自实例，不共享 JVM 静态状态")
     void statusCollectorSchedulersAreNotShared() throws Exception {
-        QueQiaoRuntime a = newRuntime();
-        QueQiaoRuntime b = newRuntime();
+        QueQiaoRuntime a = left.translation().websocket().assemble(NOOP_PLATFORM_CONTEXT).build();
+        QueQiaoRuntime b = right.assemble(NOOP_PLATFORM_CONTEXT).build();
         try {
-            ServerStatusCollector collectorA = a.getServerStatusCollector();
-            ServerStatusCollector collectorB = b.getServerStatusCollector();
+            ServerStatusCollector collectorA = left.getServerStatusCollector();
+            ServerStatusCollector collectorB = right.getServerStatusCollector();
 
             // 启动前：两个采集器都没有自己的调度器
             assertNull(readRefreshExecutor(collectorA), "A 未启动时不应持有调度器");

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.platform.PlatformContext;
 import io.github.theword.queqiao.core.platform.TestServer;
 import com.google.gson.JsonElement;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QueQiaoRuntimeTest {
 
     /** 未启动的 Runtime：构造不触发文件系统与线程 */
-    private final QueQiaoRuntime runtime = QueQiaoRuntime.create(
+    private final QueQiaoRuntime runtime = Defaults.create(
         null,
         new PlatformContext(new TestServer()),
         null

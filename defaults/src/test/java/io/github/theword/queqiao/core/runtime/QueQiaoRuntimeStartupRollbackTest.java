@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.exception.config.ConfigValidationException;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
@@ -33,6 +34,7 @@ class QueQiaoRuntimeStartupRollbackTest {
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
+    private Defaults services;
     private QueQiaoRuntime runtime;
 
     @AfterEach
@@ -66,7 +68,7 @@ class QueQiaoRuntimeStartupRollbackTest {
             // 3. 资源无残留
             assertNull(created.getWebsocketManager(), "失败后不应持有 WebsocketManager");
             assertNull(
-                    readRefreshExecutor(created.getServerStatusCollector()),
+                    readRefreshExecutor(services.getServerStatusCollector()),
                     "失败后不应残留采集调度器");
 
             // 4. FAILED 不允许再次 start
@@ -117,8 +119,9 @@ class QueQiaoRuntimeStartupRollbackTest {
         }
     }
 
-    private static QueQiaoRuntime newRuntime() {
-        return QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
+    private QueQiaoRuntime newRuntime() {
+        services = new Defaults().defaultsAll().translation().websocket();
+        return services.assemble(NOOP_PLATFORM_CONTEXT).build();
     }
 
     /** 通过反射读取采集器的私有调度器，避免为测试污染生产 API */

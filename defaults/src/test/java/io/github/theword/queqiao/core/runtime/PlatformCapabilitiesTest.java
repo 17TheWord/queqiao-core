@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
 import io.github.theword.queqiao.core.api.GetWorldListApi;
@@ -34,7 +35,7 @@ class PlatformCapabilitiesTest {
             runtime.reload();
             assertSame(host, runtime.getMetadata());
             assertNull(runtime.getPlatformContext());
-            assertNull(runtime.getServerStatusCollector());
+            assertNull(runtime.getWebsocketManager());
             assertTrue(runtime.capabilities().routes.isEmpty());
         } finally {
             runtime.shutdown();
@@ -46,7 +47,7 @@ class PlatformCapabilitiesTest {
         for (Operation op : new Operation[]{Operation.BROADCAST, Operation.GET_PLAYER, Operation.GET_WORLD,
                 Operation.SEND_COMMAND, Operation.DYNAMIC_COMMANDS}) {
             assertThrows(IllegalArgumentException.class, () ->
-                    QueQiaoRuntime.builder(new Minimal()).defaultsOnly(op).build());
+                    new Defaults().defaultsOnly(op).assemble(new Minimal()).build());
         }
     }
 
@@ -57,8 +58,8 @@ class PlatformCapabilitiesTest {
                 return PlatformResult.success(Collections.emptyList());
             }
         }
-        QueQiaoRuntime runtime = QueQiaoRuntime.builder(new Worlds())
-                .defaultsOnly(Operation.GET_WORLD, Operation.GET_WORLD_LIST).build();
+        QueQiaoRuntime runtime = new Defaults().defaultsOnly(Operation.GET_WORLD, Operation.GET_WORLD_LIST)
+                .assemble(new Worlds()).build();
         assertEquals(2, runtime.capabilities().routes.size());
         GetWorldListApi api = new GetWorldListApi(Logger.jdk("test"),
                 () -> PlatformResult.success(Collections.emptyList()));

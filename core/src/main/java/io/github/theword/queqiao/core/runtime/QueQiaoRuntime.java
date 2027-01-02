@@ -1,57 +1,38 @@
 package io.github.theword.queqiao.core.runtime;
 
-import io.github.theword.queqiao.core.logging.Logger;
-import io.github.theword.queqiao.core.config.ConfigKeys;
-import io.github.theword.queqiao.core.config.ConfigSnapshot;
-import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
-import io.github.theword.queqiao.core.config.Config;
-import io.github.theword.queqiao.core.config.io.ConfigDocument;
-import io.github.theword.queqiao.core.api.Api;
-import io.github.theword.queqiao.core.api.DefaultApis;
-import io.github.theword.queqiao.core.api.DefaultApis.Operation;
-import io.github.theword.queqiao.core.lifecycle.RuntimeService;
-import io.github.theword.queqiao.core.command.CommandRouter;
-import io.github.theword.queqiao.core.command.RootCommand;
-import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
-import io.github.theword.queqiao.core.command.dynamic.DynamicCommandStore;
-import io.github.theword.queqiao.core.constant.BaseConstant;
-import io.github.theword.queqiao.core.constant.CommandConstant;
-import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
-import io.github.theword.queqiao.core.event.base.BaseEvent;
-import io.github.theword.queqiao.core.event.model.ServerPerformance;
-import io.github.theword.queqiao.core.exception.rcon.RconException;
-import io.github.theword.queqiao.core.extension.QueQiaoExtension;
-import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
-import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
-import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
-import io.github.theword.queqiao.core.platform.PlatformMetadata;
-import io.github.theword.queqiao.core.platform.ServerMetrics;
-import io.github.theword.queqiao.core.platform.DynamicCommandSync;
-import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
-import io.github.theword.queqiao.core.platform.PlatformResult;
-import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
-import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
-import io.github.theword.queqiao.core.utils.GsonUtils;
-import io.github.theword.queqiao.core.utils.RuntimeUtils;
-import io.github.theword.queqiao.core.utils.WebsocketManager;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
+import io.github.theword.queqiao.core.api.Api;
+import io.github.theword.queqiao.core.config.Config;
+import io.github.theword.queqiao.core.config.ConfigKeys;
+import io.github.theword.queqiao.core.config.ConfigSnapshot;
+import io.github.theword.queqiao.core.config.io.ConfigDocument;
+import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
+import io.github.theword.queqiao.core.constant.BaseConstant;
+import io.github.theword.queqiao.core.constant.WebsocketConstantMessage;
+import io.github.theword.queqiao.core.event.base.BaseEvent;
+import io.github.theword.queqiao.core.extension.QueQiaoExtension;
+import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
+import io.github.theword.queqiao.core.lifecycle.RuntimeService;
+import io.github.theword.queqiao.core.logging.Logger;
+import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformMetadata;
+import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
+import io.github.theword.queqiao.core.utils.GsonUtils;
+import io.github.theword.queqiao.core.utils.RuntimeUtils;
+import io.github.theword.queqiao.core.utils.WebsocketManager;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 /**
- * 装配并管理一次 Core 运行所需组件。平台提供上下文与可选扩展；Runtime 持有配置、WebSocket、RCON、协议分发与翻译调度。生命周期单向，不复用终态实例。
+ * 装配并管理一次 Core 运行所需组件。平台提供上下文与可选扩展；Runtime 持有配置、WebSocket、协议分发和显式登记的服务。生命周期单向，不复用终态实例。
  */
 public final class QueQiaoRuntime {
 
@@ -73,13 +54,9 @@ public final class QueQiaoRuntime {
     private boolean reloading;
     private final Gson gson;
     private final RuntimeConfig runtimeConfig;
-    private final RuntimeRcon rcon;
-    private final ServerStatusCollector serverStatusCollector;
-    private final DynamicCommandService dynamicCommandService;
     private final HandleProtocolMessage handleProtocolMessage;
 
-    /** 最终路由中仍由默认实例处理的主名。自定义同名替换不继承默认能力。 */
-    private final Set<String> builtInNames;
+    private final Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> declarations;
 
     private final Logger logger;
     private volatile WebsocketManager websocketManager;
@@ -91,7 +68,7 @@ public final class QueQiaoRuntime {
         return builder((PlatformMetadata) platform);
     }
 
-    /** 最小宿主可仅实现元数据。选择内置操作时检查对应能力。 */
+    /** 最小宿主可仅实现元数据。 */
     public static RuntimeBuilder builder(PlatformMetadata platform) {
         return new RuntimeBuilder(platform);
     }
@@ -100,76 +77,39 @@ public final class QueQiaoRuntime {
         return metadata;
     }
 
-    QueQiaoRuntime(RuntimeBuilder plan, Consumer<List<Api<?, ?>>> apiConfigurer) {
+    QueQiaoRuntime(RuntimeBuilder plan) {
         this.logger = plan.logger != null ? plan.logger : Logger.jdk(BaseConstant.MODULE_NAME);
         this.metadata = plan.platform;
         this.platformContext = metadata instanceof AbstractPlatformContext
                 ? (AbstractPlatformContext<?, ?, ?>) metadata : null;
-        if (plan.translation && platformContext == null) {
-            throw new IllegalArgumentException("Translation requires AbstractPlatformContext");
-        }
-        boolean dynamic = plan.dynamic || plan.defaults.contains(Operation.DYNAMIC_COMMANDS);
-        if (dynamic && !(metadata instanceof DynamicCommandSync)) {
-            throw new IllegalArgumentException("Missing platform capability: DynamicCommandSync");
-        }
         this.access = plan.access;
-        this.websocketSelected = plan.websocket;
-        this.rcon = new RuntimeRcon(logger);
+        this.websocketSelected = plan.websocketIndex >= 0;
         this.gson = GsonUtils.getGson();
-        this.runtimeConfig = new RuntimeConfig();
+        this.runtimeConfig = plan.config;
         this.utils = new RuntimeUtils(runtimeConfig.current(), logger);
-        this.serverStatusCollector = plan.status || plan.defaults.contains(Operation.GET_STATUS)
-                ? new ServerStatusCollector(metadata::getServerType, metadata::getServerVersion,
-                        () -> {
-                            if (!(metadata instanceof ServerMetrics)) return null;
-                            PlatformResult<ServerPerformance> result = ((ServerMetrics) metadata).getServerPerformance();
-                            return result == null || !result.isSuccess() ? null : result.getData();
-                        }, logger) : null;
-        this.dynamicCommandService = dynamic
-                ? new DynamicCommandService(logger, (DynamicCommandSync) metadata, new DynamicCommandStore(
-                        metadata.getDataDirectory().resolve("custom-commands.json"), gson, logger))
-                : null;
+        this.declarations = plan.capabilities;
 
-        if (plan.translation) lifecycle.add(new Translation());
-        if (serverStatusCollector != null) lifecycle.add(new Status());
-        if (plan.rcon || plan.defaults.contains(Operation.SEND_RCON_COMMAND)) lifecycle.add(new RconClientService());
-        // 先准备传输资源，等所有服务启动后才开放端点。关闭时先阻断分发、撤销动态命令。
-        if (plan.websocket) lifecycle.add(new WebsocketManagerService());
-        if (dynamicCommandService != null) lifecycle.add(new DynamicCommands());
-        plan.services.forEach(lifecycle::add);
+        // 先准备传输资源，所有服务启动成功后才开放端点。
+        List<RuntimeService> services = new ArrayList<>(plan.services);
+        if (websocketSelected) services.add(plan.websocketIndex, new WebsocketManagerService());
+        services.forEach(lifecycle::add);
 
-        List<Api<?, ?>> defaults = DefaultApis.selected(plan.defaults, metadata,
-                serverStatusCollector, this::sendRconCommand, runtimeConfig::current, logger, dynamicCommandService);
-        List<Api<?, ?>> apis = new ArrayList<>(defaults);
-        apis.addAll(plan.apis);
-        if (apiConfigurer != null) {
-            apiConfigurer.accept(apis);
-        }
+        List<Api<?, ?>> apis = new ArrayList<>(plan.apis);
+        if (plan.configureApis != null) plan.configureApis.accept(apis);
         installExtensions(plan.extensions, apis);
-        this.handleProtocolMessage = new HandleProtocolMessage(logger, this.gson, apis, this.utils);
-        Set<String> retained = new HashSet<>();
-        for (Api<?, ?> original : defaults) {
-            if (apis.stream().anyMatch(api -> api == original)) {
-                retained.add(original.name());
-            }
-        }
-        this.builtInNames = Collections.unmodifiableSet(retained);
+        this.handleProtocolMessage = new HandleProtocolMessage(logger, gson, apis, utils);
         plan.declarations.forEach(declaration -> declaration.accept(runtimeConfig.registry()));
     }
 
-    /** 仅供 Core 内读取，不执行请求、不发送事件，也不等待生命周期操作。 */
     RuntimeCapabilities capabilities() {
         return capabilities(getConfig().snapshot());
     }
 
     private RuntimeCapabilities capabilities(ConfigSnapshot config) {
-        PlatformCapabilityProvider provider = metadata instanceof PlatformCapabilityProvider
-                ? (PlatformCapabilityProvider) metadata : null;
-        return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), builtInNames,
-                provider, config, rcon.availability(), websocketSelected);
+        return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), declarations.apply(config),
+                websocketSelected && config.valueOf(ConfigKeys.ENABLE));
     }
 
-    /** 端点在 doStart 的最后一步启动，首个握手可能早于 RUNNING。 */
     private boolean canAnnounce() {
         RuntimeState phase = state;
         return (phase == RuntimeState.STARTING || phase == RuntimeState.RUNNING)
@@ -196,7 +136,6 @@ public final class QueQiaoRuntime {
         RuntimeExtensionContext context = new RuntimeExtensionContext(apis, logger);
         try {
             for (QueQiaoExtension extension : extensions) {
-                Objects.requireNonNull(extension, "extensions 中不得包含 null 元素");
                 try {
                     extension.register(context);
                 } catch (RuntimeException e) {
@@ -209,205 +148,9 @@ public final class QueQiaoRuntime {
         }
     }
 
-    /**
-     * 创建运行时，不安装任何扩展。
-     *
-     * <p>等价于
-     * {@code create(configurer, platformContext, apiConfigurer, Collections.emptyList())}。
-     *
-     * @param configurer      可选的启动期 Schema 注册回调
-     * @param platformContext 平台上下文，不得为 null
-     * @param apiConfigurer   可选的 Api 装配回调；收到的是已铺好默认批次的可变列表，可自由增删
-     * @return 尚未启动的运行时
-     */
-    public static QueQiaoRuntime create(
-            Consumer<ConfigRegistry> configurer,
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            Consumer<List<Api<?, ?>>> apiConfigurer
-    ) {
-        return create(configurer, platformContext, apiConfigurer, Collections.emptyList());
-    }
-
-    /**
-     * 创建 Runtime 并安装扩展。API 装配顺序：默认批次、apiConfigurer、Extensions、seal；非法扩展或注册异常使构造失败。
-     *
-     * @param configurer      可选的启动期 Schema 注册回调
-     * @param platformContext 平台上下文，不得为 null
-     * @param apiConfigurer   可选的 Api 装配回调，可为 null
-     * @param extensions      扩展集合，不得为 null；无扩展时传 {@code Collections.emptyList()}
-     * @return 尚未启动的运行时
-     */
-    public static QueQiaoRuntime create(
-            Consumer<ConfigRegistry> configurer,
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            Consumer<List<Api<?, ?>>> apiConfigurer,
-            Collection<? extends QueQiaoExtension> extensions
-    ) {
-        Objects.requireNonNull(
-                platformContext, "platformContext 不能为 null：平台必须提供 AbstractPlatformContext 实现");
-        Objects.requireNonNull(
-                extensions, "extensions 不能为 null：无扩展时请传 Collections.emptyList()");
-        // 兼容入口始终准备全部服务，即使旧 apiConfigurer 删除了相应路由。
-        RuntimeBuilder plan = builder(platformContext).defaultsAll().translation().websocket();
-        plan.extensions.addAll(extensions);
-        QueQiaoRuntime runtime = new QueQiaoRuntime(plan, apiConfigurer);
-        if (configurer != null) {
-            configurer.accept(runtime.getConfigRegistry());
-        }
-        return runtime;
-    }
-
-    /**
-     * 兼容入口，启用全部默认 API 与服务，不安装扩展。按需装配请使用 {@link #builder}。
-     *
-     * <p>等价于 {@code create(null, platformContext, null, Collections.emptyList())}。
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @return 尚未启动的运行时
-     */
-    public static QueQiaoRuntime create(AbstractPlatformContext<?, ?, ?> platformContext) {
-        return create(null, platformContext, null, Collections.emptyList());
-    }
-
-    /**
-     * 创建运行时并安装给定的扩展集合
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @param extensions      扩展集合，不得为 null；元素不得为 null
-     * @return 尚未启动的运行时
-     */
-    public static QueQiaoRuntime create(
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            Collection<? extends QueQiaoExtension> extensions
-    ) {
-        return create(null, platformContext, null, extensions);
-    }
-
-    /**
-     * 创建运行时，扩展由平台的 {@link QueQiaoExtensionDiscovery} 发现。
-     *
-     * <p>Core 不规定发现方式，只接收结果。
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @param discovery       扩展发现入口，不得为 null；其 {@code discover()} 不得返回 null
-     * @return 尚未启动的运行时
-     */
-    public static QueQiaoRuntime create(
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            QueQiaoExtensionDiscovery discovery
-    ) {
-        return create(platformContext, discoverExtensions(discovery));
-    }
-
-    /**
-     * 创建并启动不含扩展的 Runtime。启动失败尝试清理资源并抛异常。
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @return 已启动的运行时
-     */
-    public static QueQiaoRuntime start(AbstractPlatformContext<?, ?, ?> platformContext) {
-        return start(platformContext, Collections.emptyList());
-    }
-
-    /**
-     * 创建并启动运行时，并安装给定的扩展集合
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @param extensions      扩展集合，不得为 null；元素不得为 null
-     * @return 已启动的运行时
-     */
-    public static QueQiaoRuntime start(
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            Collection<? extends QueQiaoExtension> extensions
-    ) {
-        QueQiaoRuntime runtime = create(platformContext, extensions);
-        runtime.start();
-        return runtime;
-    }
-
-    /**
-     * 发现平台扩展后创建并启动 Runtime。
-     *
-     * @param platformContext 平台上下文，不得为 null
-     * @param discovery       扩展发现入口，不得为 null；其 {@code discover()} 不得返回 null
-     * @return 已启动的运行时
-     */
-    public static QueQiaoRuntime start(
-            AbstractPlatformContext<?, ?, ?> platformContext,
-            QueQiaoExtensionDiscovery discovery
-    ) {
-        return start(platformContext, discoverExtensions(discovery));
-    }
-
-    private static Collection<? extends QueQiaoExtension> discoverExtensions(
-            QueQiaoExtensionDiscovery discovery) {
-        Objects.requireNonNull(discovery, "discovery");
-        return Objects.requireNonNull(discovery.discover(),
-                "discovery.discover() 不得返回 null：没有扩展时请返回空集合");
-    }
-
-    /**
-     * 为已启动的 Runtime 创建命令路由。NCS 为方法级泛型。
-     *
-     * @param <NCS> 平台原生命令来源类型
-     * @return 命令路由
-     */
-    public <NCS> CommandRouter<NCS> createCommandRouter() {
-        return new CommandRouter<>(logger, getConfig(), websocketManager, this::reload, this::sendEvent);
-    }
-
-    /**
-     * 构建冻结的延迟命令树，允许启动前注册。配置、Manager 与重载操作执行时通过 Supplier 获取当前 Runtime；重载要求 RUNNING，事件发布由 Runtime 门控。
-     *
-     * @param logger          日志实现，不得为 null
-     * @param runtimeSupplier 当前 Runtime 的供应商，不得为 null；尚未就绪时可返回 null
-     * @param <NCS>           平台原生命令来源类型
-     * @return 已冻结的完整根命令
-     */
-    public static <NCS> RootCommand<NCS> createDeferredCommandTree(
-            Logger logger,
-            Supplier<QueQiaoRuntime> runtimeSupplier) {
-        Objects.requireNonNull(logger, "logger");
-        Objects.requireNonNull(runtimeSupplier, "runtimeSupplier");
-
-        Consumer<BaseEvent> eventPublisher = event -> {
-            QueQiaoRuntime runtime = runtimeSupplier.get();
-            if (runtime != null) {
-                runtime.sendEvent(event);
-            }
-        };
-        RootCommand<NCS> root = new RootCommand<>(
-                logger,
-                () -> {
-                    QueQiaoRuntime runtime = runtimeSupplier.get();
-                    return runtime == null ? null : runtime.getConfig();
-                },
-                () -> {
-                    QueQiaoRuntime runtime = runtimeSupplier.get();
-                    return runtime == null ? null : runtime.getWebsocketManager();
-                },
-                () -> {
-                    QueQiaoRuntime runtime = runtimeSupplier.get();
-                    if (runtime == null || runtime.getState() != RuntimeState.RUNNING) {
-                        return null;
-                    }
-                    return runtime.reload();
-                },
-                eventPublisher);
-        root.freeze();
-        return root;
-    }
-
     /** 仅旧组合平台提供此上下文，最小宿主返回 null。通用代码使用 getMetadata()。 */
     public AbstractPlatformContext<?, ?, ?> getPlatformContext() {
         return platformContext;
-    }
-
-    /**
-     * @return 动态命令服务，显式装配未选择时为 null
-     */
-    public DynamicCommandService getDynamicCommandService() {
-        return dynamicCommandService;
     }
 
     /**
@@ -557,43 +300,6 @@ public final class QueQiaoRuntime {
         }
     }
 
-    private final class Translation implements RuntimeService {
-        @Override public void start() { reload(); }
-        @Override public void reload() {
-            platformContext.getTranslationService().reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION), logger);
-        }
-        @Override public void stop() { platformContext.getTranslationService().disable(); }
-    }
-
-    private final class Status implements RuntimeService {
-        @Override public void start() {
-            serverStatusCollector.initPingTarget();
-            serverStatusCollector.startRefreshScheduler(getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
-        }
-        @Override public void reload() {
-            serverStatusCollector.initPingTarget();
-            serverStatusCollector.updateRefreshInterval(getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
-        }
-        @Override public void stop() { serverStatusCollector.stopRefreshScheduler(); }
-    }
-
-    private final class RconClientService implements RuntimeService {
-        @Override public void start() { reload(); }
-        @Override public void reload() { rcon.apply(getConfig().snapshot()); }
-        @Override public void stop() {
-            if (!rcon.stop()) throw new IllegalStateException("RCON 连接未确认释放");
-        }
-    }
-
-    private final class DynamicCommands implements RuntimeService {
-        @Override public void start() { dynamicCommandService.start(); }
-        @Override public void onConnectionClosed(String id) { dynamicCommandService.onConnectionClosed(id); }
-        @Override public void stop() {
-            PlatformResult<Void> result = dynamicCommandService.stop();
-            if (!result.isSuccess()) throw new IllegalStateException("DynamicCommandService: " + result.getMessage());
-        }
-    }
-
     private final class WebsocketManagerService implements RuntimeService {
         @Override public void start() {
             websocketManager = new WebsocketManager(logger, gson, handleProtocolMessage, getConfig(), utils,
@@ -658,10 +364,6 @@ public final class QueQiaoRuntime {
         }
     }
 
-    public String sendRconCommand(String command) throws RconException {
-        return rcon.execute(command);
-    }
-
     public JsonElement initMessagePrefixJsonObject(String messagePrefixText) {
         if (messagePrefixText == null) {
             messagePrefixText = "[鹊桥]";
@@ -713,7 +415,7 @@ public final class QueQiaoRuntime {
 
     /**
      * 仅供受控测试或工具替换 Config 引用，调用方应避免与生命周期操作并发使用。
-     * 已创建的 RuntimeUtils 和 CommandRouter 仍读取原实例，WebsocketManager 在 restart 时接收当前引用。
+     * 已创建的 RuntimeUtils 仍读取原实例，WebsocketManager 在 restart 时接收当前引用。
      * 后续 {@link #reload()} 只更新替换后的实例，无法重新绑定旧工具和旧路由。
      * 此方法不更新注册表、文档或连接。建议使用同一注册表创建替换实例。
      *
@@ -729,13 +431,6 @@ public final class QueQiaoRuntime {
 
     public WebsocketManager getWebsocketManager() {
         return websocketManager;
-    }
-
-    /**
-     * @return 本 Runtime 独占的状态采集器，显式装配未选择时为 null
-     */
-    public ServerStatusCollector getServerStatusCollector() {
-        return serverStatusCollector;
     }
 
     /**

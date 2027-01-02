@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -39,7 +40,7 @@ class RuntimeCapabilitiesTest {
         DeclaringPlatform platform = new DeclaringPlatform();
         platform.declarations.put("broadcast", Support.SUPPORTED);
         platform.declarations.put("get_world_list", Support.UNSUPPORTED);
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         runtime.getConfig().set(ConfigKeys.Rcon.ENABLE, true);
         RuntimeCapabilities snapshot = runtime.capabilities();
         runtime.getConfig().set(ConfigKeys.Rcon.ENABLE, false);
@@ -82,7 +83,7 @@ class RuntimeCapabilitiesTest {
 
     @Test
     void legacyPlatformAndConfigurationHaveIndependentSemantics() {
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
+        QueQiaoRuntime runtime = Defaults.create(PlatformStubs.noopPlatformContext());
         RuntimeCapabilities before = runtime.capabilities();
         assertEquals(State.UNKNOWN, before.routes.get("send_title").state);
         assertEquals(State.UNKNOWN, before.routes.get("register_command").state);
@@ -115,7 +116,7 @@ class RuntimeCapabilitiesTest {
         platform.declarations.put("get_world_list", Support.UNSUPPORTED);
         platform.declarations.put("get_status", Support.UNSUPPORTED);
         platform.declarations.put("not_registered", Support.SUPPORTED);
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         assertEquals(0, platform.reads);
         RuntimeCapabilities snapshot = runtime.capabilities();
         assertEquals(1, platform.reads);
@@ -149,7 +150,7 @@ class RuntimeCapabilitiesTest {
         AtomicReference<List<Api<?, ?>>> assembled = new AtomicReference<>();
         ProbeApi custom = new ProbeApi("send_command", "custom_alias");
         QueQiaoExtension extension = context -> context.registerApi(custom);
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(null, platform, apis -> {
+        QueQiaoRuntime runtime = Defaults.create(null, platform, apis -> {
             apis.clear();
             assembled.set(apis);
         }, Collections.singletonList(extension));
@@ -177,8 +178,8 @@ class RuntimeCapabilitiesTest {
     void optionalProviderFailureDoesNotChangeCoreOrOtherRuntimes() {
         DeclaringPlatform platform = new DeclaringPlatform();
         platform.declarations.put("get_world", Support.SUPPORTED);
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
-        QueQiaoRuntime legacy = QueQiaoRuntime.create(PlatformStubs.noopPlatformContext());
+        QueQiaoRuntime runtime = Defaults.create(platform);
+        QueQiaoRuntime legacy = Defaults.create(PlatformStubs.noopPlatformContext());
         assertEquals(State.SUPPORTED, runtime.capabilities().routes.get("get_world").state);
         assertEquals(State.UNKNOWN, legacy.capabilities().routes.get("get_world").state);
         platform.fail = true;

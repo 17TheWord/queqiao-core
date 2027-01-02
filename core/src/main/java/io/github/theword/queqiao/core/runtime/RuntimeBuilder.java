@@ -1,22 +1,24 @@
 package io.github.theword.queqiao.core.runtime;
 
-import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
-import io.github.theword.queqiao.core.api.DefaultApis.Operation;
+import io.github.theword.queqiao.core.config.Config;
+import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.event.base.BaseEvent;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
 import io.github.theword.queqiao.core.lifecycle.RuntimeService;
+import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.platform.PlatformMetadata;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -25,20 +27,26 @@ import java.util.function.Supplier;
  */
 public final class RuntimeBuilder {
     final PlatformMetadata platform;
-    final EnumSet<Operation> defaults = EnumSet.noneOf(Operation.class);
+    final RuntimeConfig config = new RuntimeConfig();
+    Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> capabilities = snapshot -> Collections.emptyList();
+    Consumer<List<Api<?, ?>>> configureApis;
     final List<Api<?, ?>> apis = new ArrayList<>();
     final List<QueQiaoExtension> extensions = new ArrayList<>();
     final List<RuntimeService> services = new ArrayList<>();
     final List<Consumer<ConfigRegistry>> declarations = new ArrayList<>();
     final Access access = new Access();
-    boolean websocket, status, rcon, dynamic, translation;
+    int websocketIndex = -1;
     private boolean built;
     Logger logger;
 
     /** 构建前选择日志出口。未指定时采用 JDK 日志。 */
     public RuntimeBuilder logger(Logger logger) {
         checkOpen();
-        this.logger = Objects.requireNonNull(logger, "logger");
+        Objects.requireNonNull(logger, "logger");
+        if (this.logger != null && this.logger != logger) {
+            throw new IllegalStateException("Logger already bound");
+        }
+        this.logger = logger;
         return this;
     }
 
@@ -50,52 +58,31 @@ public final class RuntimeBuilder {
         if (built) throw new IllegalStateException("Runtime assembly already closed");
     }
 
-    /** 选择全部内置路由及其依赖。翻译和 WS 仍由宿主选择。 */
-    public RuntimeBuilder defaultsAll() {
-        return defaultsOnly(Operation.values());
-    }
-
-    /** 替换内置路由集合，显式启用的独立服务不受影响。 */
-    public RuntimeBuilder defaultsOnly(Operation... operations) {
-        checkOpen();
-        EnumSet<Operation> selected = EnumSet.noneOf(Operation.class);
-        Collections.addAll(selected, operations);
-        defaults.clear();
-        defaults.addAll(selected);
-        return this;
-    }
-
-    public RuntimeBuilder defaultsNone() {
-        return defaultsOnly();
-    }
-
+    /** 注册传输协调器。首次登记的位置决定逆序清理时机。 */
     public RuntimeBuilder websocket() {
         checkOpen();
-        websocket = true;
+        if (websocketIndex < 0) websocketIndex = services.size();
         return this;
     }
 
-    public RuntimeBuilder status() {
+    /** 供宿主为服务注入当前配置。只向附属提供 setting 返回的只读函数。 */
+    public Supplier<Config> configuration() {
         checkOpen();
-        status = true;
+        return config::current;
+    }
+
+    /** 按通知时的配置快照声明能力。路由表仍由已注册的 API 决定。 */
+    public RuntimeBuilder capabilities(Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> source) {
+        checkOpen();
+        capabilities = Objects.requireNonNull(source, "source");
         return this;
     }
 
-    public RuntimeBuilder rcon() {
+    /** 宿主可提供一次批量编辑。构建时先编辑，再由附属向同一列表追加，最后冻结路由。 */
+    public RuntimeBuilder configureApis(Consumer<List<Api<?, ?>>> configure) {
         checkOpen();
-        rcon = true;
-        return this;
-    }
-
-    public RuntimeBuilder dynamicCommands() {
-        checkOpen();
-        dynamic = true;
-        return this;
-    }
-
-    public RuntimeBuilder translation() {
-        checkOpen();
-        translation = true;
+        if (configureApis != null) throw new IllegalStateException("API batch already configured");
+        configureApis = Objects.requireNonNull(configure, "configure");
         return this;
     }
 
@@ -113,7 +100,8 @@ public final class RuntimeBuilder {
 
     public RuntimeBuilder discover(QueQiaoExtensionDiscovery discovery) {
         checkOpen();
-        discovery.discover().forEach(this::extension);
+        Objects.requireNonNull(discovery, "discovery");
+        Objects.requireNonNull(discovery.discover(), "discovery.discover() returned null").forEach(this::extension);
         return this;
     }
 
@@ -144,7 +132,7 @@ public final class RuntimeBuilder {
     public QueQiaoRuntime build() {
         checkOpen();
         built = true;
-        return new QueQiaoRuntime(this, null);
+        return new QueQiaoRuntime(this);
     }
 
     /** 函数只捕获此句柄，不捕获 Builder。关闭后切断到宿主的强引用。 */

@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.schema.ConfigKey;
 import io.github.theword.queqiao.core.config.codec.StringCodec;
@@ -37,10 +38,12 @@ class QueQiaoRuntimeLifecycleTest {
     private static final AbstractPlatformContext<?, ?, ?> NOOP_PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
+    private Defaults services;
     private QueQiaoRuntime runtime;
 
     private QueQiaoRuntime newRuntime() {
-        runtime = QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
+        services = new Defaults().defaultsAll().translation().websocket();
+        runtime = services.assemble(NOOP_PLATFORM_CONTEXT).build();
         return runtime;
     }
 
@@ -58,14 +61,16 @@ class QueQiaoRuntimeLifecycleTest {
     @Test
     @DisplayName("create 返回独立 Runtime，且 utils / 状态采集器均已就绪")
     void createProducesIndependentRuntime() {
-        QueQiaoRuntime first = QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
-        QueQiaoRuntime second = QueQiaoRuntime.create(null, NOOP_PLATFORM_CONTEXT, null);
+        Defaults firstPlan = new Defaults().defaultsAll().translation().websocket();
+        QueQiaoRuntime first = firstPlan.assemble(NOOP_PLATFORM_CONTEXT).build();
+        Defaults secondPlan = new Defaults().defaultsAll().translation().websocket();
+        QueQiaoRuntime second = secondPlan.assemble(NOOP_PLATFORM_CONTEXT).build();
 
         assertNotSame(first, second, "两次 create 必须得到不同实例");
         assertNotSame(first.utils, second.utils, "utils 必须与 Runtime 一一绑定，不得共享");
         assertNotSame(
-                first.getServerStatusCollector(),
-                second.getServerStatusCollector(),
+                firstPlan.getServerStatusCollector(),
+                secondPlan.getServerStatusCollector(),
                 "状态采集器必须与 Runtime 一一绑定，不得共享");
     }
 
@@ -74,7 +79,7 @@ class QueQiaoRuntimeLifecycleTest {
     void createRejectsNullPlatformImplementations() {
         NullPointerException exception = assertThrows(
                 NullPointerException.class,
-                () -> QueQiaoRuntime.create(null, null, null));
+                () -> Defaults.create(null, null, null));
         assertTrue(
                 exception.getMessage() != null && exception.getMessage().contains("platformContext"),
                 "错误信息应指明参数名，实际=" + exception.getMessage());
@@ -87,7 +92,7 @@ class QueQiaoRuntimeLifecycleTest {
                 .defaultValue("default-model")
                 .build();
 
-        QueQiaoRuntime created = QueQiaoRuntime.create(
+        QueQiaoRuntime created = Defaults.create(
                 registry -> registry.register(addonKey), NOOP_PLATFORM_CONTEXT, null);
 
         assertNotNull(created.getConfigRegistry().findByPath("addons.ai.model"));
@@ -126,7 +131,7 @@ class QueQiaoRuntimeLifecycleTest {
     void startSchedulesPlatformTranslationService() throws Exception {
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
             AbstractPlatformContext<?, ?, ?> platform = PlatformStubs.noopPlatformContext();
-            QueQiaoRuntime created = QueQiaoRuntime.create(null, platform, null);
+            QueQiaoRuntime created = Defaults.create(null, platform, null);
             try {
                 created.start();
                 assertFalse(platform.getTranslationService().isEnabled(),
@@ -157,7 +162,7 @@ class QueQiaoRuntimeLifecycleTest {
             assertFalse(reconnectScheduler.isShutdown(), "start 后共享重连调度器应可用");
 
             ScheduledThreadPoolExecutor statusExecutor =
-                    readRefreshExecutor(created.getServerStatusCollector());
+                    readRefreshExecutor(services.getServerStatusCollector());
             assertNotNull(statusExecutor, "start 后采集调度器应已创建");
             assertFalse(statusExecutor.isShutdown(), "start 后采集调度器应可用");
 
@@ -185,7 +190,7 @@ class QueQiaoRuntimeLifecycleTest {
 
             WebsocketManager firstManager = created.getWebsocketManager();
             ScheduledThreadPoolExecutor firstStatusExecutor =
-                    readRefreshExecutor(created.getServerStatusCollector());
+                    readRefreshExecutor(services.getServerStatusCollector());
             assertNotNull(firstManager, "首次启动后应存在 WebsocketManager");
             assertNotNull(firstStatusExecutor, "首次启动后应存在采集调度器");
 
@@ -196,7 +201,7 @@ class QueQiaoRuntimeLifecycleTest {
             assertSame(firstManager, created.getWebsocketManager(), "重复 start 不应替换 WebsocketManager");
             assertSame(
                     firstStatusExecutor,
-                    readRefreshExecutor(created.getServerStatusCollector()),
+                    readRefreshExecutor(services.getServerStatusCollector()),
                     "重复 start 不应重建采集调度器");
             assertFalse(firstStatusExecutor.isShutdown(), "重复 start 不应关闭原采集调度器");
         }

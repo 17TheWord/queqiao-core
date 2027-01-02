@@ -40,7 +40,7 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree
 
-          for report in Path("core/build/test-results/test").glob("TEST-*.ServerCapabilitiesSchemaTest.xml"):
+          for report in Path("defaults/build/test-results/test").glob("TEST-*.ServerCapabilitiesSchemaTest.xml"):
               for case in ElementTree.parse(report).iter("testcase"):
                   for failure in case.findall("failure"):
                       print(case.get("name"), failure.get("message") or failure.text)

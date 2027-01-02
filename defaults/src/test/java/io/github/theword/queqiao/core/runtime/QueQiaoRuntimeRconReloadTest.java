@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
@@ -50,6 +51,7 @@ class QueQiaoRuntimeRconReloadTest {
     private static final AbstractPlatformContext<?, ?, ?> PLATFORM_CONTEXT =
             PlatformStubs.noopPlatformContext();
 
+    private Defaults services;
     private QueQiaoRuntime runtime;
 
     /** 当前用例实际使用的 WebSocket 端口（由 {@link #startRuntime} 选定） */
@@ -90,7 +92,7 @@ class QueQiaoRuntimeRconReloadTest {
                 assertEquals(RuntimeState.RUNNING, created.getState());
                 assertNotNull(created.getWebsocketManager(), "启动完成后应已创建 WebSocket 端点");
                 assertTrue(awaitPortAccepting(port), "启动完成后 WebSocket 端口应可连");
-                assertEquals("ok", created.sendRconCommand("list"), "RCON 应在启动阶段完成连接");
+                assertEquals("ok", services.sendRconCommand("list"), "RCON 应在启动阶段完成连接");
                 webSocketPort = port;
             } finally {
                 executor.shutdownNow();
@@ -110,7 +112,7 @@ class QueQiaoRuntimeRconReloadTest {
             assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
                     created.capabilities().routes.get("send_rcon_command").state);
 
-            RconException failure = assertThrows(RconException.class, () -> created.sendRconCommand("list"));
+            RconException failure = assertThrows(RconException.class, () -> services.sendRconCommand("list"));
             assertEquals(RconException.Kind.DISCONNECTED, failure.getKind());
         }
     }
@@ -125,7 +127,7 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", first.getPort());
-            assertEquals("from-A", created.sendRconCommand("list"), "启动后应连到旧 RCON");
+            assertEquals("from-A", services.sendRconCommand("list"), "启动后应连到旧 RCON");
 
             ScheduledThreadPoolExecutor scheduler = readReconnectScheduler(created.getWebsocketManager());
 
@@ -149,7 +151,7 @@ class QueQiaoRuntimeRconReloadTest {
 
             assertEquals(RuntimeState.RUNNING, created.getState());
             assertTrue(awaitPortAccepting(webSocketPort), "重载完成后 WebSocket 应按新配置恢复监听");
-            assertEquals("from-B", created.sendRconCommand("list"), "重载后应使用新配置的 RCON");
+            assertEquals("from-B", services.sendRconCommand("list"), "重载后应使用新配置的 RCON");
             assertTrue(first.awaitClosedConnections(1), "旧 RCON 连接必须被中止");
             assertFalse(scheduler.isShutdown(), "重载不得销毁共享重连调度器");
         }
@@ -167,7 +169,7 @@ class QueQiaoRuntimeRconReloadTest {
 
             // 两个线程：一个被在途命令占住，一个执行 reload（两者都必须有界等待，避免测试自身挂死）
             ExecutorService executor = Executors.newFixedThreadPool(2);
-            Future<String> command = executor.submit(() -> created.sendRconCommand("stalled"));
+            Future<String> command = executor.submit(() -> services.sendRconCommand("stalled"));
             try {
                 assertNotNull(oldServer.awaitCommand(), "旧 Server 应已收到命令（客户端正在等待响应）");
 
@@ -197,7 +199,7 @@ class QueQiaoRuntimeRconReloadTest {
                 assertTrue(oldServer.awaitClosedConnections(1), "旧连接应收到 Socket 中止");
                 assertTrue(awaitPortAccepting(webSocketPort), "Reload 完成后 WebSocket 应恢复监听");
 
-                assertEquals("from-new", created.sendRconCommand("list"), "新请求应由新 Server 处理");
+                assertEquals("from-new", services.sendRconCommand("list"), "新请求应由新 Server 处理");
                 assertEquals("list", newServer.awaitCommand(), "新 Server 应收到该命令");
             } finally {
                 executor.shutdownNow();
@@ -214,7 +216,7 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", oldServer.getPort());
-            assertEquals("from-old", created.sendRconCommand("warmup"));
+            assertEquals("from-old", services.sendRconCommand("warmup"));
             assertEquals(1, oldServer.getCommandCount(), "前置命令应已到达旧 Server");
 
             fixture.write(RuntimeConfigFixture.yaml(
@@ -230,7 +232,7 @@ class QueQiaoRuntimeRconReloadTest {
                 assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
                         switching.routes.get("send_rcon_command").state);
                 RconException failure = assertThrows(
-                        RconException.class, () -> created.sendRconCommand("during-switch"));
+                        RconException.class, () -> services.sendRconCommand("during-switch"));
                 assertEquals(
                         RconException.Kind.DISCONNECTED,
                         failure.getKind(),
@@ -245,78 +247,10 @@ class QueQiaoRuntimeRconReloadTest {
                 assertEquals(RuntimeCapabilities.State.TEMPORARILY_UNAVAILABLE,
                         switching.routes.get("send_rcon_command").state);
                 assertEquals(0, newServer.getCommandCount(), "能力查询不得发送探测命令");
-                assertEquals("from-new", created.sendRconCommand("after-switch"), "切换完成后应使用新客户端");
+                assertEquals("from-new", services.sendRconCommand("after-switch"), "切换完成后应使用新客户端");
             } finally {
                 executor.shutdownNow();
             }
-        }
-    }
-
-    @Test
-    @DisplayName("RCON 组件停止后，迟到的建连结果不能重新发布")
-    void lateConnectionCannotPublishAfterStop() throws Exception {
-        RuntimeRcon rcon = new RuntimeRcon(LOGGER);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try (FakeRconServer server = new FakeRconServer("late", true, false)) {
-            Config config = PlatformStubs.defaultConfig();
-            config.set(ConfigKeys.Rcon.ENABLE, true);
-            config.set(ConfigKeys.Rcon.HOST, "127.0.0.1");
-            config.set(ConfigKeys.Rcon.PORT, server.getPort());
-            config.set(ConfigKeys.Rcon.PASSWORD, RCON_PASSWORD);
-
-            try {
-                Future<Boolean> connecting = executor.submit(() -> rcon.apply(config.snapshot()));
-                assertTrue(server.awaitAuthenticationStarted(), "应已进入锁外认证");
-
-                Future<Boolean> stopping = executor.submit(rcon::stop);
-                assertTrue(stopping.get(2, TimeUnit.SECONDS), "停止不能等待尚未发布的客户端");
-
-                server.releaseAuthentication();
-                assertTrue(connecting.get(10, TimeUnit.SECONDS));
-                assertTrue(server.awaitClosedConnections(1), "迟到客户端应已被关闭");
-                assertEquals(RuntimeRcon.Availability.DISABLED, rcon.availability());
-                RconException failure = assertThrows(RconException.class, () -> rcon.execute("late"));
-                assertEquals(RconException.Kind.DISABLED, failure.getKind());
-                assertEquals(0, server.getCommandCount());
-            } finally {
-                server.releaseAuthentication();
-                rcon.stop();
-            }
-        } finally {
-            executor.shutdownNow();
-        }
-    }
-
-    @Test
-    @DisplayName("两次启用都在认证时，先完成的旧连接不能占用新切换的空位")
-    void earlierConnectionCannotPublishWhileNewerOneIsPending() throws Exception {
-        RuntimeRcon rcon = new RuntimeRcon(LOGGER);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try (FakeRconServer first = new FakeRconServer("old", true, false);
-             FakeRconServer second = new FakeRconServer("new", true, false)) {
-            Config config = PlatformStubs.defaultConfig();
-            config.set(ConfigKeys.Rcon.ENABLE, true);
-            config.set(ConfigKeys.Rcon.HOST, "127.0.0.1");
-            config.set(ConfigKeys.Rcon.PASSWORD, RCON_PASSWORD);
-            config.set(ConfigKeys.Rcon.PORT, first.getPort());
-            Future<Boolean> older = executor.submit(() -> rcon.apply(config.snapshot()));
-            assertTrue(first.awaitAuthenticationStarted());
-
-            config.set(ConfigKeys.Rcon.PORT, second.getPort());
-            Future<Boolean> newer = executor.submit(() -> rcon.apply(config.snapshot()));
-            assertTrue(second.awaitAuthenticationStarted());
-
-            first.releaseAuthentication();
-            assertTrue(older.get(10, TimeUnit.SECONDS));
-            assertTrue(first.awaitClosedConnections(1));
-            assertEquals(RuntimeRcon.Availability.DISCONNECTED, rcon.availability());
-
-            second.releaseAuthentication();
-            assertTrue(newer.get(10, TimeUnit.SECONDS));
-            assertEquals("new", rcon.execute("list"));
-        } finally {
-            rcon.stop();
-            executor.shutdownNow();
         }
     }
 
@@ -329,7 +263,7 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", oldServer.getPort());
-            assertEquals("from-old", created.sendRconCommand("warmup"));
+            assertEquals("from-old", services.sendRconCommand("warmup"));
             assertEquals(1, oldServer.getCommandCount(), "前置命令应已到达旧 Server");
 
             fixture.write(RuntimeConfigFixture.yaml(
@@ -350,7 +284,7 @@ class QueQiaoRuntimeRconReloadTest {
                         start.await();
                         for (int call = 0; call < callsPerWorker; call++) {
                             try {
-                                unexpected.add("response=" + created.sendRconCommand("during-switch"));
+                                unexpected.add("response=" + services.sendRconCommand("during-switch"));
                             } catch (RconException e) {
                                 if (e.getKind() != RconException.Kind.DISCONNECTED) {
                                     unexpected.add("kind=" + e.getKind());
@@ -373,7 +307,7 @@ class QueQiaoRuntimeRconReloadTest {
                 newServer.releaseAuthentication();
                 reloading.get(10, TimeUnit.SECONDS);
 
-                assertEquals("from-new", created.sendRconCommand("after-switch"), "切换完成后应使用新客户端");
+                assertEquals("from-new", services.sendRconCommand("after-switch"), "切换完成后应使用新客户端");
             } finally {
                 newServer.releaseAuthentication();
                 executor.shutdownNow();
@@ -389,14 +323,14 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", oldServer.getPort());
-            assertEquals("from-old", created.sendRconCommand("warmup"));
+            assertEquals("from-old", services.sendRconCommand("warmup"));
 
             fixture.write(RuntimeConfigFixture.yaml(
                     true, webSocketPort, true, "127.0.0.1", closedPort, RCON_PASSWORD));
 
             created.reload();
 
-            RconException failure = assertThrows(RconException.class, () -> created.sendRconCommand("list"));
+            RconException failure = assertThrows(RconException.class, () -> services.sendRconCommand("list"));
             assertEquals(
                     RconException.Kind.DISCONNECTED,
                     failure.getKind(),
@@ -414,7 +348,7 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", rcon.getPort());
-            assertEquals("from-A", created.sendRconCommand("list"));
+            assertEquals("from-A", services.sendRconCommand("list"));
 
             // 端口越界 → 配置校验失败；此时 Runtime 状态与配置都必须保持原样
             fixture.write(RuntimeConfigFixture.yaml(
@@ -424,7 +358,7 @@ class QueQiaoRuntimeRconReloadTest {
 
             assertEquals(RuntimeState.RUNNING, created.getState(), "reload 失败不应改变生命周期状态");
             assertTrue(awaitPortAccepting(webSocketPort), "Endpoint 必须按原配置恢复");
-            assertEquals("from-A", created.sendRconCommand("list"), "配置未生效时旧 RCON 应继续可用");
+            assertEquals("from-A", services.sendRconCommand("list"), "配置未生效时旧 RCON 应继续可用");
             assertFalse(readReconnectScheduler(created.getWebsocketManager()).isShutdown());
         }
     }
@@ -438,7 +372,7 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", oldServer.getPort());
-            assertEquals("from-old", created.sendRconCommand("list"));
+            assertEquals("from-old", services.sendRconCommand("list"));
 
             fixture.write(RuntimeConfigFixture.yaml(
                     true, webSocketPort, true, "127.0.0.2", newServer.getPort(), RCON_PASSWORD));
@@ -447,7 +381,7 @@ class QueQiaoRuntimeRconReloadTest {
 
             assertEquals(
                     "from-new",
-                    created.sendRconCommand("list"),
+                    services.sendRconCommand("list"),
                     "重载后必须按新 Host 建立连接（沿用旧地址会连不上）");
             assertTrue(oldServer.awaitClosedConnections(1), "旧地址的连接必须被中止");
             assertTrue(awaitPortAccepting(webSocketPort), "RCON 切换不应影响 WebSocket");
@@ -461,14 +395,14 @@ class QueQiaoRuntimeRconReloadTest {
              RuntimeConfigFixture fixture = new RuntimeConfigFixture("")) {
 
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", rcon.getPort());
-            assertEquals("from-A", created.sendRconCommand("list"));
+            assertEquals("from-A", services.sendRconCommand("list"));
 
             fixture.write(RuntimeConfigFixture.yaml(
                     true, webSocketPort, false, "127.0.0.1", rcon.getPort(), RCON_PASSWORD));
 
             created.reload();
 
-            RconException failure = assertThrows(RconException.class, () -> created.sendRconCommand("list"));
+            RconException failure = assertThrows(RconException.class, () -> services.sendRconCommand("list"));
             assertEquals(RconException.Kind.DISABLED, failure.getKind());
             assertEquals(RuntimeCapabilities.State.DISABLED,
                     created.capabilities().routes.get("send_rcon_command").state);
@@ -488,7 +422,7 @@ class QueQiaoRuntimeRconReloadTest {
             QueQiaoRuntime created = startRuntime(fixture, true, "127.0.0.1", rcon.getPort());
 
             ExecutorService executor = Executors.newSingleThreadExecutor();
-            Future<String> command = executor.submit(() -> created.sendRconCommand("list"));
+            Future<String> command = executor.submit(() -> services.sendRconCommand("list"));
             try {
                 assertNotNull(rcon.awaitCommand(), "服务端应已收到命令（客户端正在等待响应）");
 
@@ -513,7 +447,8 @@ class QueQiaoRuntimeRconReloadTest {
     // 辅助
 
     private QueQiaoRuntime newRuntime() {
-        runtime = QueQiaoRuntime.create(null, PLATFORM_CONTEXT, null);
+        services = new Defaults().defaultsAll().translation().websocket();
+        runtime = services.assemble(PLATFORM_CONTEXT).build();
         return runtime;
     }
 

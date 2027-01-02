@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -77,7 +78,7 @@ class CapabilityNoticeIntegrationTest {
         String yaml = config(true, port);
         write(yaml);
         Platform platform = new Platform();
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         Probe denied = new Probe(port, "wrong");
         Probe first = new Probe(port, "fixture-key");
         Probe second = new Probe(port, "fixture-key");
@@ -131,7 +132,7 @@ class CapabilityNoticeIntegrationTest {
         ReversePeer peer = new ReversePeer(true);
         Platform platform = new Platform();
         platform.release.countDown();
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         peer.start();
         try {
             assertTrue(peer.started.await(WAIT, TimeUnit.SECONDS));
@@ -177,7 +178,7 @@ class CapabilityNoticeIntegrationTest {
     void reloadRetiresAnInFlightNoticeAndResumesWithFreshState() throws Exception {
         ReversePeer peer = new ReversePeer(false);
         Platform platform = new Platform();
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         peer.start();
         try {
             assertTrue(peer.started.await(WAIT, TimeUnit.SECONDS));

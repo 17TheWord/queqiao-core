@@ -1,5 +1,6 @@
 package example.blocks;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -70,7 +71,8 @@ class AddonAssemblyTest {
 
     @Test
     void hostSelectsDefaultsAndKeepsAddonAcrossReload() throws Exception {
-        RuntimeBuilder plan = QueQiaoRuntime.builder(new Platform()).websocket().defaultsOnly(Operation.BROADCAST);
+        Defaults selection = new Defaults().websocket().defaultsOnly(Operation.BROADCAST);
+        RuntimeBuilder plan = selection.assemble(new Platform());
         Supplier<Boolean> allowed = plan.setting(WRITE);
         BlockAddon blocks = addon(allowed);
         AtomicReference<QueQiaoExtensionContext> captured = new AtomicReference<>();
@@ -82,8 +84,8 @@ class AddonAssemblyTest {
         assertThrows(IllegalStateException.class, () -> blocks.register(captured.get()));
         int port = configure(false);
         runtime.start();
-        assertNull(runtime.getServerStatusCollector());
-        assertNull(runtime.getDynamicCommandService());
+        assertNull(selection.getServerStatusCollector());
+        assertNull(selection.getDynamicCommandService());
         Config initial = runtime.getConfig();
         assertTrue(runtime.getConfigRegistry().isFrozen());
         Peer first = connect(port);
@@ -115,8 +117,7 @@ class AddonAssemblyTest {
         runtime = plan.extension(addon(plan.setting(WRITE))).build();
         int port = configure(true);
         runtime.start();
-        assertNull(runtime.getServerStatusCollector());
-        assertNull(runtime.getDynamicCommandService());
+        assertNotNull(runtime.getWebsocketManager());
         Peer peer = connect(port);
         Map<String, JsonObject> routes = peer.notice(2);
         assertEquals("unknown", routes.get("get_blocks").get("support").getAsString());
@@ -140,8 +141,7 @@ class AddonAssemblyTest {
         runtime = plan.build();
         int port = configure(false);
         runtime.start();
-        assertNull(runtime.getServerStatusCollector());
-        assertNull(runtime.getDynamicCommandService());
+        assertNotNull(runtime.getWebsocketManager());
         Peer peer = connect(port);
         peer.notice(0);
         peer.request("get_status", "{}", 404);
@@ -157,8 +157,10 @@ class AddonAssemblyTest {
         };
         left.setDynamicCommandsSupported(true);
         right.setDynamicCommandsSupported(true);
-        RuntimeBuilder first = QueQiaoRuntime.builder(left).websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
-        RuntimeBuilder second = QueQiaoRuntime.builder(right).websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
+        Defaults leftDefaults = new Defaults().websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
+        RuntimeBuilder first = leftDefaults.assemble(left);
+        Defaults rightDefaults = new Defaults().websocket().defaultsOnly(Operation.DYNAMIC_COMMANDS);
+        RuntimeBuilder second = rightDefaults.assemble(right);
         Supplier<Boolean> a = first.setting(WRITE), b = second.setting(WRITE);
         CountDownLatch disconnected = new CountDownLatch(1);
         runtime = first.service(new RuntimeService() {
@@ -178,7 +180,7 @@ class AddonAssemblyTest {
             Peer two = connect(rightPort);
             two.notice(2);
             assertNotSame(runtime.getConfigRegistry(), other.getConfigRegistry());
-            assertNotSame(runtime.getDynamicCommandService(), other.getDynamicCommandService());
+            assertNotSame(leftDefaults.getDynamicCommandService(), rightDefaults.getDynamicCommandService());
             assertNotSame(runtime.getWebsocketManager(), other.getWebsocketManager());
             assertFalse(a.get());
             assertTrue(b.get());

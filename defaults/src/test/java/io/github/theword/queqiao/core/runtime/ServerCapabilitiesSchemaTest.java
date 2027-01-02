@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -44,7 +45,7 @@ class ServerCapabilitiesSchemaTest {
             @Override public String getQueQiaoVersion() { return provider.getQueQiaoVersion(); }
             @Override public String getServerVersion() { return null; }
         }
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(provider == null
+        QueQiaoRuntime runtime = Defaults.create(provider == null
                 ? PlatformStubs.noopPlatformContext() : new VersionedPlatform());
         ServerCapabilitiesEvent event = new ServerCapabilitiesEvent(runtime.capabilities());
         runtime.fillEventContext(event, "demo");

@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
+import io.github.theword.queqiao.core.command.DefaultCommands;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.command.CommandRouter;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
@@ -43,7 +45,7 @@ class QueQiaoRuntimeConvenienceTest {
     @Test
     @DisplayName("create(platform) 只创建不启动")
     void createWithPlatformOnlyDoesNotStart() {
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(PLATFORM);
+        QueQiaoRuntime runtime = Defaults.create(PLATFORM);
 
         assertEquals(RuntimeState.NEW, runtime.getState(), "create 不应自动启动");
     }
@@ -54,7 +56,7 @@ class QueQiaoRuntimeConvenienceTest {
         AtomicInteger registrations = new AtomicInteger();
         QueQiaoExtension extension = context -> registrations.incrementAndGet();
 
-        QueQiaoRuntime.create(PLATFORM, Collections.singletonList(extension));
+        Defaults.create(PLATFORM, Collections.singletonList(extension));
 
         assertEquals(1, registrations.get(), "扩展应被注册一次");
     }
@@ -65,7 +67,7 @@ class QueQiaoRuntimeConvenienceTest {
         AtomicInteger registrations = new AtomicInteger();
         QueQiaoExtension extension = context -> registrations.incrementAndGet();
 
-        QueQiaoRuntime.create(PLATFORM, () -> Collections.singletonList(extension));
+        Defaults.create(PLATFORM, () -> Collections.singletonList(extension));
 
         assertEquals(1, registrations.get());
     }
@@ -73,7 +75,7 @@ class QueQiaoRuntimeConvenienceTest {
     @Test
     @DisplayName("discovery 返回空集合 → 正常创建，不安装任何扩展")
     void emptyDiscoveryIsAllowed() {
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(PLATFORM, Collections::emptyList);
+        QueQiaoRuntime runtime = Defaults.create(PLATFORM, Collections::emptyList);
 
         assertEquals(RuntimeState.NEW, runtime.getState());
     }
@@ -85,7 +87,7 @@ class QueQiaoRuntimeConvenienceTest {
     void discoveryReturningNullFailsFast() {
         NullPointerException thrown = assertThrows(
                 NullPointerException.class,
-                () -> QueQiaoRuntime.create(PLATFORM, () -> null));
+                () -> Defaults.create(PLATFORM, () -> null));
 
         assertTrue(
                 thrown.getMessage() != null && thrown.getMessage().contains("discover"),
@@ -97,7 +99,7 @@ class QueQiaoRuntimeConvenienceTest {
     void nullDiscoveryFailsFast() {
         assertThrows(
                 NullPointerException.class,
-                () -> QueQiaoRuntime.create(PLATFORM, (QueQiaoExtensionDiscovery) null));
+                () -> Defaults.create(PLATFORM, (QueQiaoExtensionDiscovery) null));
     }
 
     @Test
@@ -105,7 +107,7 @@ class QueQiaoRuntimeConvenienceTest {
     void discoveryThrowingFailsRuntimeCreation() {
         assertThrows(
                 IllegalStateException.class,
-                () -> QueQiaoRuntime.create(PLATFORM, () -> {
+                () -> Defaults.create(PLATFORM, () -> {
                     throw new IllegalStateException("discovery boom");
                 }));
     }
@@ -116,7 +118,7 @@ class QueQiaoRuntimeConvenienceTest {
     @DisplayName("start(platform) 等价于 create(platform) + start()")
     void startWithPlatformOnly() throws Exception {
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
-            QueQiaoRuntime runtime = QueQiaoRuntime.start(PLATFORM);
+            QueQiaoRuntime runtime = Defaults.start(PLATFORM);
             started = runtime;
 
             assertEquals(RuntimeState.RUNNING, runtime.getState());
@@ -131,7 +133,7 @@ class QueQiaoRuntimeConvenienceTest {
 
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
             QueQiaoRuntime runtime =
-                    QueQiaoRuntime.start(PLATFORM, Collections.singletonList(extension));
+                    Defaults.start(PLATFORM, Collections.singletonList(extension));
             started = runtime;
 
             assertEquals(RuntimeState.RUNNING, runtime.getState());
@@ -147,7 +149,7 @@ class QueQiaoRuntimeConvenienceTest {
 
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
             QueQiaoRuntime runtime =
-                    QueQiaoRuntime.start(PLATFORM, () -> Collections.singletonList(extension));
+                    Defaults.start(PLATFORM, () -> Collections.singletonList(extension));
             started = runtime;
 
             assertEquals(RuntimeState.RUNNING, runtime.getState());
@@ -161,10 +163,10 @@ class QueQiaoRuntimeConvenienceTest {
     @DisplayName("createCommandRouter() 返回接好协作者的命令路由（带 Core 内置根命令）")
     void createCommandRouterWiresCollaborators() throws Exception {
         try (DisabledConfigFixture ignored = new DisabledConfigFixture()) {
-            QueQiaoRuntime runtime = QueQiaoRuntime.start(PLATFORM);
+            QueQiaoRuntime runtime = Defaults.start(PLATFORM);
             started = runtime;
 
-            CommandRouter<Object> router = runtime.createCommandRouter();
+            CommandRouter<Object> router = DefaultCommands.createCommandRouter(runtime);
 
             assertNotNull(router, "应返回命令路由");
             assertNotNull(router.getRootCommand(), "应带出 Core 内置根命令");
@@ -179,7 +181,7 @@ class QueQiaoRuntimeConvenienceTest {
     void legacyCreateStillWorks() {
         AtomicReference<List<Api<?, ?>>> assembled = new AtomicReference<>();
 
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(
+        QueQiaoRuntime runtime = Defaults.create(
                 null, PLATFORM, assembled::set, Collections.emptyList());
 
         assertNotNull(runtime);

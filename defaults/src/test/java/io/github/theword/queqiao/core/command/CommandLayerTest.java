@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.command;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.command.builtin.ListCommand;
 import io.github.theword.queqiao.core.command.builtin.ReconnectCommand;
@@ -62,7 +63,7 @@ class CommandLayerTest {
 
     /** 创建并启动 Runtime；命令树所需的 Manager 只有在 start() 之后才存在 */
     private void startRuntime() {
-        runtime = QueQiaoRuntime.create(null, PLATFORM, null);
+        runtime = Defaults.create(null, PLATFORM, null);
         runtime.start();
     }
 

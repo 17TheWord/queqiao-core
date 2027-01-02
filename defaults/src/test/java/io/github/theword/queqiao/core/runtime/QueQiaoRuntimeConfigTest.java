@@ -1,5 +1,7 @@
 package io.github.theword.queqiao.core.runtime;
 
+import io.github.theword.queqiao.core.defaults.Defaults;
+import io.github.theword.queqiao.core.command.DefaultCommands;
 import com.google.gson.JsonObject;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.SendCommandApi;
@@ -51,7 +53,7 @@ class QueQiaoRuntimeConfigTest {
     void reloadUpdatesExistingReadersAndKeepsUnknownFieldsOnDisk() throws Exception {
         ConfigKey<String> model = ConfigKey.builder("addons.ai.model", StringCodec.INSTANCE)
                 .defaultValue("default-model").build();
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(registry -> registry.register(model), platform, null);
+        QueQiaoRuntime runtime = Defaults.create(registry -> registry.register(model), platform, null);
         ConfigRegistry registry = runtime.getConfigRegistry();
         Config config = runtime.getConfig();
         assertFalse(registry.isFrozen());
@@ -61,7 +63,7 @@ class QueQiaoRuntimeConfigTest {
             assertTrue(registry.isFrozen());
             assertFalse(runtime.utils.isDebugEnabled());
             assertEquals("default-model", config.get(model));
-            CommandRouter<String> router = runtime.createCommandRouter();
+            CommandRouter<String> router = DefaultCommands.createCommandRouter(runtime);
             WebsocketManager manager = runtime.getWebsocketManager();
             assertServerPort(router, 18101);
 
@@ -87,7 +89,7 @@ class QueQiaoRuntimeConfigTest {
     @Test
     void rejectedReloadPreservesValuesDocumentAndInvalidFile() throws Exception {
         write(yaml(true, 18101));
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             Config config = runtime.getConfig();
             ConfigDocument document = runtime.getConfigDocument();
@@ -111,12 +113,12 @@ class QueQiaoRuntimeConfigTest {
     void setConfigReplacesReferenceWithoutRewiringExistingReaders() throws Exception {
         write(yaml(false, 18101));
         List<Api<?, ?>> apis = new ArrayList<>();
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(null, platform, apis::addAll);
+        QueQiaoRuntime runtime = Defaults.create(null, platform, apis::addAll);
         try {
             runtime.start();
             Config original = runtime.getConfig();
             ConfigDocument document = runtime.getConfigDocument();
-            CommandRouter<String> router = runtime.createCommandRouter();
+            CommandRouter<String> router = DefaultCommands.createCommandRouter(runtime);
             assertThrows(IllegalArgumentException.class, () -> runtime.setConfig(null));
             assertSame(original, runtime.getConfig());
 
@@ -131,7 +133,7 @@ class QueQiaoRuntimeConfigTest {
             assertSame(document, runtime.getConfigDocument());
             assertFalse(runtime.utils.isDebugEnabled());
             assertServerPort(router, 18101);
-            assertServerPort(runtime.createCommandRouter(), 18102);
+            assertServerPort(DefaultCommands.createCommandRouter(runtime), 18102);
 
             // 默认 send_command 在装配后仍应按请求查找当前配置。
             JsonObject payload = new JsonObject();
@@ -146,15 +148,15 @@ class QueQiaoRuntimeConfigTest {
     @Test
     void reloadAfterReplacementRebindsManagerButNotOriginalReaders() throws Exception {
         write(yaml(false, 18101));
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             Config original = runtime.getConfig();
             WebsocketManager manager = runtime.getWebsocketManager();
-            CommandRouter<String> oldRouter = runtime.createCommandRouter();
-            CommandNode<String> deferred = QueQiaoRuntime.createDeferredCommandTree(runtime.getLogger(), () -> runtime);
+            CommandRouter<String> oldRouter = DefaultCommands.createCommandRouter(runtime);
+            CommandNode<String> deferred = DefaultCommands.createDeferredCommandTree(runtime.getLogger(), () -> runtime);
             Config replacement = new Config(runtime.getConfigRegistry());
             runtime.setConfig(replacement);
-            CommandRouter<String> newRouter = runtime.createCommandRouter();
+            CommandRouter<String> newRouter = DefaultCommands.createCommandRouter(runtime);
             assertSame(original, managerConfig(manager));
 
             write(yaml(true, 18103));
@@ -177,7 +179,7 @@ class QueQiaoRuntimeConfigTest {
     @Test
     void replacementBeforeStartIsLoadedInPlaceButUtilsKeepsConstructionConfig() throws Exception {
         write(yaml(true, 18104));
-        QueQiaoRuntime runtime = QueQiaoRuntime.create(platform);
+        QueQiaoRuntime runtime = Defaults.create(platform);
         Config replacement = new Config(runtime.getConfigRegistry());
         runtime.setConfig(replacement);
         try {
@@ -185,7 +187,7 @@ class QueQiaoRuntimeConfigTest {
             assertSame(replacement, managerConfig(runtime.getWebsocketManager()));
             assertTrue(replacement.get(ConfigKeys.ENABLE_TRANSLATION));
             assertFalse(runtime.utils.isDebugEnabled());
-            assertServerPort(runtime.createCommandRouter(), 18104);
+            assertServerPort(DefaultCommands.createCommandRouter(runtime), 18104);
         } finally {
             runtime.shutdown();
         }
@@ -194,7 +196,7 @@ class QueQiaoRuntimeConfigTest {
     @Test
     void suspendFailureStillRestartsAndKeepsPrimaryException() throws Exception {
         write(yaml(false, 18101));
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             FailingManager manager = installManager(runtime);
             ConfigDocument original = runtime.getConfigDocument();
@@ -224,7 +226,7 @@ class QueQiaoRuntimeConfigTest {
     @Test
     void restartFailureAfterCommitDoesNotRollBackLoadedValues() throws Exception {
         write(yaml(false, 18101));
-        QueQiaoRuntime runtime = QueQiaoRuntime.start(platform);
+        QueQiaoRuntime runtime = Defaults.start(platform);
         try {
             FailingManager manager = installManager(runtime);
             manager.failRestart = true;

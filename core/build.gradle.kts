@@ -14,21 +14,7 @@ dependencies {
     api(project(":addon-api"))
     api(project(":common"))
     api(project(":config"))
-    api(project(":defaults"))
-    api(project(":rcon"))
     api(project(":ws"))
-
-    // 保留既有 Runtime 依赖，不向编译类路径暴露。
-    runtimeOnly("commons-io:commons-io:${property("commonsIoVersion")}")
-
-    // Runtime 关停测试通过包内连接工厂注入 RCON 故障。
-    testImplementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
-    testImplementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
-
-    // 1.0.80 为 Draft 2020-12 注册了 items。测试使用 Java-WebSocket 已带入的 SLF4J API。
-    testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
-        exclude(group = "org.slf4j", module = "slf4j-api")
-    }
 }
 
 tasks.test {
