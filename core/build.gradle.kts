@@ -11,22 +11,11 @@ tasks.processResources {
 }
 
 dependencies {
-    api(project(":api"))
-    api(project(":command"))
-    api(project(":command-model"))
+    api(project(":addon-api"))
     api(project(":common"))
     api(project(":config"))
-    api(project(":dynamic"))
-    api(project(":event"))
-    api(project(":extension"))
-    api(project(":json"))
-    api(project(":payload"))
-    api(project(":platform"))
-    api(project(":protocol"))
+    api(project(":defaults"))
     api(project(":rcon"))
-    api(project(":response"))
-    api(project(":status"))
-    api(project(":translation"))
     api(project(":ws"))
     api("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
 

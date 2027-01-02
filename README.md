@@ -14,6 +14,30 @@
 - 只使用配置功能时可依赖 `io.github.17theword.queqiao:core-config`。手动打包完整 Runtime 时，请按 `core` 的运行时依赖图收集 `core` 和全部 `core-*` 主 JAR，各一份。
 - [Releases](https://github.com/17TheWord/queqiao-core/releases) · [历史更新记录](https://github.com/17TheWord/queqiao-core/blob/190ec5ccbc6d940b08aa066a9c47f5d7d0de358f/CHANGELOG.md) · [路线图](./ROADMAP.md)
 
+## Runtime 装配与附属
+
+旧 `QueQiaoRuntime.create/start` 保留完整默认集合和服务。即使旧回调删除路由，对应服务也会启动。新 `builder(platform)` 默认只有配置与空路由，按需选择服务。以下 Java 8 片段分别用于不同宿主。
+
+```java
+// 本体在装配窗口发现扩展，显式选择完整默认行为。
+QueQiaoRuntime host = QueQiaoRuntime.builder(platform)
+        .defaultsAll().translation().websocket().discover(discovery).build();
+
+// 独立项目可仅装自己的扩展，也可用 defaultsOnly 选择内置操作。
+QueQiaoRuntime own = QueQiaoRuntime.builder(ownPlatform)
+        .websocket().extension(blocks).build();
+
+// 纯事件工具
+RuntimeBuilder plan = QueQiaoRuntime.builder(eventPlatform).websocket();
+Consumer<BaseEvent> publish = plan.events();
+QueQiaoRuntime events = plan.build();
+```
+
+- 由各自宿主绑定上下文后调用 `start()`，退出时调用 `shutdown()`。实例分别使用独立平台上下文、目录和端点。网络和 RCON 仍受配置开关约束。
+- `defaultsOnly(DefaultApis.Operation.GET_STATUS)` 仅开启状态 API 和采集器。`DYNAMIC_COMMANDS` 成对注册和注销。`defaultsNone()` 清空内置选择，保留显式服务，如 `rcon()`。选择路由不会自行开启 WS。
+- 附属用 `compileOnly("io.github.17theword.queqiao:core-addon-api:$version")` 或 Maven provided，契约由宿主提供。宿主将 `plan.setting(key)` 返回的只读 Supplier、`plan.events()` 和业务依赖注入附属。通过 `service(instance)` 交给 Runtime 管理，先登记依赖，逆序释放。启动前注册，普通 reload 不重新装配，不支持在线卸载。
+- 运行时按需与发布依赖分开。完整入口仍传递引入 common、config、addon-api、defaults、ws 和 rcon 六个同组制品（均有 `core-` 前缀）。[回环及内存方块示例](core/src/test/java/example/blocks/AddonAssemblyTest.java)
+
 ## 文档
 
 - [快速开发](https://queqiao-docs.pages.dev/development/quick-start/) · [依赖与本地构建](https://queqiao-docs.pages.dev/development/quick-start/init.html) · [开发中文档](https://github.com/17TheWord/queqiao-docs/tree/dev/docs)

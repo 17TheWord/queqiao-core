@@ -44,6 +44,9 @@ def verify_metadata(artifact, base):
     if artifact == "core":
         for child in modules.keys() - {"core"}:
             check(deps.get((group, child)) == (version, "compile"), f"core must expose {child}")
+    if artifact == "core-addon-api":
+        check(set(deps) == {(group, "core-common"), ("com.google.code.gson", "gson"),
+                            ("org.slf4j", "slf4j-api")}, "Unexpected addon dependencies")
     if artifact == "core-config":
         check(set(deps) == {("org.yaml", "snakeyaml"), ("org.slf4j", "slf4j-api")},
               "Unexpected core-config dependencies")
@@ -84,7 +87,8 @@ def verify_jars(artifact, project, base):
                           f"Packaged {name} differs from source")
 
 
-check({"core", "core-config"} <= modules.keys(), "Missing required projects")
+expected = {"core", "core-common", "core-config", "core-addon-api", "core-defaults", "core-ws", "core-rcon"}
+check(modules.keys() == expected, f"Unexpected projects: {sorted(modules)}")
 for artifact, project in sorted(modules.items()):
     base = repo / group.replace(".", "/") / artifact / version / f"{artifact}-{version}"
     verify_metadata(artifact, base)
