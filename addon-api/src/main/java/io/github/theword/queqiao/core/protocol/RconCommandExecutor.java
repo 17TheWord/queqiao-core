@@ -3,7 +3,7 @@ package io.github.theword.queqiao.core.protocol;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
 
 /**
- * 由 Runtime 提供的 RCON 命令执行接口，使协议层不依赖客户端实现。
+ * 由宿主注入的 RCON 命令执行接口，使协议层不依赖客户端实现。
  *
  * @since 0.6.11
  */

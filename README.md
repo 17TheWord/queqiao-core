@@ -11,6 +11,7 @@
 ## 构建与依赖
 
 - 0.8.3 开发中，Java 8 目标。`io.github.17theword.queqiao:core` 传递提供 `core-common`、`core-addon-api`、`core-config`、`core-ws`，独立工具只需这五个同组制品及其第三方依赖。
+- 只开放 RCON 协议时声明 `core` 与同版 `core-rcon`，无需 `core-defaults`。直接使用 `SendRconCommandApi` 也需编译依赖 `core-rcon`。原始客户端仍可单用 `core-rcon`，它公开传递 `core-addon-api` 和 Gson。
 - 宿主要默认功能时同时声明同版 `core-defaults`，它公开依赖 `core`，运行期引入 `core-rcon`。加载器显式嵌包时核对全部七件及第三方依赖，契约和版本资源只保留一份。只需配置可直接依赖 `core-config`。
 - [Releases](https://github.com/17TheWord/queqiao-core/releases) · [历史更新记录](https://github.com/17TheWord/queqiao-core/blob/190ec5ccbc6d940b08aa066a9c47f5d7d0de358f/CHANGELOG.md) · [路线图](./ROADMAP.md)
 

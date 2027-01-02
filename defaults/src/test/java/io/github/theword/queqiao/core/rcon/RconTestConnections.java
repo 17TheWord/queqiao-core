@@ -16,18 +16,16 @@ public final class RconTestConnections {
     }
 
     /**
-     * 构造一个已持有连接、但 {@code abort()} 必定失败的客户端
+     * 构造一个 {@code abort()} 必定失败的客户端
      *
      * @param logger   日志实现
      * @param host     主机
      * @param port     端口
      * @param password 密码
-     * @return 已"连接"的客户端
+     * @return 未连接的客户端
      */
     public static RconClient clientWithFailingAbort(Logger logger, String host, int port, String password) {
-        RconClient client = new RconClient(logger, host, port, password, (h, p, pw) -> new FailingConnection());
-        client.connect();
-        return client;
+        return new RconClient(logger, host, port, password, (h, p, pw) -> new FailingConnection());
     }
 
     /** 中止时抛异常的连接：模拟 Socket 关闭失败 */

@@ -29,6 +29,9 @@ public final class FakeRconServer implements AutoCloseable {
 
     private final ServerSocket serverSocket;
     private final String response;
+    private final String expectedPassword;
+    private final boolean disconnectOnCommand;
+    private final AtomicInteger connectionCount = new AtomicInteger();
     private final boolean holdAuthentication;
     private final boolean stallCommands;
 
@@ -60,6 +63,18 @@ public final class FakeRconServer implements AutoCloseable {
      */
     public FakeRconServer(String bindHost, String response, boolean holdAuthentication, boolean stallCommands)
             throws IOException {
+        this(bindHost, response, holdAuthentication, stallCommands, null, false);
+    }
+
+    /** 独立消费者测试使用的回环端点，校验密码并可模拟执行时断开。 */
+    public FakeRconServer(String password, String response, boolean disconnectOnCommand) throws IOException {
+        this("127.0.0.1", response, false, false, password, disconnectOnCommand);
+    }
+
+    private FakeRconServer(String bindHost, String response, boolean holdAuthentication, boolean stallCommands,
+                           String expectedPassword, boolean disconnectOnCommand) throws IOException {
+        this.expectedPassword = expectedPassword;
+        this.disconnectOnCommand = disconnectOnCommand;
         this.response = response;
         this.holdAuthentication = holdAuthentication;
         this.stallCommands = stallCommands;
@@ -68,6 +83,8 @@ public final class FakeRconServer implements AutoCloseable {
         this.serverThread.setDaemon(true);
         this.serverThread.start();
     }
+
+    public int getConnectionCount() { return connectionCount.get(); }
 
     public int getPort() {
         return serverSocket.getLocalPort();
@@ -122,6 +139,7 @@ public final class FakeRconServer implements AutoCloseable {
             } catch (IOException e) {
                 return;
             }
+            connectionCount.incrementAndGet();
             activeSocket.set(socket);
             try {
                 serve(socket);
@@ -153,7 +171,8 @@ public final class FakeRconServer implements AutoCloseable {
                 return;
             }
         }
-        if (authentication.type != TYPE_AUTH) {
+        if (authentication.type != TYPE_AUTH
+                || (expectedPassword != null && !expectedPassword.equals(authentication.payload))) {
             writePacket(output, -1, TYPE_AUTH_RESPONSE, "");
             return;
         }
@@ -166,6 +185,7 @@ public final class FakeRconServer implements AutoCloseable {
             }
             receivedCommands.add(command.payload);
             commandCount.incrementAndGet();
+            if (disconnectOnCommand) return;
             if (stallCommands) {
                 // 不返回响应，但继续监视对端是否关闭：这样"连接被中止"能在毫秒级被观察到。
                 awaitPeerClose(input);

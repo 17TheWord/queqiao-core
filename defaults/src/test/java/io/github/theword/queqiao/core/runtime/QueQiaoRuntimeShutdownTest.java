@@ -4,6 +4,7 @@ import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.rcon.RconClient;
+import io.github.theword.queqiao.core.rcon.RconService;
 import io.github.theword.queqiao.core.rcon.RconTestConnections;
 import io.github.theword.queqiao.core.support.FakeRconServer;
 import io.github.theword.queqiao.core.support.PlatformStubs;
@@ -16,11 +17,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -166,14 +167,10 @@ class QueQiaoRuntimeShutdownTest {
         try (RuntimeConfigFixture fixture = new RuntimeConfigFixture(RuntimeConfigFixture.yaml(
                 false, findFreePort(), false, "127.0.0.1", 25575, RCON_PASSWORD))) {
 
-            services = new Defaults().defaultsAll().translation().websocket();
-            runtime = services.assemble(PLATFORM_CONTEXT).build();
-            runtime.start();
-
             RconClient failing = RconTestConnections.clientWithFailingAbort(
                     LOGGER, "127.0.0.1", 25575, RCON_PASSWORD);
-            assertTrue(failing.isConnected(), "替身应处于\"持有连接引用\"状态");
-            setRconState(services, failing);
+            startWithRcon(failing);
+            assertTrue(failing.isConnected(), "替身应处于持有连接引用的状态");
 
             runtime.shutdown();
 
@@ -189,13 +186,10 @@ class QueQiaoRuntimeShutdownTest {
     void independentStopFailuresAreRetainedInOrderAcrossRepeatedShutdown() throws Exception {
         try (RuntimeConfigFixture fixture = new RuntimeConfigFixture(RuntimeConfigFixture.yaml(
                 false, 18101, false, "127.0.0.1", 25575, RCON_PASSWORD))) {
-            services = new Defaults().defaultsAll().translation().websocket();
-            runtime = services.assemble(PLATFORM_CONTEXT).build();
-            runtime.start();
+            startWithRcon(RconTestConnections.clientWithFailingAbort(
+                    LOGGER, "127.0.0.1", 25575, RCON_PASSWORD));
             runtime.getWebsocketManager().stop(1000, "handover");
             setField(runtime, "websocketManager", new ThrowingManager());
-            setRconState(services, RconTestConnections.clientWithFailingAbort(
-                    LOGGER, "127.0.0.1", 25575, RCON_PASSWORD));
 
             runtime.shutdown();
             List<String> failures = runtime.getShutdownFailures();
@@ -211,14 +205,10 @@ class QueQiaoRuntimeShutdownTest {
 
     // 辅助
 
-    private static void setRconState(Defaults services, RconClient client) throws Exception {
-        Class<?> stateClass = Class.forName("io.github.theword.queqiao.core.defaults.RuntimeRcon$RconState");
-        Constructor<?> constructor = stateClass.getDeclaredConstructor(boolean.class, RconClient.class);
-        constructor.setAccessible(true);
-        Object state = constructor.newInstance(true, client);
-        Field field = Defaults.class.getDeclaredField("client");
-        field.setAccessible(true);
-        setField(field.get(services), "rconState", state);
+    private void startWithRcon(RconClient client) {
+        runtime = QueQiaoRuntime.builder(PLATFORM_CONTEXT)
+                .service(new RconService(() -> Optional.of(client))).websocket().build();
+        runtime.start();
     }
 
     private static WebsocketManager newManager() {

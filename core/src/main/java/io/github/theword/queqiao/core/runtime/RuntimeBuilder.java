@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 public final class RuntimeBuilder {
     final PlatformMetadata platform;
     final RuntimeConfig config = new RuntimeConfig();
-    Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> capabilities = snapshot -> Collections.emptyList();
+    Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> capabilities;
     Consumer<List<Api<?, ?>>> configureApis;
     final List<Api<?, ?>> apis = new ArrayList<>();
     final List<QueQiaoExtension> extensions = new ArrayList<>();
@@ -71,9 +71,10 @@ public final class RuntimeBuilder {
         return config::current;
     }
 
-    /** 按通知时的配置快照声明能力。路由表仍由已注册的 API 决定。 */
+    /** 宿主统一提供一个声明来源，按通知时的配置快照求值。路由表由已注册的 API 决定。 */
     public RuntimeBuilder capabilities(Function<ConfigSnapshot, Collection<RuntimeCapabilities.Entry>> source) {
         checkOpen();
+        if (capabilities != null) throw new IllegalStateException("Capabilities already configured");
         capabilities = Objects.requireNonNull(source, "source");
         return this;
     }
@@ -132,6 +133,7 @@ public final class RuntimeBuilder {
     public QueQiaoRuntime build() {
         checkOpen();
         built = true;
+        if (capabilities == null) capabilities = snapshot -> Collections.emptyList();
         return new QueQiaoRuntime(this);
     }
 

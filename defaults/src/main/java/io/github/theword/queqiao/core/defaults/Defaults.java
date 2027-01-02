@@ -7,6 +7,7 @@ import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandStore;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
+import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.config.schema.ConfigRegistry;
 import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.event.model.ServerPerformance;
@@ -22,6 +23,8 @@ import io.github.theword.queqiao.core.platform.PlatformMetadata;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.ServerMetrics;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
+import io.github.theword.queqiao.core.rcon.RconClient;
+import io.github.theword.queqiao.core.rcon.RconService;
 import io.github.theword.queqiao.core.runtime.QueQiaoRuntime;
 import io.github.theword.queqiao.core.runtime.RuntimeBuilder;
 import io.github.theword.queqiao.core.translation.TranslationService;
@@ -33,6 +36,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -43,13 +47,14 @@ import java.util.function.Supplier;
  */
 public final class Defaults {
     private final EnumSet<Operation> operations = EnumSet.noneOf(Operation.class);
-    private boolean translation, status, rcon, websocket, dynamic;
-    private RuntimeRcon client;
+    private final EnumSet<Operation> explicitServices = EnumSet.noneOf(Operation.class);
+    private boolean translation, websocket, assembled;
+    private RconService rcon;
     private ServerStatusCollector collector;
     private DynamicCommandService commands;
 
     private void checkOpen() {
-        if (client != null) throw new IllegalStateException("Defaults already assembled");
+        if (assembled) throw new IllegalStateException("Defaults already assembled");
     }
 
     public Defaults defaultsAll() { return defaultsOnly(Operation.values()); }
@@ -64,10 +69,16 @@ public final class Defaults {
     }
 
     public Defaults translation() { checkOpen(); translation = true; return this; }
-    public Defaults status() { checkOpen(); status = true; return this; }
-    public Defaults rcon() { checkOpen(); rcon = true; return this; }
+    public Defaults status() { return service(Operation.GET_STATUS); }
+    public Defaults rcon() { return service(Operation.SEND_RCON_COMMAND); }
     public Defaults websocket() { checkOpen(); websocket = true; return this; }
-    public Defaults dynamicCommands() { checkOpen(); dynamic = true; return this; }
+    public Defaults dynamicCommands() { return service(Operation.DYNAMIC_COMMANDS); }
+
+    private Defaults service(Operation operation) {
+        checkOpen();
+        explicitServices.add(operation);
+        return this;
+    }
 
     public RuntimeBuilder assemble(PlatformMetadata platform) {
         return assemble(platform, Logger.jdk(BaseConstant.MODULE_NAME));
@@ -81,33 +92,23 @@ public final class Defaults {
         checkOpen();
         RuntimeBuilder plan = QueQiaoRuntime.builder(platform).logger(logger);
         Supplier<Config> config = plan.configuration();
-        client = new RuntimeRcon(logger);
+        assembled = true;
         if (translation) {
             if (!(platform instanceof AbstractPlatformContext)) {
                 throw new IllegalArgumentException("Translation requires AbstractPlatformContext");
             }
             plan.service(new Translation(((AbstractPlatformContext<?, ?, ?>) platform)::getTranslationService, config, logger));
         }
-        if (status || operations.contains(Operation.GET_STATUS)) {
-            collector = new ServerStatusCollector(platform::getServerType, platform::getServerVersion,
-                    () -> performance(platform), logger);
-            plan.service(new Status(collector, config));
-        }
-        if (rcon || operations.contains(Operation.SEND_RCON_COMMAND)) {
-            plan.service(new RconClientService(client, config));
-        }
-        // 传输资源先准备，端点在全部服务启动后开放。关闭时先撤销动态命令再停止传输。
+        // 只用 operations 决定公开路由。补选服务不增加路由，两个集合选中同一功能时只登记一次。
+        EnumSet<Operation> required = operations.clone();
+        required.addAll(explicitServices);
+        if (required.contains(Operation.GET_STATUS)) registerStatus(plan, platform, config, logger);
+        if (required.contains(Operation.SEND_RCON_COMMAND)) registerRcon(plan, config, logger);
         if (websocket) plan.websocket();
-        if (dynamic || operations.contains(Operation.DYNAMIC_COMMANDS)) {
-            if (!(platform instanceof DynamicCommandSync)) {
-                throw new IllegalArgumentException("Missing platform capability: DynamicCommandSync");
-            }
-            commands = new DynamicCommandService(logger, (DynamicCommandSync) platform, new DynamicCommandStore(
-                    platform.getDataDirectory().resolve("custom-commands.json"), GsonUtils.getGson(), logger));
-            plan.service(new DynamicCommands(commands));
-        }
+        if (required.contains(Operation.DYNAMIC_COMMANDS)) registerDynamicCommands(plan, platform, logger);
 
-        List<Api<?, ?>> originals = DefaultApis.selected(operations, platform, collector, client::execute,
+        // 生命周期顺序与协议列表顺序不同，由唯一的纯工厂按原顺序绑定上述服务。
+        List<Api<?, ?>> originals = DefaultApis.selected(operations, platform, collector, rcon,
                 config, logger, commands);
         originals.forEach(plan::api);
         Set<String> retained = new HashSet<>();
@@ -120,8 +121,34 @@ public final class Defaults {
         });
         PlatformCapabilityProvider provider = platform instanceof PlatformCapabilityProvider
                 ? (PlatformCapabilityProvider) platform : null;
-        RuntimeRcon connection = client;
+        RconService connection = rcon;
         return plan.capabilities(snapshot -> DefaultCapabilities.snapshot(retained, provider, snapshot, connection));
+    }
+
+    private void registerStatus(RuntimeBuilder plan, PlatformMetadata platform, Supplier<Config> config, Logger logger) {
+        collector = new ServerStatusCollector(platform::getServerType, platform::getServerVersion,
+                () -> performance(platform), logger);
+        plan.service(new Status(collector, config));
+    }
+
+    private void registerRcon(RuntimeBuilder plan, Supplier<Config> config, Logger logger) {
+        rcon = new RconService(() -> {
+            ConfigSnapshot snapshot = config.get().snapshot();
+            if (!snapshot.valueOf(ConfigKeys.Rcon.ENABLE)) return Optional.empty();
+            return Optional.of(new RconClient(logger, snapshot.valueOf(ConfigKeys.Rcon.HOST),
+                    snapshot.valueOf(ConfigKeys.Rcon.PORT), snapshot.valueOf(ConfigKeys.Rcon.PASSWORD)));
+        });
+        plan.service(rcon);
+    }
+
+    private void registerDynamicCommands(RuntimeBuilder plan, PlatformMetadata platform, Logger logger) {
+        if (!(platform instanceof DynamicCommandSync)) {
+            throw new IllegalArgumentException("Missing platform capability: DynamicCommandSync");
+        }
+        DynamicCommandStore store = new DynamicCommandStore(
+                platform.getDataDirectory().resolve("custom-commands.json"), GsonUtils.getGson(), logger);
+        commands = new DynamicCommandService(logger, (DynamicCommandSync) platform, store);
+        plan.service(new DynamicCommands(commands));
     }
 
     private static ServerPerformance performance(PlatformMetadata platform) {
@@ -134,8 +161,9 @@ public final class Defaults {
     public DynamicCommandService getDynamicCommandService() { return commands; }
 
     public String sendRconCommand(String command) throws RconException {
-        if (client == null) throw new IllegalStateException("Defaults not assembled");
-        return client.execute(command);
+        if (!assembled) throw new IllegalStateException("Defaults not assembled");
+        if (rcon == null) throw RconException.disabled();
+        return rcon.execute(command);
     }
 
     private static final class Translation implements RuntimeService {
@@ -174,22 +202,6 @@ public final class Defaults {
             collector.updateRefreshInterval(config.get().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
         }
         @Override public void stop() { collector.stopRefreshScheduler(); }
-    }
-
-    private static final class RconClientService implements RuntimeService {
-        private final RuntimeRcon rcon;
-        private final Supplier<Config> config;
-
-        RconClientService(RuntimeRcon rcon, Supplier<Config> config) {
-            this.rcon = rcon;
-            this.config = config;
-        }
-
-        @Override public void start() { reload(); }
-        @Override public void reload() { rcon.apply(config.get().snapshot()); }
-        @Override public void stop() {
-            if (!rcon.stop()) throw new IllegalStateException("RCON 连接未确认释放");
-        }
     }
 
     private static final class DynamicCommands implements RuntimeService {

@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.config.ConfigSnapshot;
 import io.github.theword.queqiao.core.constant.ProtocolConstants.Api;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider.Support;
+import io.github.theword.queqiao.core.rcon.RconService;
 import io.github.theword.queqiao.core.runtime.RuntimeCapabilities.Entry;
 import io.github.theword.queqiao.core.runtime.RuntimeCapabilities.State;
 
@@ -20,9 +21,9 @@ final class DefaultCapabilities {
     private DefaultCapabilities() {}
 
     static Collection<Entry> snapshot(Set<String> retained, PlatformCapabilityProvider provider,
-                                      ConfigSnapshot config, RuntimeRcon rcon) {
+                                      ConfigSnapshot config, RconService rcon) {
         Map<String, Support> declarations = declarations(provider);
-        RuntimeRcon.Availability availability = rcon.availability();
+        RconService.Availability availability = rcon == null ? RconService.Availability.DISABLED : rcon.availability();
         Collection<Entry> entries = new ArrayList<>();
         for (String name : retained) entries.add(describe(name, declarations, config, availability));
         return entries;
@@ -43,7 +44,7 @@ final class DefaultCapabilities {
     }
 
     private static Entry describe(String name, Map<String, Support> declarations,
-                                  ConfigSnapshot config, RuntimeRcon.Availability rcon) {
+                                  ConfigSnapshot config, RconService.Availability rcon) {
         if (Api.GET_STATUS.equals(name)) {
             return new Entry(name, Support.SUPPORTED, State.SUPPORTED);
         }
@@ -51,7 +52,7 @@ final class DefaultCapabilities {
             if (!config.valueOf(ConfigKeys.Rcon.ENABLE)) {
                 return new Entry(name, Support.SUPPORTED, State.DISABLED);
             }
-            return new Entry(name, Support.SUPPORTED, rcon == RuntimeRcon.Availability.CONNECTED
+            return new Entry(name, Support.SUPPORTED, rcon == RconService.Availability.CONNECTED
                     ? State.SUPPORTED : State.TEMPORARILY_UNAVAILABLE);
         }
 

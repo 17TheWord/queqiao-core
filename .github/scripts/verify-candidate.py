@@ -48,7 +48,7 @@ def verify_metadata(artifact, base):
         "core-common": set(),
         "core-config": {"core-common"},
         "core-addon-api": {"core-common"},
-        "core-rcon": {"core-common"},
+        "core-rcon": {"core-common", "core-addon-api"},
         "core-ws": {"core-addon-api", "core-config"},
     }
     expected_scopes = {child: "compile" for child in expected_edges[artifact]}
@@ -115,6 +115,8 @@ for name, artifact in {
     "api/DefaultApis": "core-defaults",
     "defaults/Defaults": "core-defaults",
     "rcon/RconClient": "core-rcon",
+    "rcon/RconService": "core-rcon",
+    "api/SendRconCommandApi": "core-rcon",
 }.items():
     check(owners.get(f"io/github/theword/queqiao/core/{name}.class") == artifact,
           f"{name} must be packaged in {artifact}")

@@ -4,6 +4,8 @@ import io.github.theword.queqiao.core.defaults.Defaults;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.api.DefaultApis.Operation;
+import io.github.theword.queqiao.core.command.dynamic.DynamicCommandDefinition;
+import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.config.io.ConfigStore;
 import io.github.theword.queqiao.core.exception.rcon.RconException;
@@ -32,8 +34,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RuntimeAssemblyTest {
     @TempDir Path directory;
+    private int syncs;
     private final PlatformStubs.RecordingPlatformContext platform = new PlatformStubs.RecordingPlatformContext() {
         @Override public Path getDataDirectory() { return directory; }
+
+        @Override public PlatformResult<Void> syncDynamicCommands(List<DynamicCommandDefinition> definitions) {
+            syncs++;
+            return super.syncDynamicCommands(definitions);
+        }
     };
     private final Defaults selection = new Defaults();
     private final List<String> calls = new ArrayList<>();
@@ -96,11 +104,69 @@ class RuntimeAssemblyTest {
         QueQiaoRuntime all = selection.defaultsAll().websocket().translation().assemble(platform).build();
         assertEquals(13, all.capabilities().routes.values().stream().map(e -> e.primaryName).distinct().count());
         assertEquals(legacy.capabilities().routes.keySet(), all.capabilities().routes.keySet());
+        assertEquals(Arrays.asList("broadcast", "send_msg", "send_title", "send_actionbar", "send_private_msg",
+                "get_player", "get_player_list", "get_world_list", "get_world", "send_command",
+                "send_rcon_command", "get_status", "register_command", "unregister_command"),
+                new ArrayList<>(all.capabilities().routes.keySet()));
         Defaults full = new Defaults().defaultsAll().websocket().translation();
         QueQiaoRuntime filtered = full.assemble(platform, Logger.jdk("test"), List::clear).build();
         assertTrue(filtered.capabilities().routes.isEmpty());
         assertNotNull(full.getDynamicCommandService());
         assertNotNull(full.getServerStatusCollector());
+    }
+
+    @Test void noServicesOrApis() throws Exception { checkSelection(false, false); }
+    @Test void explicitServicesOnly() throws Exception { checkSelection(true, false); }
+    @Test void selectedApisSupplyServices() throws Exception { checkSelection(false, true); }
+    @Test void explicitAndImpliedServicesAreShared() throws Exception { checkSelection(true, true); }
+
+    private void checkSelection(boolean explicit, boolean exposed) throws Exception {
+        try (FakeRconServer peer = new FakeRconServer("done", false, false)) {
+            configure(peer.getPort());
+            if (explicit) selection.rcon().status().dynamicCommands();
+            if (exposed) selection.defaultsAll().defaultsOnly(Operation.DYNAMIC_COMMANDS, Operation.GET_STATUS,
+                    Operation.SEND_RCON_COMMAND, Operation.SEND_RCON_COMMAND);
+            RuntimeBuilder plan = selection.assemble(platform);
+            assertThrows(IllegalStateException.class, () -> selection.assemble(platform));
+            assertThrows(IllegalStateException.class, () -> plan.capabilities(c -> Collections.emptyList()));
+            QueQiaoRuntime runtime = plan.build();
+            boolean enabled = explicit || exposed;
+            assertEquals(enabled, selection.getDynamicCommandService() != null);
+            assertEquals(enabled, selection.getServerStatusCollector() != null);
+            assertEquals(0, syncs);
+            assertEquals(0, peer.getConnectionCount());
+            try {
+                runtime.start();
+                assertEquals(exposed ? Arrays.asList("send_rcon_command", "get_status", "register_command",
+                        "unregister_command") : Collections.emptyList(), new ArrayList<>(runtime.capabilities().routes.keySet()));
+                assertEquals(enabled ? 1 : 0, syncs);
+                assertEquals(enabled ? 1 : 0, peer.getConnectionCount());
+                if (enabled) {
+                    assertEquals("done", selection.sendRconCommand("list"));
+                    assertFalse(QueQiaoRuntimeIsolationTest.readRefreshExecutor(selection.getServerStatusCollector()).isShutdown());
+                }
+            } finally {
+                runtime.shutdown();
+            }
+            assertTrue(runtime.getShutdownFailures().isEmpty());
+            if (enabled) assertTrue(peer.awaitClosedConnections(1));
+            assertTrue(platform.getSyncedDynamicCommands().isEmpty());
+        }
+    }
+
+    @Test
+    void rconNameDoesNotGrantDefaultCapabilities() {
+        String name = "send_rcon_command";
+        QueQiaoRuntime custom = selection.assemble(platform).api(named(name)).build();
+        assertEquals(RuntimeCapabilities.State.UNKNOWN, custom.capabilities().routes.get(name).state);
+        assertEquals(RconException.Kind.DISABLED, assertThrows(RconException.class,
+                () -> selection.sendRconCommand("list")).getKind());
+
+        QueQiaoRuntime replaced = new Defaults().defaultsOnly(Operation.SEND_RCON_COMMAND)
+                .assemble(platform, Logger.jdk("test"), list -> list.set(0, named(name))).build();
+        assertEquals(RuntimeCapabilities.State.UNKNOWN, replaced.capabilities().routes.get(name).state);
+        assertThrows(IllegalArgumentException.class, () -> new Defaults().defaultsOnly(Operation.SEND_RCON_COMMAND)
+                .assemble(platform).api(named(name)).build());
     }
 
     @Test
