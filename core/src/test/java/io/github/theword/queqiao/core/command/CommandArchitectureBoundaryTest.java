@@ -20,17 +20,17 @@ class CommandArchitectureBoundaryTest {
     private static final String COMMAND_PACKAGE_DIR =
             "src/main/java/io/github/theword/queqiao/core/command";
 
-    /** 从工作目录向上寻找 src/main/java，避免依赖 Gradle 的测试工作目录。 */
+    /** 从工作目录向上寻找构建根目录，避免依赖 Gradle 的测试工作目录。 */
     private static Path projectRoot() {
         Path current = Paths.get("").toAbsolutePath();
         for (int i = 0; i < 8 && current != null; i++) {
-            if (Files.isDirectory(current.resolve("src/main/java"))) {
+            if (Files.isRegularFile(current.resolve("settings.gradle.kts"))) {
                 return current;
             }
             current = current.getParent();
         }
         throw new IllegalStateException(
-                "未找到项目根目录（应含 src/main/java），起始目录=" + Paths.get("").toAbsolutePath());
+                "未找到项目根目录（应含 settings.gradle.kts），起始目录=" + Paths.get("").toAbsolutePath());
     }
 
     private static String read(String relativePath) throws IOException {
@@ -47,9 +47,18 @@ class CommandArchitectureBoundaryTest {
 
     private static List<Path> javaFilesUnder(String dir) throws IOException {
         List<Path> result = new ArrayList<>();
-        try (Stream<Path> walk = Files.walk(projectRoot().resolve(dir))) {
-            walk.filter(p -> p.toString().endsWith(".java")).forEach(result::add);
+        try (java.nio.file.DirectoryStream<Path> modules = Files.newDirectoryStream(projectRoot())) {
+            for (Path module : modules) {
+                Path sources = module.resolve(dir);
+                if (!Files.isDirectory(sources)) {
+                    continue;
+                }
+                try (Stream<Path> walk = Files.walk(sources)) {
+                    walk.filter(p -> p.toString().endsWith(".java")).forEach(result::add);
+                }
+            }
         }
+        assertTrue(!result.isEmpty(), "未找到待检查的 Java 源码：" + dir);
         return result;
     }
 
@@ -117,7 +126,7 @@ class CommandArchitectureBoundaryTest {
         for (Path file : javaFilesUnder("src/main/java")) {
             String relative = root.relativize(file).toString().replace('\\', '/');
             // COMMAND_PACKAGE_DIR 是相对路径，因此这里必须用 relative 比较
-            if (relative.startsWith(COMMAND_PACKAGE_DIR)
+            if (relative.contains("/" + COMMAND_PACKAGE_DIR + "/")
                     || relative.endsWith(NCS_FACTORY_EXCEPTION)) {
                 continue;
             }
@@ -132,7 +141,7 @@ class CommandArchitectureBoundaryTest {
     @DisplayName("QueQiaoRuntime 不被 NCS 参数化，也不持有 NCS 字段（工厂例外的补偿断言）")
     void runtimeIsNotParameterizedByNcs() throws IOException {
         String body = stripComments(
-                read("src/main/java/io/github/theword/queqiao/core/" + NCS_FACTORY_EXCEPTION));
+                read("core/src/main/java/io/github/theword/queqiao/core/" + NCS_FACTORY_EXCEPTION));
 
         assertTrue(
                 !body.contains("class QueQiaoRuntime<"),

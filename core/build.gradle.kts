@@ -20,6 +20,11 @@ dependencies {
     api(project(":translation"))
     api(project(":status"))
     api(project(":rcon"))
+    api(project(":command-model"))
+    api(project(":platform"))
+    api(project(":protocol"))
+    api(project(":extension"))
+    api(project(":dynamic"))
     implementation("commons-io:commons-io:${property("commonsIoVersion")}")
     // Runtime 关停测试通过包内连接工厂注入 RCON 故障。
     testImplementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
