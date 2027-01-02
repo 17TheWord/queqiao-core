@@ -43,7 +43,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -52,61 +51,29 @@ import java.util.function.Supplier;
  */
 public final class QueQiaoRuntime {
 
-    // 生命周期状态
-
-    /** 生命周期状态，迁移单向，不支持重启。 */
-    private final AtomicReference<RuntimeState> state = new AtomicReference<>(RuntimeState.NEW);
-
-    /** 仅保护瞬时状态检查与迁移；IO、建连和线程等待不得持有此锁。 */
-    private final Object lifecycleLock = new Object();
-
-    /** 串行化 start、reload、shutdown 长操作。锁顺序固定为 operationLock → lifecycleLock。 */
+    /** start、reload、shutdown 在锁内检查和迁移状态。异步回调只读状态，无需等待生命周期操作。 */
     private final Object operationLock = new Object();
+    private volatile RuntimeState state = RuntimeState.NEW;
 
-    // 构造后不再变化的字段：用 final 保证安全发布
+    /** 宿主提供的平台上下文。 */
+    public final AbstractPlatformContext<?, ?, ?> platformContext;
 
-    /** Runtime 作用域辅助能力，随 Runtime 创建一次后不再替换。 */
+    /** 持有构造时的 Config 与 Logger。 */
     public final RuntimeUtils utils;
 
     private final Gson gson;
-
-    /** 由连接共享的协议分发入口，路由表构造后只读，分发门控可变。 */
+    private final RuntimeConfig runtimeConfig;
+    private final RuntimeRcon rcon;
+    private final ServerStatusCollector serverStatusCollector;
+    private final DynamicCommandService dynamicCommandService;
     private final HandleProtocolMessage handleProtocolMessage;
 
     /** 最终路由中仍由默认实例处理的主名。自定义同名替换不继承默认能力。 */
     private final Set<String> builtInNames;
 
-    /**
-     * 服务器状态采集器。实例级持有，不与其他 Runtime 共享状态；生命周期由 Runtime
-     * 管理（start 启动、reload 刷新、shutdown 停止）。
-     */
-    private final ServerStatusCollector serverStatusCollector;
-
-    /** 动态命令服务：管理动态命令注册、平台同步与持久化。 */
-    private final DynamicCommandService dynamicCommandService;
-
-    /** Runtime 独占的 RCON 状态与连接管理。 */
-    private final RuntimeRcon rcon;
-
-    /** 每个 Runtime 独占一份配置，启动与重载均在 operationLock 内加载。 */
-    private final RuntimeConfig runtimeConfig;
-
-    // 随生命周期变化的字段；volatile 仅保证单字段可见性。
-
-    /**
-     * 日志实现。非 final 以支持 {@link #setLogger(Logger)}；已在构造时捕获 logger 的
-     * 协作者不受运行期替换影响。
-     */
     private volatile Logger logger;
-
-    /** 平台上下文，构造时注入，之后不再变化。 */
-    public final AbstractPlatformContext<?, ?, ?> platformContext;
-
     private volatile WebsocketManager websocketManager;
-
-    /** 关闭过程中观察到的失败或未确认停止结果；空列表不代表所有资源均已释放。 */
     private volatile List<String> shutdownFailures = Collections.emptyList();
-
     private volatile JsonElement messagePrefixJsonElement;
 
     private QueQiaoRuntime(
@@ -120,9 +87,7 @@ public final class QueQiaoRuntime {
         this.gson = GsonUtils.getGson();
         this.platformContext = platformContext;
         this.runtimeConfig = new RuntimeConfig();
-        // Runtime 作用域辅助能力：只依赖 Config 与 Logger，不反向持有 Runtime
-        this.utils = new RuntimeUtils(runtimeConfig.current(), this.logger);
-        // 每个 Runtime 独占采集器，平台元数据在采集时通过 Supplier 获取。
+        this.utils = new RuntimeUtils(runtimeConfig.current(), logger);
         this.serverStatusCollector = new ServerStatusCollector(
                 platformContext::getServerType,
                 platformContext::getServerVersion,
@@ -171,7 +136,7 @@ public final class QueQiaoRuntime {
 
     /** 端点在 doStart 的最后一步启动，首个握手可能早于 RUNNING。 */
     private boolean canAnnounce() {
-        RuntimeState phase = state.get();
+        RuntimeState phase = state;
         return (phase == RuntimeState.STARTING || phase == RuntimeState.RUNNING)
                 && getConfig().get(ConfigKeys.ENABLE);
     }
@@ -191,20 +156,12 @@ public final class QueQiaoRuntime {
         return canAnnounce() ? json : null;
     }
 
-    /**
-     * 依次安装扩展贡献的 API；注册失败使装配失败，无论成功与否均关闭注册上下文。
-     *
-     * @param extensions 平台宿主提供的扩展集合，不得为 null；元素不得为 null
-     * @param apis       Runtime 正在装配的 API 列表
-     */
     private static void installExtensions(
             Collection<? extends QueQiaoExtension> extensions, List<Api<?, ?>> apis) {
         RuntimeExtensionContext context = new RuntimeExtensionContext(apis);
         try {
             for (QueQiaoExtension extension : extensions) {
-                if (extension == null) {
-                    throw new NullPointerException("extensions 中不得包含 null 元素");
-                }
+                Objects.requireNonNull(extension, "extensions 中不得包含 null 元素");
                 try {
                     extension.register(context);
                 } catch (RuntimeException e) {
@@ -256,19 +213,12 @@ public final class QueQiaoRuntime {
         Objects.requireNonNull(
                 extensions, "extensions 不能为 null：无扩展时请传 Collections.emptyList()");
         Logger runtimeLogger = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
-        QueQiaoRuntime runtime = new QueQiaoRuntime(
-                runtimeLogger,
-                platformContext,
-                apiConfigurer,
-                extensions
-        );
+        QueQiaoRuntime runtime = new QueQiaoRuntime(runtimeLogger, platformContext, apiConfigurer, extensions);
         if (configurer != null) {
             configurer.accept(runtime.getConfigRegistry());
         }
         return runtime;
     }
-
-    // 便捷启动 API：平台上下文与可选扩展来源。
 
     /**
      * 创建运行时（不安装任何扩展）
@@ -319,9 +269,7 @@ public final class QueQiaoRuntime {
      * @return 已启动的运行时
      */
     public static QueQiaoRuntime start(AbstractPlatformContext<?, ?, ?> platformContext) {
-        QueQiaoRuntime runtime = create(platformContext);
-        runtime.start();
-        return runtime;
+        return start(platformContext, Collections.emptyList());
     }
 
     /**
@@ -351,24 +299,14 @@ public final class QueQiaoRuntime {
             AbstractPlatformContext<?, ?, ?> platformContext,
             QueQiaoExtensionDiscovery discovery
     ) {
-        QueQiaoRuntime runtime = create(platformContext, discovery);
-        runtime.start();
-        return runtime;
+        return start(platformContext, discoverExtensions(discovery));
     }
 
-    /**
-     * 调用发现入口并校验返回值。
-     *
-     * <p>{@code discover()} 返回 null 属于装配错误，不静默当成"没有扩展"。
-     */
     private static Collection<? extends QueQiaoExtension> discoverExtensions(
             QueQiaoExtensionDiscovery discovery) {
         Objects.requireNonNull(discovery, "discovery");
-        Collection<? extends QueQiaoExtension> discovered = discovery.discover();
-        Objects.requireNonNull(
-                discovered,
+        return Objects.requireNonNull(discovery.discover(),
                 "discovery.discover() 不得返回 null：没有扩展时请返回空集合");
-        return discovered;
     }
 
     /**
@@ -397,11 +335,9 @@ public final class QueQiaoRuntime {
 
         Consumer<BaseEvent> eventPublisher = event -> {
             QueQiaoRuntime runtime = runtimeSupplier.get();
-            if (runtime == null) {
-                return;
+            if (runtime != null) {
+                runtime.sendEvent(event);
             }
-            // 事件生命周期门控统一由 Runtime 和 Manager 负责。
-            runtime.sendEvent(event);
         };
         RootCommand<NCS> root = new RootCommand<>(
                 logger,
@@ -421,8 +357,6 @@ public final class QueQiaoRuntime {
                     return runtime.reload();
                 },
                 eventPublisher);
-        // 工厂返回的就是完整树：立即冻结，保证后续（含数据包重载导致的重复注册）
-        // 只能读取结构，不可能修改它。
         root.freeze();
         return root;
     }
@@ -455,25 +389,21 @@ public final class QueQiaoRuntime {
     /** 仅 NEW 状态可启动。失败时尝试清理已创建资源，进入 FAILED 并重新抛出原异常；需要重启时创建新实例。 */
     public void start() {
         synchronized (operationLock) {
-            synchronized (lifecycleLock) {
-                if (state.get() != RuntimeState.NEW) {
-                    throw new IllegalStateException("QueQiaoRuntime 当前状态不允许启动: " + state.get());
-                }
-                state.set(RuntimeState.STARTING);
+            if (state != RuntimeState.NEW) {
+                throw new IllegalStateException("QueQiaoRuntime 当前状态不允许启动: " + state);
             }
-
+            state = RuntimeState.STARTING;
             try {
                 doStart();
-                state.set(RuntimeState.RUNNING);
+                state = RuntimeState.RUNNING;
             } catch (Throwable startupError) {
-                // 启动失败：走独立的资源清理路径（不调用 public shutdown()，
-                // 因为那会把状态推进到 STOPPED，而调用方需要知道"曾经启动失败"）。
+                // STARTING 时 shutdown() 不执行清理。
                 try {
                     shutdownResources();
                 } catch (Throwable cleanupError) {
                     logger.error("Runtime 启动失败后的清理也失败", cleanupError);
                 }
-                state.set(RuntimeState.FAILED);
+                state = RuntimeState.FAILED;
                 throw startupError;
             }
         }
@@ -483,29 +413,27 @@ public final class QueQiaoRuntime {
      * @return 当前生命周期状态
      */
     public RuntimeState getState() {
-        return state.get();
+        return state;
     }
 
     private void doStart() {
         logger.info(BaseConstant.LAUNCHING);
 
-        // 核心与 Addon 在启动期完成注册；加载配置前冻结 Schema。
         runtimeConfig.registry().freeze();
-
-        // 配置加载成功后才启动依赖配置的组件。
         runtimeConfig.load(platformContext.getDataDirectory(), logger);
 
         logger.info(BaseConstant.INITIALIZED);
 
         messagePrefixJsonElement = initMessagePrefixJsonObject(getConfig().get(ConfigKeys.MESSAGE_PREFIX));
-        // 翻译服务归属平台：Runtime 只按配置调度它的生命周期，不持有、也不自行创建。
         platformContext.getTranslationService()
                 .reload(getConfig().get(ConfigKeys.ENABLE_TRANSLATION));
         serverStatusCollector.initPingTarget();
         serverStatusCollector.startRefreshScheduler(
                 getConfig().get(ConfigKeys.Status.REFRESH_INTERVAL_SECONDS));
-        // RCON 先于 WebSocket 初始化；连接失败不阻断其它功能启动。
-        initRconClient();
+        // 接受 WebSocket 请求前先完成 RCON 连接尝试。
+        if (!rcon.apply(getConfig().snapshot())) {
+            logger.info("Rcon 未启用，跳过 Rcon 客户端初始化");
+        }
         dynamicCommandService.start();
         initWebsocketManager();
     }
@@ -519,17 +447,12 @@ public final class QueQiaoRuntime {
      */
     public ReloadResult reload() {
         synchronized (operationLock) {
-            synchronized (lifecycleLock) {
-                if (state.get() != RuntimeState.RUNNING) {
-                    throw new IllegalStateException("QueQiaoRuntime 当前状态不允许 reload: " + state.get());
-                }
+            if (state != RuntimeState.RUNNING) {
+                throw new IllegalStateException("QueQiaoRuntime 当前状态不允许 reload: " + state);
             }
 
             List<String> messages = new ArrayList<>();
             WebsocketManager manager = websocketManager;
-            // 只要 Manager 存在就必须在 finally 中恢复：即使 suspend() 中途抛异常，
-            // 也不能把 WebSocket 留在停服状态。
-            boolean restoreEndpoints = manager != null;
             Throwable reloadFailure = null;
 
             try {
@@ -552,7 +475,7 @@ public final class QueQiaoRuntime {
                 reloadFailure = e;
                 throw e;
             } finally {
-                if (restoreEndpoints) {
+                if (manager != null) {
                     try {
                         // 配置加载失败时 config 仍是原配置，因此这里等价于"按原配置恢复"。
                         messages.addAll(manager.restart(getConfig()));
@@ -574,22 +497,15 @@ public final class QueQiaoRuntime {
      */
     public void shutdown() {
         synchronized (operationLock) {
-            synchronized (lifecycleLock) {
-                if (state.get() != RuntimeState.RUNNING) {
-                    // NEW / FAILED / STOPPED / STOPPING 均为 no-op
-                    return;
-                }
-                state.set(RuntimeState.STOPPING);
+            if (state != RuntimeState.RUNNING) {
+                return;
             }
-
+            state = RuntimeState.STOPPING;
             try {
                 shutdownResources();
             } finally {
-                // 无论清理是否抛异常都必须落到终止状态，否则后续 shutdown() 会被
-                // STOPPING 卡成永久 no-op，破坏幂等语义
-                state.set(RuntimeState.STOPPED);
+                state = RuntimeState.STOPPED;
             }
-            // STOPPED 只表示"关闭流程执行完毕"；资源是否真的全部释放由 shutdownFailures 表达
             if (shutdownFailures.isEmpty()) {
                 logger.info("鹊桥关闭流程已执行完毕（未观察到明确的资源停止失败）");
             } else {
@@ -622,23 +538,18 @@ public final class QueQiaoRuntime {
 
         WebsocketManager manager = websocketManager;
         if (manager != null) {
-            boolean released = false;
             try {
                 WebsocketManager.StopResult result = manager.stopWithResult(
                         1000, WebsocketConstantMessage.SHUTDOWN);
-                released = result.isServerStopped();
-                if (!released) {
-                    // 不只看异常：Manager 通过返回值报告"Server 未确认停止"
+                if (result.isServerStopped()) {
+                    websocketManager = null;
+                } else {
                     String detail = "WebSocket Server 未确认停止（selector 线程可能仍在运行，端口可能仍在监听）";
                     failures.add("WebsocketManager: " + detail);
                     logger.error("关闭资源失败：WebsocketManager - {}", detail);
                 }
             } catch (RuntimeException | Error e) {
                 recordShutdownFailure(failures, "WebsocketManager", e);
-            }
-            // Server 未确认停止时保留 Manager，避免失去旧实例的引用。
-            if (released) {
-                websocketManager = null;
             }
         }
 
@@ -662,13 +573,6 @@ public final class QueQiaoRuntime {
         shutdownFailures = Collections.unmodifiableList(failures);
     }
 
-    /**
-     * 记录一条关闭失败：写入汇总列表并输出 ERROR 日志
-     *
-     * @param failures 本次关闭的失败汇总
-     * @param resource 资源名称
-     * @param error    导致失败的异常
-     */
     private void recordShutdownFailure(List<String> failures, String resource, Throwable error) {
         String detail = error.getClass().getSimpleName() + ": " + error.getMessage();
         failures.add(resource + ": " + detail);
@@ -724,13 +628,6 @@ public final class QueQiaoRuntime {
         websocketManager.start();
     }
 
-    /** 根据配置初始化 RCON。网络建连在状态锁外进行；IO/认证失败时保持未连接，不阻止其他功能启动。 */
-    private void initRconClient() {
-        if (!rcon.apply(getConfig().snapshot())) {
-            logger.info("Rcon 未启用，跳过 Rcon 客户端初始化");
-        }
-    }
-
     public String sendRconCommand(String command) throws RconException {
         return rcon.execute(command);
     }
@@ -758,7 +655,7 @@ public final class QueQiaoRuntime {
                     return element;
                 } else if (element.isJsonArray()) {
                     JsonArray array = element.getAsJsonArray();
-                    if (!(array.size() == 0) && array.get(0).isJsonObject()) {
+                    if (array.size() > 0 && array.get(0).isJsonObject()) {
                         logger.info("消息前缀已成功解析为 MC 组件格式 (JSON Array)。");
                         return element;
                     }
@@ -809,6 +706,7 @@ public final class QueQiaoRuntime {
     public void setLogger(Logger logger) {
         this.logger = logger;
     }
+
     public WebsocketManager getWebsocketManager() {
         return websocketManager;
     }

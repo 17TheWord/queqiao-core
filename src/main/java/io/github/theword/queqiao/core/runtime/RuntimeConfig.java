@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * 单个 Runtime 的配置注册表、当前值和最近一次成功加载的文档。
@@ -66,8 +67,16 @@ final class RuntimeConfig {
         document = loaded.getDocument();
         if (generate) {
             writeDefaults(path, target, logger);
-        } else {
-            logUnknownFields(loaded, logger);
+            return;
+        }
+
+        List<String> unknownCore = loaded.getUnknownCorePaths();
+        if (!unknownCore.isEmpty()) {
+            logger.warn("配置文件存在当前版本不支持的字段（已保留、不会生效）：{}", unknownCore);
+        }
+        List<String> unknownAddons = loaded.getUnknownAddonPaths();
+        if (!unknownAddons.isEmpty()) {
+            logger.info("检测到 {} 个扩展配置项（已保留）：{}", unknownAddons.size(), unknownAddons);
         }
     }
 
@@ -76,16 +85,6 @@ final class RuntimeConfig {
             new ConfigWriter().write(ConfigWriteSnapshot.of(registry, target, document), path, logger);
         } catch (IOException e) {
             logger.warn("生成配置文件 {} 失败：{}", path, e.getMessage());
-        }
-    }
-
-    private static void logUnknownFields(ConfigLoadResult loaded, Logger logger) {
-        if (!loaded.getUnknownCorePaths().isEmpty()) {
-            logger.warn("配置文件存在当前版本不支持的字段（已保留、不会生效）：{}", loaded.getUnknownCorePaths());
-        }
-        if (!loaded.getUnknownAddonPaths().isEmpty()) {
-            logger.info("检测到 {} 个扩展配置项（已保留）：{}",
-                    loaded.getUnknownAddonPaths().size(), loaded.getUnknownAddonPaths());
         }
     }
 }
