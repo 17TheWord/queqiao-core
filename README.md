@@ -56,3 +56,19 @@ QueQiaoRuntime events = plan.build();
 独立配置工具可传 `Logger.jdk("MyTool")`。宿主管理等级，JDK 默认实现将 DEBUG 映射为 FINE。
 新配置不生成 `debug`。旧键作为未知项保留并忽略，可手动删除。日志不回显协议正文或完整命令。
 Java-WebSocket 自身仍需要 SLF4J API，加载器打包时须单独处理它的依赖。
+
+## V2 API 响应
+
+先读整数 `code` 和大写 `status`。失败时可再读字符串 `error_code`。旧版本可能缺少此字段，空值也表示无标识。未知标识按 `code` 处理，忽略新增字段，不解析 `message`。已解析的请求仍原样回传 `api`（含别名）和字符串 `echo`。WS 握手鉴权失败仍关闭连接。
+
+| code | status | 含义与常见 error_code |
+|---|---|---|
+| 200 | SUCCESS | 请求已处理，`data` 维持原业务含义。控制台命令表示平台已接受提交，不保证游戏内效果 |
+| 400 | FAILED | INVALID_ARGUMENT，消息或请求数据不合法 |
+| 403 | FAILED | PERMISSION_DENIED，调用者无权执行 |
+| 404 | FAILED | API_NOT_FOUND 表示未注册路由。目标缺失用 PLAYER_NOT_FOUND、WORLD_NOT_FOUND、COMMAND_NOT_FOUND 或 RESOURCE_NOT_FOUND |
+| 409 | FAILED | CONFLICT，名称保留、归属冲突等 |
+| 500 | FAILED | INTERNAL_ERROR，通用提示，不返回异常或详情 |
+| 503 | FAILED | API_DISABLED 需启用功能，PLATFORM_UNSUPPORTED 需平台支持，SERVICE_UNAVAILABLE 表示暂不可用 |
+
+`send_private_msg` 保留 V2 的特殊结果，玩家未找到时仍为 200，检查 `data.target_player` 是否为空。失败 `data` 仅用于明确允许公开的详情。解析和 RCON 错误不回显原始数据或命令。附属可用 `throw ProtocolException.custom(ProtocolError.CONFLICT, "building:CELL_BUSY", "区域繁忙", null);`。标识以小写项目名和冒号开头，后接大写业务名。不要传入原始请求或异常文本。

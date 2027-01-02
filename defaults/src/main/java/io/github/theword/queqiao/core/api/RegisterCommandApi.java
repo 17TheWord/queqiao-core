@@ -7,6 +7,8 @@ import io.github.theword.queqiao.core.command.dynamic.DynamicCommandPayloadMappe
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
+import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import io.github.theword.queqiao.core.payload.RegisterCommandPayload;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 
@@ -44,7 +46,7 @@ public final class RegisterCommandApi extends Api<RegisterCommandPayload, String
         try {
             definition = DynamicCommandPayloadMapper.toDefinition(payload);
         } catch (IllegalArgumentException e) {
-            throw ProtocolException.badRequest(e.getMessage());
+            throw ProtocolException.badRequest("动态命令定义不合法");
         }
 
         try {
@@ -61,19 +63,22 @@ public final class RegisterCommandApi extends Api<RegisterCommandPayload, String
      * @return 协议异常
      */
     static ProtocolException mapDynamicException(DynamicCommandException exception) {
-        String message = exception.getMessage() == null
-                ? ProtocolConstants.Message.FAILED
-                : exception.getMessage();
         switch (exception.getKind()) {
             case INVALID:
-                return ProtocolException.badRequest(message);
+                return ProtocolException.badRequest("动态命令定义不合法");
             case CONFLICT:
-                return ProtocolException.conflict(message);
+                return ProtocolException.conflict(ProtocolConstants.Message.DYNAMIC_COMMAND_CONFLICT);
             case NOT_FOUND:
-                return ProtocolException.notFound(message);
+                return ProtocolException.of(ProtocolError.COMMAND_NOT_FOUND);
             case UNAVAILABLE:
             default:
-                return ProtocolException.serviceUnavailable(message, null);
+                // 旧平台的通用同步失败需回滚并重试，保留 503。
+                PlatformResultCode platform = exception.getPlatformCode();
+                if (platform != null && platform != PlatformResultCode.FAILED) {
+                    return ProtocolException.of(ProtocolError.fromPlatform(platform));
+                }
+                return ProtocolException.of(ProtocolError.SERVICE_UNAVAILABLE,
+                        ProtocolConstants.Message.DYNAMIC_COMMAND_UNAVAILABLE);
         }
     }
 }

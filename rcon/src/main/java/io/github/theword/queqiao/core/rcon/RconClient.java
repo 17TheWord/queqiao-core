@@ -159,7 +159,7 @@ public class RconClient {
             opened = connectionFactory.connect(host, port, password);
         } catch (AuthenticationException e) {
             finishConnecting();
-            logger.error("Rcon 认证失败，请检查配置项是否正确");
+            logger.warn("Rcon 认证失败，请检查配置项是否正确");
             return;
         } catch (IOException e) {
             finishConnecting();

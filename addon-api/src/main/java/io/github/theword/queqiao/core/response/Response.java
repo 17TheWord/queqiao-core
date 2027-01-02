@@ -1,6 +1,8 @@
 package io.github.theword.queqiao.core.response;
 
 import com.google.gson.annotations.SerializedName;
+import io.github.theword.queqiao.core.constant.ProtocolConstants;
+import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 
 /**
  * Response
@@ -21,6 +23,8 @@ public class Response {
     private String postType = "response";
 
     private ResponseEnum status;
+    @SerializedName("error_code")
+    private String errorCode;
     private String message;
     private Object data = null;
     private String echo;
@@ -38,10 +42,10 @@ public class Response {
      * @param echo    请求的 echo 值（回声）
      */
     public Response(Integer code, ResponseEnum status, String message, Object data, String echo) {
-        this.code = code;
-        this.status = status;
         this.message = message;
         this.data = data;
+        assignCode(code);
+        if (status != this.status) throw new IllegalArgumentException("V2 code/status mismatch");
         this.echo = echo;
     }
 
@@ -58,7 +62,18 @@ public class Response {
     }
 
     public void setCode(Integer code) {
+        if (!code.equals(this.code)) assignCode(code);
+    }
+
+    private void assignCode(int code) {
+        this.status = ResponseEnum.forCode(code);
         this.code = code;
+        if (code == ProtocolConstants.Status.INTERNAL_ERROR) {
+            message = ProtocolConstants.Message.INTERNAL_ERROR;
+            data = null;
+        }
+        ProtocolError error = status == ResponseEnum.SUCCESS ? null : ProtocolError.forCode(code);
+        this.errorCode = error == null ? null : error.name();
     }
 
     public String getPostType() {
@@ -74,7 +89,14 @@ public class Response {
     }
 
     public void setStatus(ResponseEnum status) {
+        if (code != null && status != ResponseEnum.forCode(code)) {
+            throw new IllegalArgumentException("V2 code/status mismatch");
+        }
         this.status = status;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
     }
 
     public String getMessage() {
@@ -102,26 +124,42 @@ public class Response {
     }
 
     public static Response success(Object data, String echo) {
-        return new Response(200, ResponseEnum.SUCCESS, "success", data, echo);
+        return success("success", data, echo);
     }
 
     public static Response success(String message, Object data, String echo) {
-        return new Response(200, ResponseEnum.SUCCESS, message, data, echo);
+        return new Response(ProtocolConstants.Status.SUCCESS, ResponseEnum.SUCCESS, message, data, echo);
     }
 
+    public static Response failure(ProtocolError error) {
+        return new Response(error.getCode(), ResponseEnum.FAILED, error.getMessage(), null, null)
+                .withErrorCode(error.name());
+    }
+
+    /** 不向调用者暴露内部故障的原因和上下文。 */
+    public static Response failure(ProtocolException error) {
+        return new Response(error.getCode(), ResponseEnum.FAILED, error.getMessage(), error.getData(), null)
+                .withErrorCode(error.getErrorCode());
+    }
+
+    private Response withErrorCode(String id) {
+        this.errorCode = id;
+        return this;
+    }
+
+    /** 保留旧三参数 String 重载，第三个参数是 echo。 */
     public static Response failed(int code, String message, String echo) {
-        return new Response(code, ResponseEnum.FAILED, message, null, echo);
+        return failed(code, message, null, echo);
     }
 
     public static Response failed(int code, String message, Object data) {
-        return new Response(code, ResponseEnum.FAILED, message, data, null);
+        return failed(code, message, data, null);
     }
 
     public static Response failed(int code, String message, Object data, String echo) {
         return new Response(code, ResponseEnum.FAILED, message, data, echo);
     }
 
-    // Convenience overloads for common uses
     public static Response success() {
         return success(null, null);
     }
@@ -139,6 +177,6 @@ public class Response {
     }
 
     public static Response failed(String message) {
-        return failed(500, message, null, null);
+        return failed(ProtocolConstants.Status.INTERNAL_ERROR, message, null, null);
     }
 }

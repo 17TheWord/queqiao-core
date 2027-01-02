@@ -233,6 +233,6 @@ class PlatformResultMappingTest {
         Response inherited = routeWithOverride(PlatformResult.failure(PlatformResultCode.FAILED, "boom"));
 
         assertEquals(ProtocolConstants.Status.INTERNAL_ERROR, inherited.getCode().intValue());
-        assertEquals("boom", inherited.getMessage());
+        assertEquals(ProtocolConstants.Message.INTERNAL_ERROR, inherited.getMessage());
     }
 }

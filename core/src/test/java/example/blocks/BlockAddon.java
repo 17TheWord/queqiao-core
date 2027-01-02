@@ -3,6 +3,7 @@ package example.blocks;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionContext;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
@@ -98,7 +99,8 @@ final class BlockAddon implements QueQiaoExtension {
             area.validate(write);
             return thread.call(() -> {
                 if (!permission.allows(source, area, write)) {
-                    throw new ProtocolException(403, "Forbidden");
+                    throw ProtocolException.custom(ProtocolError.PERMISSION_DENIED,
+                            "building:REGION_DENIED", "禁止访问该区域", null);
                 }
                 return write ? world.fill(area, area.state) : world.read(area);
             });

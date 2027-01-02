@@ -306,7 +306,7 @@ public class WsServer extends WebSocketServer {
         try {
             decodedServerName = URLDecoder.decode(rawServerName, StandardCharsets.UTF_8.name());
         } catch (IllegalArgumentException | UnsupportedEncodingException e) {
-            this.logger.error(
+            this.logger.warn(
                     WebsocketConstantMessage.Server.SERVER_NAME_DECODE_FAILED_HEADER, getClientAddress(webSocket), "***", e.getClass().getSimpleName());
             closeQuietly(webSocket, CLOSE_CODE_POLICY_VIOLATION, "X-Self-name Header decode failed");
             return false;
@@ -439,7 +439,7 @@ public class WsServer extends WebSocketServer {
             try {
                 serverFailureHandler.accept(this);
             } catch (RuntimeException callbackError) {
-                this.logger.error("处理 WebSocket Server 生命周期错误时发生异常", callbackError);
+                this.logger.error("处理 WebSocket Server 生命周期错误时发生异常：{}", callbackError.getClass().getSimpleName());
             }
         }
     }

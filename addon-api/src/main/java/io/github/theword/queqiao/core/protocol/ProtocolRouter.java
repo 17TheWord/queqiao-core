@@ -2,9 +2,9 @@ package io.github.theword.queqiao.core.protocol;
 
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
-import io.github.theword.queqiao.core.constant.BaseConstant;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.payload.BasePayload;
 import io.github.theword.queqiao.core.response.Response;
 
@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * 按 api 字段查找并调用 API。由装配方提供实例，构造时建立不可变路由表，可并发分发；API 不得保存请求状态。
@@ -22,6 +23,7 @@ import java.util.Objects;
  */
 public class ProtocolRouter {
 
+    private static final Pattern LOG_NAME = Pattern.compile("[a-zA-Z0-9_.:-]{1,96}");
     private final Logger logger;
 
     /** api 名 → Api 实例（含别名），构造后只读 */
@@ -95,35 +97,52 @@ public class ProtocolRouter {
      * @return 响应，永不为 null
      */
     public Response route(BasePayload payload, ProtocolRequestContext context) {
-        ProtocolRequestContext effectiveContext = context == null ? ProtocolRequestContext.EMPTY : context;
+        boolean debug = logger.isDebugEnabled();
+        long started = debug ? System.nanoTime() : 0;
+        String requested = payload == null ? null : payload.getApi();
+        String primary = routeNames.get(requested);
+        Response response;
+        String cause = null;
         if (payload == null) {
-            this.logger.warn("请求负载为空，已拒绝");
-            return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
+            response = Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
+        } else if (requested == null || requested.trim().isEmpty()) {
+            response = Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.MISSING_API);
+        } else if (primary == null) {
+            response = Response.failure(ProtocolError.API_NOT_FOUND);
+        } else {
+            try {
+                response = Response.success(apis.get(primary).execute(payload.getData(), context));
+            } catch (ProtocolException e) {
+                response = Response.failure(e);
+            } catch (Exception e) {
+                cause = e.getClass().getSimpleName();
+                response = Response.failure(ProtocolError.INTERNAL_ERROR);
+            }
         }
-
-        String api = payload.getApi();
-        if (api == null || api.trim().isEmpty()) {
-            this.logger.warn("请求缺少 api 字段，已拒绝");
-            return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.MISSING_API);
+        if (payload != null) {
+            response.setApi(requested);
+            response.setEcho(payload.getEcho());
         }
+        record(primary, response, cause, debug, started);
+        return response;
+    }
 
-        Api<?, ?> apiImpl = apis.get(api);
-        if (apiImpl == null) {
-            this.logger.warn("收到未注册的 API 请求");
-            return Response.failed(ProtocolConstants.Status.NOT_FOUND, BaseConstant.UNKNOWN_API + api);
+    /** 每次分发只记一次。只使用装配时注册的主名，不记录用户提供的路由、正文或异常消息。 */
+    private void record(String primary, Response response, String cause, boolean debug, long started) {
+        Logger.Level level = Logger.Level.DEBUG;
+        if (response.getCode() == ProtocolConstants.Status.INTERNAL_ERROR) {
+            level = Logger.Level.ERROR;
+        } else if (ProtocolError.SERVICE_UNAVAILABLE.name().equals(response.getErrorCode())) {
+            level = Logger.Level.WARN;
         }
-
-        try {
-            Object data = apiImpl.execute(payload.getData(), effectiveContext);
-            return Response.success(data);
-        } catch (ProtocolException e) {
-            return Response.failed(e.getCode(), e.getMessage(), e.getData());
-        } catch (Exception e) {
-            // 只有真正的内部异常才归 500；仅记已注册的 API 名和异常类型，异常消息可能包含凭据
-            this.logger.error("处理 api={} 的请求时发生未预期异常：{}", api, e.getClass().getSimpleName());
-            // 只回传稳定的通用文案：异常信息 / 堆栈 / 类名可能携带文件路径、URI、token 等内部细节
-            return Response.failed(
-                    ProtocolConstants.Status.INTERNAL_ERROR, ProtocolConstants.Message.INTERNAL_ERROR);
+        if (!debug && (level == Logger.Level.DEBUG || !logger.isEnabled(level))) return;
+        String name = primary != null && LOG_NAME.matcher(primary).matches() ? primary : "-";
+        String reason = cause == null ? response.getErrorCode() : cause;
+        if (debug) {
+            logger.write(level, "API 请求 api={} code={} 原因={} 耗时={}μs",
+                    name, response.getCode(), reason == null ? "-" : reason, (System.nanoTime() - started) / 1000);
+        } else {
+            logger.write(level, "API 请求 api={} code={} 原因={}", name, response.getCode(), reason);
         }
     }
 }

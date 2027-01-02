@@ -1,5 +1,6 @@
 package io.github.theword.queqiao.core.response;
 
+/** 仅供旧客户端解析历史错误。V2 服务端不再回显命令或底层错误。 */
 public class RconCommandError {
     private String command;
     private String error;

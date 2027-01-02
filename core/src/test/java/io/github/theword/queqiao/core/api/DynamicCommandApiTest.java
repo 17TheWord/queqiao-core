@@ -120,6 +120,7 @@ class DynamicCommandApiTest {
         reserved.addProperty("name", "help");
         Response reservedResponse = route(router, "register_command", reserved, "conn-1");
         assertEquals(ProtocolConstants.Status.CONFLICT, reservedResponse.getCode().intValue());
+        assertEquals("CONFLICT", reservedResponse.getErrorCode());
 
         Response first = route(router, "register_command", qqmsgData("connection"), "conn-1");
         assertEquals(ProtocolConstants.Status.SUCCESS, first.getCode().intValue());
@@ -150,6 +151,7 @@ class DynamicCommandApiTest {
         missing.addProperty("name", "missing");
         Response missingResponse = route(router, "unregister_command", missing, "conn-1");
         assertEquals(ProtocolConstants.Status.NOT_FOUND, missingResponse.getCode().intValue());
+        assertEquals("COMMAND_NOT_FOUND", missingResponse.getErrorCode());
 
         route(router, "register_command", qqmsgData("session"), "conn-1");
         JsonObject existing = new JsonObject();
@@ -181,6 +183,17 @@ class DynamicCommandApiTest {
     }
 
     @Test
+    void failedSyncRemainsRetryable() {
+        PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
+        platform.setDynamicSyncFailNext(true);
+        DynamicCommandService service = service(platform);
+        Response response = route(router(service), "register_command", qqmsgData("session"), "conn-1");
+        assertEquals(503, response.getCode());
+        assertEquals("SERVICE_UNAVAILABLE", response.getErrorCode());
+        assertEquals(0, service.snapshot().size());
+    }
+
+    @Test
     @DisplayName("平台不支持 → 503，且注册表回滚")
     void unsupportedPlatformReturnsServiceUnavailable() {
         PlatformStubs.RecordingPlatformContext platform = PlatformStubs.recordingPlatformContext();
@@ -190,6 +203,7 @@ class DynamicCommandApiTest {
 
         Response response = route(router, "register_command", qqmsgData("session"), "conn-1");
         assertEquals(ProtocolConstants.Status.SERVICE_UNAVAILABLE, response.getCode().intValue());
+        assertEquals("PLATFORM_UNSUPPORTED", response.getErrorCode());
         assertEquals(0, service.snapshot().size());
     }
 

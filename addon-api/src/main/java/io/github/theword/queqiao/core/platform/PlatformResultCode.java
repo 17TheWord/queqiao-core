@@ -36,5 +36,13 @@ public enum PlatformResultCode {
      *
      * <p>平台侧执行时发生的、无法归入以上分类的错误。
      */
-    FAILED
+    FAILED,
+    /** 调用者无权执行。 */
+    PERMISSION_DENIED,
+    /** 操作与当前状态冲突。 */
+    CONFLICT,
+    /** 平台侧功能已禁用。 */
+    DISABLED,
+    /** 平台侧服务暂时不可用。 */
+    UNAVAILABLE
 }

@@ -491,7 +491,7 @@ public final class ServerStatusCollector {
                 }
             }
         } catch (RuntimeException e) {
-            logger.error("采集服务器状态快照失败，保留当前缓存", e);
+            logger.error("采集服务器状态快照失败，保留当前缓存：{}", e.getClass().getSimpleName());
             if (waiter.target == target) {
                 waiter.result.completeExceptionally(e);
             }
@@ -565,7 +565,7 @@ public final class ServerStatusCollector {
         } catch (MinecraftPingException e) {
             String reason = resolvePingFailureReason(e);
             String error = resolvePingErrorMessage(e);
-            logger.warn("Minecraft Server List Ping failed, reason={}, host={}, port={}, error={}", reason, currentTarget.host, currentTarget.port, error);
+            logger.warn("Minecraft Server List Ping failed, reason={}, host={}, port={}, error={}", reason, currentTarget.host, currentTarget.port, e.getClass().getSimpleName());
             return ServerListPingResult.of(true, currentTarget.host, currentTarget.port, reason, error, null);
         }
     }

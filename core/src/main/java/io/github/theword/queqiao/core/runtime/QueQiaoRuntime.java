@@ -439,7 +439,7 @@ public final class QueQiaoRuntime {
                 try {
                     shutdownResources(startupError);
                 } catch (Throwable cleanupError) {
-                    logger.error("Runtime 启动失败后的清理也失败", cleanupError);
+                    logger.error("Runtime 启动失败后的清理也失败：{}", cleanupError.getClass().getSimpleName());
                 }
                 state = RuntimeState.FAILED;
                 throw startupError;

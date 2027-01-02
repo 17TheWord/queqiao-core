@@ -80,7 +80,7 @@ public final class ConfigStore {
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException e) {
                 if (logger != null) {
-                    logger.warn("文件系统不支持原子替换，已降级为普通替换：{}（{}）", target, e.getMessage());
+                    logger.warn("文件系统不支持原子替换，已降级为普通替换：{}（{}）", target, e.getClass().getSimpleName());
                 }
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
             }

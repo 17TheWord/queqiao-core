@@ -31,10 +31,10 @@ public final class ProtocolConstants {
          * 未预期内部异常的对外文案
          *
          * <p>固定的通用文案：不携带异常信息、堆栈、文件路径、URI 或 token。
-         * 完整异常只写服务端日志。
+         * 协议边界不打印异常正文。
          */
         public static final String INTERNAL_ERROR = "服务端内部错误";
-        public static final String TITLE_AND_SUBTITLE_EMPTY = "Title and Subtitle cannot both be null";
+        public static final String TITLE_AND_SUBTITLE_EMPTY = "标题和副标题不能同时为空";
         public static final String TITLE_DURATION_NEGATIVE = "Title 的 fade_in / stay / fade_out 不能为负数";
         public static final String TITLE_DURATION_TOO_LARGE = "Title 的 fade_in / stay / fade_out 超出允许上限（72000 ticks）";
         public static final String SEND_COMMAND_DISABLED = "send_command 未启用（需在配置中开启 command.enable）";
@@ -51,7 +51,7 @@ public final class ProtocolConstants {
          */
         public static final String PLAYER_QUERY_EMPTY = "nickname 与 uuid 至少要提供一个";
         public static final String WORLD_NAME_EMPTY = "世界名称不能为空";
-        public static final String WORLD_NOT_FOUND = "Target world not found.";
+        public static final String WORLD_NOT_FOUND = "目标世界不存在";
         public static final String COMMAND_NAME_EMPTY = "命令名称不能为空";
         public static final String DYNAMIC_COMMAND_CONFLICT = "动态命令名冲突或属于保留名";
         public static final String DYNAMIC_COMMAND_NOT_FOUND = "动态命令不存在";
@@ -65,6 +65,7 @@ public final class ProtocolConstants {
         /** 请求处理成功 */
         public static final int SUCCESS = 200;
         public static final int BAD_REQUEST = 400;
+        public static final int FORBIDDEN = 403;
         public static final int NOT_FOUND = 404;
         /** 资源冲突（如动态命令名冲突或属于保留名） */
         public static final int CONFLICT = 409;

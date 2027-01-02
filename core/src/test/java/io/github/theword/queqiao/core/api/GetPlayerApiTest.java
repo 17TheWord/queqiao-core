@@ -151,7 +151,7 @@ class GetPlayerApiTest {
                 ProtocolConstants.Status.NOT_FOUND,
                 response.getCode().intValue(),
                 "目标玩家不存在是请求合法但目标缺失，必须是 404");
-        assertEquals("Target player not found.", response.getMessage());
+        assertEquals("PLAYER_NOT_FOUND", response.getErrorCode());
         assertNull(response.getData(), "未找到时不应返回任何玩家快照");
     }
 

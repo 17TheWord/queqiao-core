@@ -8,6 +8,7 @@ import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.config.ConfigKeys;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.payload.CommandPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.ConsoleCommands;
@@ -83,21 +84,19 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
     @Override
     protected Void doExecute(CommandPayload payload) throws ProtocolException {
         Config config = configSupplier.get();
-        if (config == null || !Boolean.TRUE.equals(config.get(ConfigKeys.Command.ENABLE))) {
-            logger.warn("send_command 未启用，已拒绝");
-            throw ProtocolException.serviceUnavailable(ProtocolConstants.Message.SEND_COMMAND_DISABLED, null);
+        if (config == null) throw ProtocolException.of(ProtocolError.SERVICE_UNAVAILABLE);
+        if (!Boolean.TRUE.equals(config.get(ConfigKeys.Command.ENABLE))) {
+            throw ProtocolException.of(ProtocolError.API_DISABLED, ProtocolConstants.Message.SEND_COMMAND_DISABLED);
         }
 
         String command = normalizeCommand(payload.getCommand());
         if (command.isEmpty()) {
-            logger.warn("收到空的控制台命令，已拒绝");
             throw ProtocolException.badRequest(ProtocolConstants.Message.COMMAND_EMPTY);
         }
 
         PlatformResult<Void> result = capability.executeConsoleCommand(command);
         requireSuccess(result);
 
-        logger.info("已提交服务端控制台命令（长度 {}）", command.length());
         return null;
     }
 

@@ -1,6 +1,8 @@
 package io.github.theword.queqiao.core.api;
 
 import io.github.theword.queqiao.core.logging.Logger;
+import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import java.util.List;
 
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
@@ -29,9 +31,9 @@ public final class GetPlayerListApi extends PlatformApi<EmptyPayload, List<Playe
     }
 
     @Override
-    protected List<PlayerSummaryModel> doExecute(EmptyPayload payload) {
+    protected List<PlayerSummaryModel> doExecute(EmptyPayload payload) throws ProtocolException {
         List<PlayerSummaryModel> players = capability.getPlayerSummaries();
-        this.logger.debug("收到 get_player_list 请求，返回 {} 名在线玩家", players.size());
+        if (players == null) throw ProtocolException.of(ProtocolError.INTERNAL_ERROR);
         return players;
     }
 }

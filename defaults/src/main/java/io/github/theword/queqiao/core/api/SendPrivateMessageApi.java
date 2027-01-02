@@ -40,7 +40,7 @@ public final class SendPrivateMessageApi extends PlatformApi<PrivateMessagePaylo
         boolean nicknameMissing = normalizedNickname == null || normalizedNickname.isEmpty();
         if (nicknameMissing && payload.getUuid() == null) {
             PrivateMessageResponse response = PrivateMessageResponse.playerIsNull();
-            throw ProtocolException.badRequest(response.getMessage(), response);
+            throw ProtocolException.badRequest(ProtocolConstants.Message.PLAYER_QUERY_EMPTY, response);
         }
 
         PlatformResult<PlayerModel> result =
@@ -53,8 +53,8 @@ public final class SendPrivateMessageApi extends PlatformApi<PrivateMessagePaylo
         }
 
         PlayerModel target = requireSuccess(result);
-        logger.info("向玩家 {} 发送了一条私聊消息", normalizedNickname);
 
+        if (target == null) throw ProtocolException.internalError(ProtocolConstants.Message.INTERNAL_ERROR);
         return PrivateMessageResponse.sendSuccess(target);
     }
 }

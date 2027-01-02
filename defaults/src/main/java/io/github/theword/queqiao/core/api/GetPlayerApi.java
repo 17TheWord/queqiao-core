@@ -4,11 +4,10 @@ import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.payload.PlayerQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.PlayerQueries;
-import io.github.theword.queqiao.core.platform.PlatformResult;
-import io.github.theword.queqiao.core.platform.PlatformResultCode;
 
 /**
  * 查询单个在线玩家（get_player），UUID 优先于昵称，纯空白视为缺失。不在线返回 404，成功返回完整 PlayerModel（含地址等字段）；平台快照可能弱一致。
@@ -44,21 +43,7 @@ public final class GetPlayerApi extends PlatformApi<PlayerQueryPayload, PlayerMo
         String uuid = payload.getUuid() == null ? null : payload.getUuid().toString();
         PlayerModel player = requireSuccess(capability.findPlayerModel(normalizedNickname, uuid));
 
-        // 昵称可能含玩家自定义字符，只记 UUID，避免日志里出现不可控内容
-        logger.debug("查询玩家成功：uuid={}", player.getUuid());
+        if (player == null) throw ProtocolException.of(ProtocolError.INTERNAL_ERROR);
         return player;
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>只把 {@link PlatformResultCode#PLAYER_NOT_FOUND} 改成 404，其余结果码交回基类。
-     */
-    @Override
-    protected ProtocolException mapPlatformResult(PlatformResult<?> result) {
-        if (result.getCode() == PlatformResultCode.PLAYER_NOT_FOUND) {
-            return ProtocolException.notFound(result.getMessage());
-        }
-        return super.mapPlatformResult(result);
     }
 }

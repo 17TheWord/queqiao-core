@@ -12,7 +12,7 @@ import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.PlatformResult;
-import io.github.theword.queqiao.core.platform.PlatformResultCode;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 import io.github.theword.queqiao.core.utils.GsonUtils;
 
@@ -98,11 +98,11 @@ public abstract class Api<P, R> {
         P payload;
         try {
             payload = GsonUtils.getGson().fromJson(data, payloadType);
-        } catch (JsonParseException | IllegalStateException e) {
-            throw ProtocolException.badRequest(ProtocolConstants.Message.PARSE_DATA_FAILED, data);
+        } catch (JsonParseException | IllegalStateException | IllegalArgumentException e) {
+            throw ProtocolException.badRequest(ProtocolConstants.Message.PARSE_DATA_FAILED);
         }
         if (payload == null) {
-            throw ProtocolException.badRequest(ProtocolConstants.Message.PARSE_DATA_FAILED, data);
+            throw ProtocolException.badRequest(ProtocolConstants.Message.PARSE_DATA_FAILED);
         }
         return doExecute(payload, effectiveContext);
     }
@@ -148,25 +148,12 @@ public abstract class Api<P, R> {
     }
 
     /**
-     * 将平台失败结果映射为协议异常：INVALID_ARGUMENT 为 400，UNSUPPORTED 为 503，其余默认 500。子类可覆盖特殊映射，其余交给 super。
+     * 平台失败按类型映射，不回传平台诊断文本。子类可覆盖特殊映射，其余交给 super。
      *
      * @param result 平台失败结果，不得为 null
      * @return 对应的协议异常
      */
     protected ProtocolException mapPlatformResult(PlatformResult<?> result) {
-        String message = result.getMessage() != null
-                ? result.getMessage()
-                : result.getCode().name();
-
-        switch (result.getCode()) {
-            case INVALID_ARGUMENT:
-                return ProtocolException.badRequest(message);
-            case UNSUPPORTED:
-                return ProtocolException.serviceUnavailable(message, null);
-            case FAILED:
-            case PLAYER_NOT_FOUND:
-            default:
-                return ProtocolException.internalError(message);
-        }
+        return ProtocolException.of(ProtocolError.fromPlatform(result.getCode()));
     }
 }

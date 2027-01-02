@@ -40,9 +40,9 @@ public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
                 && (payload.getSubtitle() == null || payload.getSubtitle().isJsonNull())) {
             throw ProtocolException.badRequest(ProtocolConstants.Message.TITLE_AND_SUBTITLE_EMPTY);
         }
-        validateDuration(payload.getFadeIn(), "fade_in");
-        validateDuration(payload.getStay(), "stay");
-        validateDuration(payload.getFadeOut(), "fade_out");
+        validateDuration(payload.getFadeIn());
+        validateDuration(payload.getStay());
+        validateDuration(payload.getFadeOut());
 
         requireSuccess(capability.sendTitle(payload.getTitle(), payload.getSubtitle(),
                 payload.getFadeIn(), payload.getStay(), payload.getFadeOut()));
@@ -53,17 +53,13 @@ public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
      * 校验单个时间参数
      *
      * @param ticks     ticks 值
-     * @param fieldName 字段名，用于日志
      * @throws ProtocolException 值非法时抛出 400
      */
-    private void validateDuration(int ticks, String fieldName) throws ProtocolException {
+    private void validateDuration(int ticks) throws ProtocolException {
         if (ticks < 0) {
-            this.logger.warn("Title 的 {} 为负数（{}），已拒绝", fieldName, ticks);
             throw ProtocolException.badRequest(ProtocolConstants.Message.TITLE_DURATION_NEGATIVE);
         }
         if (ticks > MAX_TITLE_DURATION_TICKS) {
-            this.logger.warn("Title 的 {} 超出上限（{} > {}），已拒绝",
-                    fieldName, ticks, MAX_TITLE_DURATION_TICKS);
             throw ProtocolException.badRequest(ProtocolConstants.Message.TITLE_DURATION_TOO_LARGE);
         }
     }

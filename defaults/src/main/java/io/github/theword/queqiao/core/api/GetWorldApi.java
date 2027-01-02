@@ -6,6 +6,7 @@ import java.util.List;
 import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.payload.WorldQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import io.github.theword.queqiao.core.platform.WorldQueries;
@@ -38,16 +39,14 @@ public final class GetWorldApi extends PlatformApi<WorldQueryPayload, WorldModel
 
         List<WorldModel> worlds = requireSuccess(capability.getWorlds());
         if (worlds == null) {
-            logger.error("平台 getWorlds 返回成功但世界列表为 null");
             throw ProtocolException.internalError(ProtocolConstants.Message.INTERNAL_ERROR);
         }
         for (WorldModel world : worlds) {
             if (world != null && name.equals(world.getName())) {
-                logger.debug("查询世界成功：name={}", name);
                 return world;
             }
         }
-        throw ProtocolException.notFound(ProtocolConstants.Message.WORLD_NOT_FOUND);
+        throw ProtocolException.of(ProtocolError.WORLD_NOT_FOUND);
     }
 
     /**

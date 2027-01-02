@@ -124,7 +124,7 @@ public class WsClient extends WebSocketClient {
         try {
             this.addHeader("x-self-name", URLEncoder.encode(serverName, StandardCharsets.UTF_8.toString()));
         } catch (UnsupportedEncodingException e) {
-            this.logger.error("WebSocket 客户端初始化失败，服务器名称编码异常", e);
+            this.logger.error("WebSocket 客户端初始化失败，服务器名称编码异常：{}", e.getClass().getSimpleName());
         }
         this.addHeader("x-client-origin", "minecraft");
         if (accessToken != null && !accessToken.isEmpty()) {
@@ -203,7 +203,8 @@ public class WsClient extends WebSocketClient {
             openConnection = null;
             announcements.closed(socket);
         }
-        this.logger.warn(WebsocketConstantMessage.Client.CLOSING_CONNECTION, endpoint, code, "***");
+        logger.write(stopped || code == 1000 ? Logger.Level.INFO : Logger.Level.WARN,
+                "WebSocket 客户端 {} 已关闭，code={}", endpoint, code);
         java.util.function.Consumer<String> listener = this.connectionCloseListener;
         if (listener != null) {
             String connectionId = HandleProtocolMessage.connectionIdOf(this);
@@ -252,7 +253,7 @@ public class WsClient extends WebSocketClient {
                 // 该重置必须发生在 in-progress 检查之前，否则"重置计数"的意图会丢失。
                 this.reconnectAttempts = 0;
                 if (this.reconnectInProgress.get()) {
-                    this.logger.info("WebSocket {} 已有重连正在执行，跳过本次手动重连", endpoint);
+                    this.logger.debug("WebSocket {} 已有重连正在执行，跳过本次手动重连", endpoint);
                     return;
                 }
                 delaySeconds = 0L;
@@ -262,12 +263,12 @@ public class WsClient extends WebSocketClient {
                     return;
                 }
                 if (!this.reconnectPolicy.canAttempt(this.reconnectAttempts)) {
-                    this.logger.info(WebsocketConstantMessage.Client.MAX_RECONNECT_ATTEMPTS_REACHED, endpoint);
+                    this.logger.warn(WebsocketConstantMessage.Client.MAX_RECONNECT_ATTEMPTS_REACHED, endpoint);
                     return;
                 }
                 delaySeconds = this.reconnectPolicy.calculateReconnectDelay(this.reconnectAttempts);
                 this.reconnectAttempts++;
-                this.logger.warn(WebsocketConstantMessage.Client.RECONNECTING, endpoint, this.reconnectAttempts);
+                this.logger.debug(WebsocketConstantMessage.Client.RECONNECTING, endpoint, this.reconnectAttempts);
             }
 
             // 同一时刻最多一个逻辑 pending 重连：取消旧的并推进代际，使旧任务自行失效

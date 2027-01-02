@@ -423,8 +423,11 @@ class ProtocolDispatchTest {
         handler.handleHttpJson("{\"malformed\":SECRET");
         PlatformStubs.newDispatcher(logger, GSON, Collections.<Api<?, ?>>singletonList(new ThrowingApi()))
                 .handleHttpJson("{\"api\":\"boom\"}");
-        assertTrue(lines.stream().anyMatch(line -> line.startsWith("DEBUG 收到来自")));
-        assertTrue(lines.stream().anyMatch(line -> line.contains("Rcon")));
+        assertEquals(4, lines.size());
+        assertTrue(lines.get(0).startsWith("DEBUG API 请求 api=send_rcon_command code=200"));
+        assertTrue(lines.get(1).contains("api=- code=404"));
+        assertTrue(lines.get(2).contains("code=400"));
+        assertTrue(lines.get(3).startsWith("ERROR API 请求 api=boom code=500"));
         assertTrue(lines.stream().anyMatch(line -> line.contains("RuntimeException")));
         assertFalse(lines.toString().contains("SECRET"));
     }

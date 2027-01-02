@@ -112,7 +112,6 @@ public final class DynamicCommandService {
         registry.put(definition, connectionId);
         desiredRevision++;
         commitChange(name, previous, persistentAffected);
-        logger.info("已注册动态命令 /queqiao {}（生命周期 {}）", name, definition.getLifecycle());
         return name;
     }
 
@@ -128,7 +127,6 @@ public final class DynamicCommandService {
 
         desiredRevision++;
         commitChange(name, previous, previous.getDefinition().getLifecycle() == CommandLifecycle.PERSISTENT);
-        logger.info("已注销动态命令 /queqiao {}", name);
         return name;
     }
 
@@ -136,7 +134,7 @@ public final class DynamicCommandService {
         PlatformResult<Void> result = syncPlatform();
         if (!result.isSuccess()) {
             restoreAndReconcile(name, previous, result);
-            throw DynamicCommandException.unavailable(result.getMessage());
+            throw DynamicCommandException.syncFailed(result);
         }
 
         // 不在 publicationLock 内等待平台线程；关闭只可能等待本地文件提交。
@@ -169,7 +167,7 @@ public final class DynamicCommandService {
         }
         // 原操作可能已耗尽平台同步的等待预算；不要在请求线程再等待第二次提交。
         // 已发布定义仍是旧快照，失效节点不能执行；由后台重试恢复实际命令表。
-        logger.warn("动态命令 {} 已回滚注册表，等待恢复平台快照：{}", name, failure.getClass().getSimpleName());
+        logger.warn("动态命令 {} 已回滚注册表，等待恢复平台快照：{}", name, failure.getCode());
         scheduleRetry(failure);
     }
 
@@ -282,7 +280,7 @@ public final class DynamicCommandService {
             retryTask = retryExecutor.schedule(() -> retry(ticket), delay, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {
             if (!stopped) {
-                logger.error("无法安排动态命令同步重试", e);
+                logger.error("无法安排动态命令同步重试：{}", e.getClass().getSimpleName());
             }
         }
     }

@@ -1,9 +1,12 @@
 package io.github.theword.queqiao.core.command.dynamic;
 
+import io.github.theword.queqiao.core.platform.PlatformResult;
+import io.github.theword.queqiao.core.platform.PlatformResultCode;
+
 /**
  * 动态命令操作异常
  *
- * <p>携带失败类别，由协议层映射为对应状态码（400 / 404 / 409 / 503）。
+ * <p>携带失败类别，由协议层映射为对应状态码。
  *
  * @since 0.8.1
  */
@@ -23,9 +26,25 @@ public final class DynamicCommandException extends RuntimeException {
 
     private final Kind kind;
 
+    private final PlatformResultCode platformCode;
+
     public DynamicCommandException(Kind kind, String message) {
+        this(kind, message, null);
+    }
+
+    private DynamicCommandException(Kind kind, String message, PlatformResultCode platformCode) {
         super(message);
         this.kind = kind;
+        this.platformCode = platformCode;
+    }
+
+    static DynamicCommandException syncFailed(PlatformResult<Void> result) {
+        return new DynamicCommandException(Kind.UNAVAILABLE, result.getMessage(), result.getCode());
+    }
+
+    /** 仅同步操作被平台拒绝时有值，保留已有 Kind 语义。 */
+    public PlatformResultCode getPlatformCode() {
+        return platformCode;
     }
 
     public Kind getKind() {

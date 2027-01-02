@@ -42,7 +42,7 @@ final class RuntimeLifecycle {
             try {
                 service.onConnectionClosed(id);
             } catch (RuntimeException e) {
-                logger.warn("连接清理失败：{}", service.getClass().getName(), e);
+                logger.warn("连接清理失败：{} ({})", service.getClass().getName(), e.getClass().getSimpleName());
             }
         }
     }

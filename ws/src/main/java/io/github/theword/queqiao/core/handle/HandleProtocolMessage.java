@@ -3,12 +3,11 @@ package io.github.theword.queqiao.core.handle;
 import io.github.theword.queqiao.core.logging.Logger;
 import io.github.theword.queqiao.core.api.Api;
 import io.github.theword.queqiao.core.constant.CommonConstants;
-import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.payload.BasePayload;
 import io.github.theword.queqiao.core.protocol.ProtocolRequestContext;
 import io.github.theword.queqiao.core.protocol.ProtocolRouter;
 import io.github.theword.queqiao.core.response.Response;
-import io.github.theword.queqiao.core.utils.LogSanitizer;
+import io.github.theword.queqiao.core.response.ProtocolError;
 import io.github.theword.queqiao.core.utils.RuntimeUtils;
 import io.github.theword.queqiao.core.websocket.WsClient;
 import com.google.gson.Gson;
@@ -21,7 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 传输无关的协议分发入口，由同一 Runtime 的连接共享。路由表构造后只读，分发门控使用短锁，业务在锁外执行。非法 JSON 返回 400；日志脱敏仅对已识别 JSON 字段尽力处理。
+ * 传输无关的协议分发入口，由同一 Runtime 的连接共享。路由表构造后只读，分发门控使用短锁，业务在锁外执行。非法 JSON 返回 400；不记录请求正文。
  *
  * @since 0.6.11
  */
@@ -162,35 +161,18 @@ public class HandleProtocolMessage {
             return null;
         }
 
-        // 脱敏与截断只在开启 debug 时执行，不解析或回显正文
-        if (utils.isDebugEnabled()) {
-            utils.debugLog(
-                    "收到来自 {} 的 {} 消息（原始长度 {}）：{}",
-                    address, source, lengthOf(rawJsonMessage), LogSanitizer.sanitize(rawJsonMessage));
-        }
-
         BasePayload basePayload;
         try {
             basePayload = gson.fromJson(rawJsonMessage, BasePayload.class);
         } catch (JsonParseException e) {
-            // 请求体不是合法 JSON → 调用方错误（400），不是服务端内部错误
-            this.logger.warn(
-                    "解析来自 {} 的 {} 消息失败：请求体不是合法 JSON（原始长度 {}）", address, source, lengthOf(rawJsonMessage));
-            return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
+            // 与 JSON null 一并交给路由器处理，不回显解析异常中的输入片段。
+            basePayload = null;
         } catch (RuntimeException e) {
-            this.logger.error("解析来自 {} 的 {} 消息时发生未预期异常：{}", address, source, e.getClass().getSimpleName());
-            return Response.failed(ProtocolConstants.Status.INTERNAL_ERROR, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
+            logger.error("解析协议消息失败 code=500 原因={}", e.getClass().getSimpleName());
+            return Response.failure(ProtocolError.INTERNAL_ERROR);
         }
 
-        if (basePayload == null) {
-            this.logger.warn("解析来自 {} 的 {} 消息失败：请求体为 null", address, source);
-            return Response.failed(ProtocolConstants.Status.BAD_REQUEST, ProtocolConstants.Message.PARSE_MESSAGE_FAILED);
-        }
-
-        Response response = this.parseAndHandle(basePayload, new ProtocolRequestContext(connectionId));
-        response.setApi(basePayload.getApi());
-        response.setEcho(basePayload.getEcho());
-        return response;
+        return parseAndHandle(basePayload, new ProtocolRequestContext(connectionId));
     }
 
     /**

@@ -91,7 +91,9 @@ class AddonAssemblyTest {
         assertEquals("send_msg", routes.get("broadcast").getAsJsonArray("aliases").get(0).getAsString());
         assertEquals("unknown", routes.get("set_blocks").get("state").getAsString());
         first.request("get_status", "{}", 404);
-        first.request("set_blocks", FILL, 403);
+        JsonObject denied = first.request("set_blocks", FILL, 403);
+        assertEquals("building:REGION_DENIED", denied.get("error_code").getAsString());
+        assertEquals("FAILED", denied.get("status").getAsString());
         assertEquals("air", first.readState());
 
         int next = configure(true);

@@ -31,7 +31,6 @@ public final class GetStatusApi extends Api<EmptyPayload, ServerStatusResponse> 
      */
     @Override
     protected ServerStatusResponse doExecute(EmptyPayload payload) {
-        this.logger.debug("收到 get_status 请求，返回服务器状态快照");
         return serverStatusCollector.collectStatusSnapshot();
     }
 }
