@@ -10,7 +10,8 @@
 
 ## 构建与依赖
 
-- Java 8 编译目标，依赖坐标为 `io.github.17theword.queqiao:core`。
+- Java 8 编译目标。完整 Runtime 仍使用 `io.github.17theword.queqiao:core`，Maven 会传递引入同版本的 `core-config`。
+- 只使用配置功能时可依赖 `io.github.17theword.queqiao:core-config`。手动打包完整 Runtime 时需同时包含这两个 JAR，各一份。
 - [Releases](https://github.com/17TheWord/queqiao-core/releases) · [历史更新记录](https://github.com/17TheWord/queqiao-core/blob/190ec5ccbc6d940b08aa066a9c47f5d7d0de358f/CHANGELOG.md) · [路线图](./ROADMAP.md)
 
 ## 文档
