@@ -1,27 +1,24 @@
+import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.gradle.external.javadoc.StandardJavadocDocletOptions
 
 plugins {
-    `java-library`
-    `maven-publish`
-    jacoco
-    id("com.vanniktech.maven.publish") version "0.37.0"
-    signing
+    base
+    id("com.vanniktech.maven.publish") version "0.37.0" apply false
 }
 
 val coreProjectVersion = providers.gradleProperty("projectVersion").get()
+val coreArtifact = providers.gradleProperty("artifactId").get()
 
 subprojects {
     apply(plugin = "java-library")
     apply(plugin = "jacoco")
     apply(plugin = "com.vanniktech.maven.publish")
     apply(plugin = "signing")
-}
 
-allprojects {
     group = providers.gradleProperty("projectGroup").get()
     version = coreProjectVersion
 
-    java {
+    extensions.configure<JavaPluginExtension> {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
         withSourcesJar()
@@ -38,13 +35,13 @@ allprojects {
     }
 
     dependencies {
-        testImplementation("org.slf4j:slf4j-simple:${property("slf4jSimpleVersion")}")
-        testImplementation("org.junit.jupiter:junit-jupiter-api:${property("junitJupiterApiVersion")}")
-        testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:${property("junitJupiterApiVersion")}")
-        testRuntimeOnly("org.junit.platform:junit-platform-launcher:${property("junitJupiterPlatformLauncherVersion")}")
+        "testImplementation"("org.slf4j:slf4j-simple:${property("slf4jSimpleVersion")}")
+        "testImplementation"("org.junit.jupiter:junit-jupiter-api:${property("junitJupiterApiVersion")}")
+        "testRuntimeOnly"("org.junit.jupiter:junit-jupiter-engine:${property("junitJupiterApiVersion")}")
+        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:${property("junitJupiterPlatformLauncherVersion")}")
     }
 
-    tasks.test {
+    tasks.named<Test>("test") {
         useJUnitPlatform()
 
         // 测试工作目录隔离，避免读写项目根目录的配置。
@@ -52,7 +49,7 @@ allprojects {
         doFirst { testWorkDir.mkdirs() }
         workingDir = testWorkDir
 
-        finalizedBy(tasks.jacocoTestReport)
+        finalizedBy("jacocoTestReport")
     }
 
     tasks.withType<Javadoc> {
@@ -67,24 +64,26 @@ allprojects {
             }
             addBooleanOption("Xdoclint:none", true)
         }
-        classpath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
     }
 
     tasks.named("check") {
         dependsOn("jacocoTestReport")
     }
 
-    tasks.jacocoTestReport {
-        dependsOn(tasks.test)
+    tasks.named<JacocoReport>("jacocoTestReport") {
+        dependsOn("test")
         reports {
             xml.required.set(true)
             html.required.set(true)
         }
     }
 
-    val moduleId = if (this == rootProject) providers.gradleProperty("artifactId").get() else name
+    val moduleId = if (name == "core") coreArtifact else "$coreArtifact-$name"
+    extensions.configure<BasePluginExtension> {
+        archivesName.set(moduleId)
+    }
 
-    mavenPublishing {
+    extensions.configure<MavenPublishBaseExtension> {
         coordinates(
             groupId = providers.gradleProperty("projectGroup").get(),
             artifactId = moduleId,
@@ -121,7 +120,7 @@ allprojects {
         }
     }
 
-    signing {
+    extensions.configure<SigningExtension> {
         isRequired = providers.gradleProperty("signingRequired")
             .map(String::toBoolean)
             .orElse(false)
@@ -129,31 +128,7 @@ allprojects {
     }
 }
 
-tasks.processResources {
-    // 同一工作区从默认版本切换到候选版本时，必须重新生成这个资源。
-    val versionProperties = mapOf("coreVersion" to coreProjectVersion)
-    inputs.properties(versionProperties)
-    filteringCharset = "UTF-8"
-    filesMatching("META-INF/io.github.17theword.queqiao/core/version.txt") {
-        expand(versionProperties)
-    }
-}
-
-dependencies {
-    api(project(":core-config"))
-    implementation("com.google.code.gson:gson:${property("gsonVersion")}")
-    implementation("commons-io:commons-io:${property("commonsIoVersion")}")
-    implementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
-    implementation("org.java-websocket:Java-WebSocket:${property("javaWebSocketVersion")}")
-    implementation("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
-    implementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
-
-    // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
-    testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
-        exclude(group = "org.slf4j", module = "slf4j-api")
-    }
-}
-
-tasks.test {
-    systemProperty("queqiao.test.projectVersion", coreProjectVersion)
-}
+// 也支持用绝对任务路径从根项目执行全量检查和组装。
+tasks.check { dependsOn(subprojects.map { it.tasks.named("check") }) }
+tasks.assemble { dependsOn(subprojects.map { it.tasks.named("assemble") }) }
+tasks.clean { dependsOn(subprojects.map { it.tasks.named("clean") }) }

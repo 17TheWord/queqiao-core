@@ -40,7 +40,7 @@ jobs:
           from pathlib import Path
           from xml.etree import ElementTree
 
-          for report in Path("build/test-results/test").glob("TEST-*.ServerCapabilitiesSchemaTest.xml"):
+          for report in Path("core/build/test-results/test").glob("TEST-*.ServerCapabilitiesSchemaTest.xml"):
               for case in ElementTree.parse(report).iter("testcase"):
                   for failure in case.findall("failure"):
                       print(case.get("name"), failure.get("message") or failure.text)
@@ -95,7 +95,7 @@ jobs:
               if jar.read(root + "version.txt").decode("utf-8").strip() != version:
                   raise SystemExit("Core resource does not match candidate projectVersion")
               schema = root + "server-capabilities.schema.json"
-              if jar.read(schema) != (Path("src/main/resources") / schema).read_bytes():
+              if jar.read(schema) != (Path("core/src/main/resources") / schema).read_bytes():
                   raise SystemExit("Packaged capability schema differs from source")
           PY
 
@@ -103,4 +103,4 @@ jobs:
         uses: codecov/codecov-action@v6
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: build/reports/jacoco/test/jacocoTestReport.xml,core-config/build/reports/jacoco/test/jacocoTestReport.xml
+          files: core/build/reports/jacoco/test/jacocoTestReport.xml,config/build/reports/jacoco/test/jacocoTestReport.xml

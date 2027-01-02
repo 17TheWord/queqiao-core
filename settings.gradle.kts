@@ -1,3 +1,3 @@
 rootProject.name = "queqiao-core"
 
-include(":core-config")
+include("core", "config")
