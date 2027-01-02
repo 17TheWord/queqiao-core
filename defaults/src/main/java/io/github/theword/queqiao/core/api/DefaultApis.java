@@ -9,6 +9,11 @@ import java.util.function.Supplier;
 import io.github.theword.queqiao.core.command.dynamic.DynamicCommandService;
 import io.github.theword.queqiao.core.config.Config;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformMetadata;
+import io.github.theword.queqiao.core.platform.Messaging;
+import io.github.theword.queqiao.core.platform.WorldQueries;
+import io.github.theword.queqiao.core.platform.PlayerQueries;
+import io.github.theword.queqiao.core.platform.ConsoleCommands;
 import io.github.theword.queqiao.core.protocol.RconCommandExecutor;
 import io.github.theword.queqiao.core.protocol.handler.status.ServerStatusCollector;
 import org.slf4j.Logger;
@@ -145,15 +150,34 @@ public final class DefaultApis {
             Supplier<Config> configSupplier,
             Logger logger,
             DynamicCommandService dynamicCommandService) {
+        return selected(operations, (PlatformMetadata) platformContext, serverStatusCollector,
+                rconCommandExecutor, configSupplier, logger, dynamicCommandService);
+    }
+
+    private static <T> T require(PlatformMetadata platform, Class<T> type) {
+        if (!type.isInstance(platform)) {
+            throw new IllegalArgumentException("Missing platform capability: " + type.getSimpleName());
+        }
+        return type.cast(platform);
+    }
+
+    public static List<Api<?, ?>> selected(
+            Set<Operation> operations,
+            PlatformMetadata platformContext,
+            ServerStatusCollector serverStatusCollector,
+            RconCommandExecutor rconCommandExecutor,
+            Supplier<Config> configSupplier,
+            Logger logger,
+            DynamicCommandService dynamicCommandService) {
         return build(operations, platformContext, serverStatusCollector, rconCommandExecutor,
                 operations.contains(Operation.SEND_COMMAND)
-                        ? new SendCommandApi(logger, platformContext, configSupplier) : null,
+                        ? new SendCommandApi(logger, require(platformContext, ConsoleCommands.class), configSupplier) : null,
                 dynamicCommandService, logger);
     }
 
     private static List<Api<?, ?>> build(
             Set<Operation> operations,
-            AbstractPlatformContext<?, ?, ?> platformContext,
+            PlatformMetadata platformContext,
             ServerStatusCollector serverStatusCollector,
             RconCommandExecutor rconCommandExecutor,
             SendCommandApi sendCommandApi,
@@ -161,28 +185,28 @@ public final class DefaultApis {
             Logger logger) {
         List<Api<?, ?>> apis = new ArrayList<>();
         if (operations.contains(Operation.BROADCAST)) {
-            apis.add(new BroadcastApi(logger, platformContext));
+            apis.add(new BroadcastApi(logger, require(platformContext, Messaging.class)));
         }
         if (operations.contains(Operation.SEND_TITLE)) {
-            apis.add(new SendTitleApi(logger, platformContext));
+            apis.add(new SendTitleApi(logger, require(platformContext, Messaging.class)));
         }
         if (operations.contains(Operation.SEND_ACTIONBAR)) {
-            apis.add(new SendActionBarApi(logger, platformContext));
+            apis.add(new SendActionBarApi(logger, require(platformContext, Messaging.class)));
         }
         if (operations.contains(Operation.SEND_PRIVATE_MSG)) {
-            apis.add(new SendPrivateMessageApi(logger, platformContext));
+            apis.add(new SendPrivateMessageApi(logger, require(platformContext, Messaging.class)));
         }
         if (operations.contains(Operation.GET_PLAYER)) {
-            apis.add(new GetPlayerApi(logger, platformContext));
+            apis.add(new GetPlayerApi(logger, require(platformContext, PlayerQueries.class)));
         }
         if (operations.contains(Operation.GET_PLAYER_LIST)) {
-            apis.add(new GetPlayerListApi(logger, platformContext));
+            apis.add(new GetPlayerListApi(logger, require(platformContext, PlayerQueries.class)));
         }
         if (operations.contains(Operation.GET_WORLD_LIST)) {
-            apis.add(new GetWorldListApi(logger, platformContext));
+            apis.add(new GetWorldListApi(logger, require(platformContext, WorldQueries.class)));
         }
         if (operations.contains(Operation.GET_WORLD)) {
-            apis.add(new GetWorldApi(logger, platformContext));
+            apis.add(new GetWorldApi(logger, require(platformContext, WorldQueries.class)));
         }
         if (operations.contains(Operation.SEND_COMMAND)) {
             apis.add(sendCommandApi);

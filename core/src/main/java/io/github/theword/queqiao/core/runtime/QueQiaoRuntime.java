@@ -23,6 +23,9 @@ import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
 import io.github.theword.queqiao.core.handle.HandleProtocolMessage;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformMetadata;
+import io.github.theword.queqiao.core.platform.ServerMetrics;
+import io.github.theword.queqiao.core.platform.DynamicCommandSync;
 import io.github.theword.queqiao.core.platform.PlatformCapabilityProvider;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.QueQiaoVersionProvider;
@@ -57,7 +60,9 @@ public final class QueQiaoRuntime {
     private final Object operationLock = new Object();
     private volatile RuntimeState state = RuntimeState.NEW;
 
-    /** 宿主提供的平台上下文。 */
+    private final PlatformMetadata metadata;
+
+    /** 兼容上下文，最小宿主为 null。新调用方请使用 getMetadata()。 */
     public final AbstractPlatformContext<?, ?, ?> platformContext;
 
     /** 持有构造时的 Config 与 Logger。 */
@@ -84,12 +89,30 @@ public final class QueQiaoRuntime {
 
     /** 新的一次性装配窗口。默认无路由、无 WS、无可选后台服务。 */
     public static RuntimeBuilder builder(AbstractPlatformContext<?, ?, ?> platform) {
+        return builder((PlatformMetadata) platform);
+    }
+
+    /** 最小宿主可仅实现元数据。选择内置操作时检查对应能力。 */
+    public static RuntimeBuilder builder(PlatformMetadata platform) {
         return new RuntimeBuilder(platform);
+    }
+
+    public PlatformMetadata getMetadata() {
+        return metadata;
     }
 
     QueQiaoRuntime(RuntimeBuilder plan, Consumer<List<Api<?, ?>>> apiConfigurer) {
         this.logger = LoggerFactory.getLogger(BaseConstant.MODULE_NAME);
-        this.platformContext = plan.platform;
+        this.metadata = plan.platform;
+        this.platformContext = metadata instanceof AbstractPlatformContext
+                ? (AbstractPlatformContext<?, ?, ?>) metadata : null;
+        if (plan.translation && platformContext == null) {
+            throw new IllegalArgumentException("Translation requires AbstractPlatformContext");
+        }
+        boolean dynamic = plan.dynamic || plan.defaults.contains(Operation.DYNAMIC_COMMANDS);
+        if (dynamic && !(metadata instanceof DynamicCommandSync)) {
+            throw new IllegalArgumentException("Missing platform capability: DynamicCommandSync");
+        }
         this.access = plan.access;
         this.websocketSelected = plan.websocket;
         this.rcon = new RuntimeRcon(() -> this.logger);
@@ -97,14 +120,15 @@ public final class QueQiaoRuntime {
         this.runtimeConfig = new RuntimeConfig();
         this.utils = new RuntimeUtils(runtimeConfig.current(), logger);
         this.serverStatusCollector = plan.status || plan.defaults.contains(Operation.GET_STATUS)
-                ? new ServerStatusCollector(platformContext::getServerType, platformContext::getServerVersion,
+                ? new ServerStatusCollector(metadata::getServerType, metadata::getServerVersion,
                         () -> {
-                            PlatformResult<ServerPerformance> result = platformContext.getServerPerformance();
+                            if (!(metadata instanceof ServerMetrics)) return null;
+                            PlatformResult<ServerPerformance> result = ((ServerMetrics) metadata).getServerPerformance();
                             return result == null || !result.isSuccess() ? null : result.getData();
                         }, logger) : null;
-        this.dynamicCommandService = plan.dynamic || plan.defaults.contains(Operation.DYNAMIC_COMMANDS)
-                ? new DynamicCommandService(logger, platformContext, new DynamicCommandStore(
-                        platformContext.getDataDirectory().resolve("custom-commands.json"), gson, logger))
+        this.dynamicCommandService = dynamic
+                ? new DynamicCommandService(logger, (DynamicCommandSync) metadata, new DynamicCommandStore(
+                        metadata.getDataDirectory().resolve("custom-commands.json"), gson, logger))
                 : null;
 
         if (plan.translation) lifecycle.add(new Translation());
@@ -115,7 +139,7 @@ public final class QueQiaoRuntime {
         if (dynamicCommandService != null) lifecycle.add(new DynamicCommands());
         plan.services.forEach(lifecycle::add);
 
-        List<Api<?, ?>> defaults = DefaultApis.selected(plan.defaults, platformContext,
+        List<Api<?, ?>> defaults = DefaultApis.selected(plan.defaults, metadata,
                 serverStatusCollector, this::sendRconCommand, runtimeConfig::current, logger, dynamicCommandService);
         List<Api<?, ?>> apis = new ArrayList<>(defaults);
         apis.addAll(plan.apis);
@@ -140,8 +164,8 @@ public final class QueQiaoRuntime {
     }
 
     private RuntimeCapabilities capabilities(ConfigSnapshot config) {
-        PlatformCapabilityProvider provider = platformContext instanceof PlatformCapabilityProvider
-                ? (PlatformCapabilityProvider) platformContext : null;
+        PlatformCapabilityProvider provider = metadata instanceof PlatformCapabilityProvider
+                ? (PlatformCapabilityProvider) metadata : null;
         return new RuntimeCapabilities(handleProtocolMessage.registeredRouteNames(), builtInNames,
                 provider, config, rcon.availability(), websocketSelected);
     }
@@ -375,6 +399,7 @@ public final class QueQiaoRuntime {
         return root;
     }
 
+    /** 仅旧组合平台提供此上下文，最小宿主返回 null。通用代码使用 getMetadata()。 */
     public AbstractPlatformContext<?, ?, ?> getPlatformContext() {
         return platformContext;
     }
@@ -434,7 +459,7 @@ public final class QueQiaoRuntime {
         logger.info(BaseConstant.LAUNCHING);
 
         runtimeConfig.registry().freeze();
-        runtimeConfig.load(platformContext.getDataDirectory(), logger);
+        runtimeConfig.load(metadata.getDataDirectory(), logger);
 
         logger.info(BaseConstant.INITIALIZED);
 
@@ -478,7 +503,7 @@ public final class QueQiaoRuntime {
                 messages.addAll(manager.suspend());
             }
 
-            runtimeConfig.load(platformContext.getDataDirectory(), logger);
+            runtimeConfig.load(metadata.getDataDirectory(), logger);
             messagePrefixJsonElement = initMessagePrefixJsonObject(getConfig().get(ConfigKeys.MESSAGE_PREFIX));
             lifecycle.reload();
         } catch (RuntimeException | Error e) {
@@ -617,16 +642,16 @@ public final class QueQiaoRuntime {
     }
 
     void fillEventContext(BaseEvent event, String serverName) {
-        event.fillServerContext(serverName, platformContext.getServerVersion(), platformContext.getServerType(),
+        event.fillServerContext(serverName, metadata.getServerVersion(), metadata.getServerType(),
                 CoreVersion.VALUE, readQueQiaoVersion());
     }
 
     private String readQueQiaoVersion() {
-        if (!(platformContext instanceof QueQiaoVersionProvider)) {
+        if (!(metadata instanceof QueQiaoVersionProvider)) {
             return null;
         }
         try {
-            String version = ((QueQiaoVersionProvider) platformContext).getQueQiaoVersion();
+            String version = ((QueQiaoVersionProvider) metadata).getQueQiaoVersion();
             return version == null || version.trim().isEmpty() ? null : version.trim();
         } catch (RuntimeException unavailable) {
             // 可选元数据读取失败不影响事件发布。
@@ -728,14 +753,14 @@ public final class QueQiaoRuntime {
      * @return 服务端版本，由平台上下文提供
      */
     public String getServerVersion() {
-        return platformContext.getServerVersion();
+        return metadata.getServerVersion();
     }
 
     /**
      * @return 平台类型，由平台上下文提供
      */
     public String getServerType() {
-        return platformContext.getServerType();
+        return metadata.getServerType();
     }
 
     public Gson getGson() {

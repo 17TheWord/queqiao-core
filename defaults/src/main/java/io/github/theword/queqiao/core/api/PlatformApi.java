@@ -6,7 +6,7 @@ import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
 import org.slf4j.Logger;
 
 /**
- * 依赖平台上下文的协议 API 基类。平台能力由 AbstractPlatformContext 提供；实例跨请求复用，不保存请求状态。
+ * 平台 API 的兼容基类。内置实现各自保存所需的窄接口；实例跨请求复用，不保存请求状态。
  *
  * @param <P> 负载类型
  * @param <R> 返回类型
@@ -16,7 +16,7 @@ public abstract class PlatformApi<P, R> extends Api<P, R> {
     /**
      * 平台上下文
      *
-     * <p>由创建方注入，构造时即校验非 null，因此子类可以直接使用而不必再判空。
+     * <p>旧子类的 protected 构造器仍保证非空。内置 API 仅注入独立能力时此字段为 null。
      */
     protected final AbstractPlatformContext<?, ?, ?> platform;
 
@@ -29,7 +29,14 @@ public abstract class PlatformApi<P, R> extends Api<P, R> {
             Class<P> payloadType,
             Logger logger,
             AbstractPlatformContext<?, ?, ?> platform) {
+        this(payloadType, logger, (Object) platform);
+    }
+
+    // 仅供包内具体实现使用，保留旧子类的字段和构造签名。
+    PlatformApi(Class<P> payloadType, Logger logger, Object capability) {
         super(payloadType, logger);
-        this.platform = Objects.requireNonNull(platform, "platform");
+        Objects.requireNonNull(capability, "capability");
+        this.platform = capability instanceof AbstractPlatformContext
+                ? (AbstractPlatformContext<?, ?, ?>) capability : null;
     }
 }

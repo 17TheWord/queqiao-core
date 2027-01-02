@@ -8,7 +8,7 @@ import io.github.theword.queqiao.core.event.base.BaseEvent;
 import io.github.theword.queqiao.core.extension.QueQiaoExtension;
 import io.github.theword.queqiao.core.extension.QueQiaoExtensionDiscovery;
 import io.github.theword.queqiao.core.lifecycle.RuntimeService;
-import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlatformMetadata;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * 宿主保留此对象，只把所需函数和业务依赖交给附属。
  */
 public final class RuntimeBuilder {
-    final AbstractPlatformContext<?, ?, ?> platform;
+    final PlatformMetadata platform;
     final EnumSet<Operation> defaults = EnumSet.noneOf(Operation.class);
     final List<Api<?, ?>> apis = new ArrayList<>();
     final List<QueQiaoExtension> extensions = new ArrayList<>();
@@ -33,7 +33,7 @@ public final class RuntimeBuilder {
     boolean websocket, status, rcon, dynamic, translation;
     private boolean built;
 
-    RuntimeBuilder(AbstractPlatformContext<?, ?, ?> platform) {
+    RuntimeBuilder(PlatformMetadata platform) {
         this.platform = Objects.requireNonNull(platform, "platform");
     }
 

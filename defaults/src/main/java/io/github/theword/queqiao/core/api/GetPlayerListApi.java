@@ -6,13 +6,21 @@ import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.event.model.PlayerSummaryModel;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlayerQueries;
 import org.slf4j.Logger;
 
 /** 查询在线玩家列表（get_player_list），忽略 data，仅返回昵称和 UUID，不分页。完整信息需单独调用 get_player。 */
 public final class GetPlayerListApi extends PlatformApi<EmptyPayload, List<PlayerSummaryModel>> {
 
+    private final PlayerQueries capability;
+
     public GetPlayerListApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (PlayerQueries) platform);
+    }
+
+    public GetPlayerListApi(Logger logger, PlayerQueries platform) {
         super(EmptyPayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -22,7 +30,7 @@ public final class GetPlayerListApi extends PlatformApi<EmptyPayload, List<Playe
 
     @Override
     protected List<PlayerSummaryModel> doExecute(EmptyPayload payload) {
-        List<PlayerSummaryModel> players = platform.getPlayerSummaries();
+        List<PlayerSummaryModel> players = capability.getPlayerSummaries();
         this.logger.debug("收到 get_player_list 请求，返回 {} 名在线玩家", players.size());
         return players;
     }

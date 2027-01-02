@@ -32,7 +32,8 @@ import io.github.theword.queqiao.core.translation.TranslationService;
  * @param <C> 消息组件类型
  * @param <P> 玩家类型
  */
-public abstract class AbstractPlatformContext<S, C, P> {
+public abstract class AbstractPlatformContext<S, C, P> implements PlatformMetadata, Messaging,
+        PlayerQueries, WorldQueries, ConsoleCommands, ServerMetrics, DynamicCommandSync {
 
     /** 目标玩家不存在时返回给调用方的说明文本。 */
     private static final String MESSAGE_PLAYER_NOT_FOUND = "Target player not found.";

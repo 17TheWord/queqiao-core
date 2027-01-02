@@ -7,13 +7,21 @@ import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.WorldQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.WorldQueries;
 import org.slf4j.Logger;
 
 /** 按 get_world_list 的世界名称查询单个世界。空名称返回 400，不存在返回 404，不支持返回 503。 */
 public final class GetWorldApi extends PlatformApi<WorldQueryPayload, WorldModel> {
 
+    private final WorldQueries capability;
+
     public GetWorldApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (WorldQueries) platform);
+    }
+
+    public GetWorldApi(Logger logger, WorldQueries platform) {
         super(WorldQueryPayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -28,7 +36,7 @@ public final class GetWorldApi extends PlatformApi<WorldQueryPayload, WorldModel
             throw ProtocolException.badRequest(ProtocolConstants.Message.WORLD_NAME_EMPTY);
         }
 
-        List<WorldModel> worlds = requireSuccess(platform.getWorlds());
+        List<WorldModel> worlds = requireSuccess(capability.getWorlds());
         if (worlds == null) {
             logger.error("平台 getWorlds 返回成功但世界列表为 null");
             throw ProtocolException.internalError(ProtocolConstants.Message.INTERNAL_ERROR);

@@ -7,13 +7,21 @@ import io.github.theword.queqiao.core.event.model.WorldModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.EmptyPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.WorldQueries;
 import org.slf4j.Logger;
 
 /** 查询世界列表（get_world_list），忽略 data。平台不支持返回 503，空列表为正常结果。 */
 public final class GetWorldListApi extends PlatformApi<EmptyPayload, List<WorldModel>> {
 
+    private final WorldQueries capability;
+
     public GetWorldListApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (WorldQueries) platform);
+    }
+
+    public GetWorldListApi(Logger logger, WorldQueries platform) {
         super(EmptyPayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -23,7 +31,7 @@ public final class GetWorldListApi extends PlatformApi<EmptyPayload, List<WorldM
 
     @Override
     protected List<WorldModel> doExecute(EmptyPayload payload) throws ProtocolException {
-        List<WorldModel> worlds = requireSuccess(platform.getWorlds());
+        List<WorldModel> worlds = requireSuccess(capability.getWorlds());
         if (worlds == null) {
             logger.error("平台 getWorlds 返回成功但世界列表为 null");
             throw ProtocolException.internalError(ProtocolConstants.Message.INTERNAL_ERROR);

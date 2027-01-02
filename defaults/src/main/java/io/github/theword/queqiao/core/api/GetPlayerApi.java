@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.PlayerQueryPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.PlayerQueries;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import org.slf4j.Logger;
@@ -14,8 +15,15 @@ import org.slf4j.Logger;
  */
 public final class GetPlayerApi extends PlatformApi<PlayerQueryPayload, PlayerModel> {
 
+    private final PlayerQueries capability;
+
     public GetPlayerApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (PlayerQueries) platform);
+    }
+
+    public GetPlayerApi(Logger logger, PlayerQueries platform) {
         super(PlayerQueryPayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -34,7 +42,7 @@ public final class GetPlayerApi extends PlatformApi<PlayerQueryPayload, PlayerMo
         }
 
         String uuid = payload.getUuid() == null ? null : payload.getUuid().toString();
-        PlayerModel player = requireSuccess(platform.findPlayerModel(normalizedNickname, uuid));
+        PlayerModel player = requireSuccess(capability.findPlayerModel(normalizedNickname, uuid));
 
         // 昵称可能含玩家自定义字符，只记 UUID，避免日志里出现不可控内容
         logger.debug("查询玩家成功：uuid={}", player.getUuid());

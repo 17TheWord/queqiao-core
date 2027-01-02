@@ -1,0 +1,67 @@
+package io.github.theword.queqiao.core.runtime;
+
+import io.github.theword.queqiao.core.api.DefaultApis.Operation;
+import io.github.theword.queqiao.core.api.GetWorldListApi;
+import io.github.theword.queqiao.core.event.model.WorldModel;
+import io.github.theword.queqiao.core.platform.PlatformMetadata;
+import io.github.theword.queqiao.core.platform.PlatformResult;
+import io.github.theword.queqiao.core.platform.WorldQueries;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.helpers.NOPLogger;
+
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PlatformCapabilitiesTest {
+    @TempDir Path directory;
+
+    private class Minimal implements PlatformMetadata {
+        public String getServerType() { return "tool"; }
+        public String getServerVersion() { return "test"; }
+        public Path getDataDirectory() { return directory; }
+    }
+
+    @Test
+    void metadataOnlyCanStartWithoutGameOperations() {
+        Minimal host = new Minimal();
+        QueQiaoRuntime runtime = QueQiaoRuntime.builder(host).build();
+        try {
+            runtime.start();
+            runtime.reload();
+            assertSame(host, runtime.getMetadata());
+            assertNull(runtime.getPlatformContext());
+            assertNull(runtime.getServerStatusCollector());
+            assertTrue(runtime.capabilities().routes.isEmpty());
+        } finally {
+            runtime.shutdown();
+        }
+    }
+
+    @Test
+    void missingSelectedCapabilitiesFailBeforeStartup() {
+        for (Operation op : new Operation[]{Operation.BROADCAST, Operation.GET_PLAYER, Operation.GET_WORLD,
+                Operation.SEND_COMMAND, Operation.DYNAMIC_COMMANDS}) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    QueQiaoRuntime.builder(new Minimal()).defaultsOnly(op).build());
+        }
+    }
+
+    @Test
+    void worldSnapshotNeedsNeitherCommandNorPlayerAdapter() throws Exception {
+        class Worlds extends Minimal implements WorldQueries {
+            public PlatformResult<List<WorldModel>> getWorlds() {
+                return PlatformResult.success(Collections.emptyList());
+            }
+        }
+        QueQiaoRuntime runtime = QueQiaoRuntime.builder(new Worlds())
+                .defaultsOnly(Operation.GET_WORLD, Operation.GET_WORLD_LIST).build();
+        assertEquals(2, runtime.capabilities().routes.size());
+        GetWorldListApi api = new GetWorldListApi(NOPLogger.NOP_LOGGER,
+                () -> PlatformResult.success(Collections.emptyList()));
+        assertTrue(api.execute(null).isEmpty());
+    }
+}

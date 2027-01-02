@@ -1,6 +1,7 @@
 package io.github.theword.queqiao.core.command.dynamic;
 
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.DynamicCommandSync;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import org.slf4j.Logger;
@@ -25,7 +26,7 @@ public final class DynamicCommandService {
     private static final long MAX_RETRY_MILLIS = 5000L;
 
     private final Logger logger;
-    private final AbstractPlatformContext<?, ?, ?> platform;
+    private final DynamicCommandSync platform;
     private final DynamicCommandStore store;
     private final DynamicCommandRegistry registry = new DynamicCommandRegistry();
 
@@ -50,6 +51,10 @@ public final class DynamicCommandService {
             Logger logger,
             AbstractPlatformContext<?, ?, ?> platform,
             DynamicCommandStore store) {
+        this(logger, (DynamicCommandSync) platform, store);
+    }
+
+    public DynamicCommandService(Logger logger, DynamicCommandSync platform, DynamicCommandStore store) {
         this.logger = logger;
         this.platform = platform;
         this.store = store;

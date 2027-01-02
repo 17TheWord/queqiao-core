@@ -9,6 +9,7 @@ import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.CommandPayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.ConsoleCommands;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import org.slf4j.Logger;
 
@@ -16,6 +17,8 @@ import org.slf4j.Logger;
  * 发送控制台命令（send_command），默认关闭（503）。去除首尾空白和一个前导斜杠，空命令返回 400。成功无执行输出，不保证命令业务成功；重复请求不去重。完整命令仅在 debug 日志输出。
  */
 public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
+
+    private final ConsoleCommands capability;
 
     /** 配置来源；返回 null 表示未启用（兼容旧的无配置构造） */
     private final Supplier<Config> configSupplier;
@@ -28,6 +31,7 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
      */
     SendCommandApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
         super(CommandPayload.class, logger, platform);
+        this.capability = platform;
         this.configSupplier = () -> null;
     }
 
@@ -39,6 +43,10 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
      * @param config   配置运行时状态，不得为 null；是否启用按请求实时读取
      */
     public SendCommandApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform, Config config) {
+        this(logger, (ConsoleCommands) platform, config);
+    }
+
+    public SendCommandApi(Logger logger, ConsoleCommands platform, Config config) {
         this(logger, platform, fixedConfigSupplier(config));
     }
 
@@ -53,7 +61,12 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
      */
     public SendCommandApi(
             Logger logger, AbstractPlatformContext<?, ?, ?> platform, Supplier<Config> configSupplier) {
+        this(logger, (ConsoleCommands) platform, configSupplier);
+    }
+
+    public SendCommandApi(Logger logger, ConsoleCommands platform, Supplier<Config> configSupplier) {
         super(CommandPayload.class, logger, platform);
+        this.capability = platform;
         this.configSupplier = Objects.requireNonNull(configSupplier, "configSupplier");
     }
 
@@ -81,7 +94,7 @@ public final class SendCommandApi extends PlatformApi<CommandPayload, Void> {
             throw ProtocolException.badRequest(ProtocolConstants.Message.COMMAND_EMPTY);
         }
 
-        PlatformResult<Void> result = platform.executeConsoleCommand(command);
+        PlatformResult<Void> result = capability.executeConsoleCommand(command);
         requireSuccess(result);
 
         logger.info("已提交服务端控制台命令（长度 {}）", command.length());

@@ -5,6 +5,7 @@ import io.github.theword.queqiao.core.event.model.PlayerModel;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.PrivateMessagePayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.Messaging;
 import io.github.theword.queqiao.core.platform.PlatformResult;
 import io.github.theword.queqiao.core.platform.PlatformResultCode;
 import io.github.theword.queqiao.core.response.PrivateMessageResponse;
@@ -15,8 +16,15 @@ import org.slf4j.Logger;
  */
 public final class SendPrivateMessageApi extends PlatformApi<PrivateMessagePayload, PrivateMessageResponse> {
 
+    private final Messaging capability;
+
     public SendPrivateMessageApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (Messaging) platform);
+    }
+
+    public SendPrivateMessageApi(Logger logger, Messaging platform) {
         super(PrivateMessagePayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -36,7 +44,7 @@ public final class SendPrivateMessageApi extends PlatformApi<PrivateMessagePaylo
         }
 
         PlatformResult<PlayerModel> result =
-                platform.sendPrivateMessage(normalizedNickname, payload.getUuid(), payload.getMessage());
+                capability.sendPrivateMessage(normalizedNickname, payload.getUuid(), payload.getMessage());
 
         if (result.getCode() == PlatformResultCode.PLAYER_NOT_FOUND) {
             // 保持迁移前的协议语义：目标玩家不存在不是协议错误，

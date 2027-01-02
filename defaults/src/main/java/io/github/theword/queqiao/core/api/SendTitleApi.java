@@ -4,10 +4,13 @@ import io.github.theword.queqiao.core.constant.ProtocolConstants;
 import io.github.theword.queqiao.core.exception.protocol.ProtocolException;
 import io.github.theword.queqiao.core.payload.TitlePayload;
 import io.github.theword.queqiao.core.platform.AbstractPlatformContext;
+import io.github.theword.queqiao.core.platform.Messaging;
 import org.slf4j.Logger;
 
 /** 发送标题（send_title），平台不支持返回 503。 */
 public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
+
+    private final Messaging capability;
 
     /**
      * Title 时间参数上限（ticks）
@@ -18,7 +21,12 @@ public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
     private static final int MAX_TITLE_DURATION_TICKS = 20 * 60 * 60;
 
     public SendTitleApi(Logger logger, AbstractPlatformContext<?, ?, ?> platform) {
+        this(logger, (Messaging) platform);
+    }
+
+    public SendTitleApi(Logger logger, Messaging platform) {
         super(TitlePayload.class, logger, platform);
+        this.capability = platform;
     }
 
     @Override
@@ -36,7 +44,7 @@ public final class SendTitleApi extends PlatformApi<TitlePayload, Void> {
         validateDuration(payload.getStay(), "stay");
         validateDuration(payload.getFadeOut(), "fade_out");
 
-        requireSuccess(platform.sendTitle(payload.getTitle(), payload.getSubtitle(),
+        requireSuccess(capability.sendTitle(payload.getTitle(), payload.getSubtitle(),
                 payload.getFadeIn(), payload.getStay(), payload.getFadeOut()));
         return null;
     }
