@@ -46,61 +46,22 @@ jobs:
                       print(case.get("name"), failure.get("message") or failure.text)
           PY
 
-      - name: Run Compile
-        run: ./gradlew compileJava
-
       - name: Generate Javadoc and verify candidate JARs and POMs
         run: |
           base_version=$(sed -n 's/^projectVersion=//p' gradle.properties | tr -d '\r')
           export CANDIDATE_VERSION="${base_version%-SNAPSHOT}-candidate-${GITHUB_SHA}"
-          ./gradlew javadoc publishToMavenLocal "-PprojectVersion=$CANDIDATE_VERSION" -PsigningRequired=false --console=plain
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from xml.etree import ElementTree
-          from zipfile import ZipFile
+          ./gradlew javadoc aggregateJavadoc publishToMavenLocal "-PprojectVersion=$CANDIDATE_VERSION" -PsigningRequired=false --console=plain
+          python3 .github/scripts/verify-candidate.py "$CANDIDATE_VERSION"
 
-          version = os.environ["CANDIDATE_VERSION"]
-          group = "io.github.17theword.queqiao"
-          repo = Path.home() / ".m2/repository" / group.replace(".", "/")
-          core = repo / "core" / version / f"core-{version}"
-          config = repo / "core-config" / version / f"core-config-{version}"
-
-          def dependencies(artifact):
-              pom = ElementTree.parse(f"{artifact}.pom")
-              result = {}
-              for dep in pom.findall("{*}dependencies/{*}dependency"):
-                  key = (dep.findtext("{*}groupId"), dep.findtext("{*}artifactId"))
-                  result[key] = (dep.findtext("{*}version"), dep.findtext("{*}scope", "compile"),
-                                 dep.findtext("{*}optional", "false"))
-              return result
-
-          if dependencies(core).get((group, "core-config")) != (version, "compile", "false"):
-              raise SystemExit("core must expose the matching core-config at compile scope")
-          if set(dependencies(config)) != {("org.yaml", "snakeyaml"), ("org.slf4j", "slf4j-api")}:
-              raise SystemExit("Unexpected core-config dependencies")
-
-          root = "META-INF/io.github.17theword.queqiao/core/"
-          package = "io/github/theword/queqiao/core/"
-          with ZipFile(f"{core}.jar") as jar, ZipFile(f"{config}.jar") as cfg:
-              classes = {name for name in cfg.namelist() if name.endswith(".class")}
-              for name in ("config/Config.class", "exception/config/ConfigValidationException.class"):
-                  if package + name not in classes:
-                      raise SystemExit(f"Missing core-config class: {name}")
-              if classes.intersection(jar.namelist()):
-                  raise SystemExit("Duplicate classes in core and core-config")
-              for name in ("version.txt", "server-capabilities.schema.json"):
-                  if jar.namelist().count(root + name) != 1 or root + name in cfg.namelist():
-                      raise SystemExit(f"Missing or duplicate resource: {name}")
-              if jar.read(root + "version.txt").decode("utf-8").strip() != version:
-                  raise SystemExit("Core resource does not match candidate projectVersion")
-              schema = root + "server-capabilities.schema.json"
-              if jar.read(schema) != (Path("core/src/main/resources") / schema).read_bytes():
-                  raise SystemExit("Packaged capability schema differs from source")
-          PY
+      - name: Collect JaCoCo reports
+        id: coverage
+        run: |
+          reports=(*/build/reports/jacoco/test/jacocoTestReport.xml)
+          test -f "${reports[0]}"
+          (IFS=,; echo "files=${reports[*]}") >> "$GITHUB_OUTPUT"
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v6
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: core/build/reports/jacoco/test/jacocoTestReport.xml,config/build/reports/jacoco/test/jacocoTestReport.xml
+          files: ${{ steps.coverage.outputs.files }}

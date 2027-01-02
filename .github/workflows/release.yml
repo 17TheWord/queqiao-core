@@ -176,8 +176,10 @@ jobs:
 
       - name: Run checks and stage release jars
         run: |
-          ./gradlew clean check assemble \
+          ./gradlew clean check assemble aggregateJavadoc publishToMavenLocal \
             -PprojectVersion=${{ steps.release.outputs.version }}
+
+          python3 .github/scripts/verify-candidate.py "${{ steps.release.outputs.version }}"
 
       - name: Publish to Maven Central
         env:
@@ -188,11 +190,6 @@ jobs:
         run: |
           ./gradlew publishAndReleaseToMavenCentral \
             --no-configuration-cache \
-            -PprojectVersion=${{ steps.release.outputs.version }}
-
-      - name: Generate Javadoc
-        run: |
-          ./gradlew javadoc \
             -PprojectVersion=${{ steps.release.outputs.version }}
 
       - name: Publish Javadoc
@@ -210,10 +207,10 @@ jobs:
           TAG: ${{ steps.release.outputs.tag }}
           PRERELEASE: ${{ steps.release.outputs.prerelease }}
         run: |
-          files=(build/libs/*.jar)
+          files=(*/build/libs/*.jar)
 
           if [ ! -e "${files[0]}" ]; then
-            echo "::error::No release jars found in build/libs."
+            echo "::error::No release jars found in module build/libs directories."
             exit 1
           fi
 

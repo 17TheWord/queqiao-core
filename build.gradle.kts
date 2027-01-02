@@ -9,6 +9,22 @@ plugins {
 val coreProjectVersion = providers.gradleProperty("projectVersion").get()
 val coreArtifact = providers.gradleProperty("artifactId").get()
 
+allprojects {
+    tasks.withType<Javadoc>().configureEach {
+        options {
+            this as StandardJavadocDocletOptions
+            encoding = "UTF-8"
+            charSet = "UTF-8"
+            docEncoding = "UTF-8"
+            // 不链接外部 JDK 文档，避免 Java 8 文档重定向使构建失败。
+            if (JavaVersion.current().isJava9Compatible) {
+                addBooleanOption("html5", true)
+            }
+            addBooleanOption("Xdoclint:none", true)
+        }
+    }
+}
+
 subprojects {
     apply(plugin = "java-library")
     apply(plugin = "jacoco")
@@ -50,20 +66,6 @@ subprojects {
         workingDir = testWorkDir
 
         finalizedBy("jacocoTestReport")
-    }
-
-    tasks.withType<Javadoc> {
-        options {
-            this as StandardJavadocDocletOptions
-            encoding = "UTF-8"
-            charSet = "UTF-8"
-            docEncoding = "UTF-8"
-            // 不链接外部 JDK 文档，避免 Java 8 文档重定向使构建失败。
-            if (JavaVersion.current().isJava9Compatible) {
-                addBooleanOption("html5", true)
-            }
-            addBooleanOption("Xdoclint:none", true)
-        }
     }
 
     tasks.named("check") {
@@ -133,3 +135,13 @@ subprojects {
 tasks.check { dependsOn(subprojects.map { it.tasks.named("check") }) }
 tasks.assemble { dependsOn(subprojects.map { it.tasks.named("assemble") }) }
 tasks.clean { dependsOn(subprojects.map { it.tasks.named("clean") }) }
+
+// 站点保留一份可跨模块跳转的文档，Maven 各制品仍附带自己的 Javadoc。
+tasks.register<Javadoc>("aggregateJavadoc") {
+    group = "documentation"
+    description = "Generate one API reference for all Core modules."
+    destinationDir = layout.buildDirectory.dir("docs/javadoc").get().asFile
+    val sources = subprojects.map { it.extensions.getByType<SourceSetContainer>()["main"] }
+    source(sources.map { it.allJava })
+    classpath = files(sources.map { it.compileClasspath })
+}
