@@ -1,0 +1,37 @@
+name-template: 'QueQiao Core $RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+tag-prefix: 'v'
+include-commits: false
+preserve-manual-content: true
+categories:
+  - type: pre-exclude
+    when:
+      labels: [skip-changelog, dependencies]
+  - title: '💥 兼容性变更'
+    exclusive: true
+    when:
+      labels: [breaking, Breaking]
+  - title: '🚀 新增'
+    exclusive: true
+    when:
+      labels: [feature, enhancement, api feature]
+  - title: '🐛 修复'
+    exclusive: true
+    when:
+      labels: [bug, fix, bugfix]
+  - title: '📝 文档'
+    exclusive: true
+    when:
+      label: documentation
+  - title: '♻️ 其他改动'
+replacers:
+  - target: change-body
+    section: '## 发布说明'
+    not-found: empty
+change-template: |
+  - $CHANGE_TITLE ($CHANGE_REFERENCE) $CHANGE_AUTHORS
+  $CHANGE_BODY
+template: |
+  $CHANGES
+
+  [完整变更](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)

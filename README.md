@@ -11,7 +11,7 @@
 ## 构建与依赖
 
 - Java 8 编译目标，依赖坐标为 `io.github.17theword.queqiao:core`。
-- [Releases](https://github.com/17TheWord/queqiao-core/releases) · [更新日志](./CHANGELOG.md) · [路线图](./ROADMAP.md)
+- [Releases](https://github.com/17TheWord/queqiao-core/releases) · [历史更新记录](https://github.com/17TheWord/queqiao-core/blob/190ec5ccbc6d940b08aa066a9c47f5d7d0de358f/CHANGELOG.md) · [路线图](./ROADMAP.md)
 
 ## 文档
 
