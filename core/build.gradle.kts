@@ -11,26 +11,31 @@ tasks.processResources {
 }
 
 dependencies {
-    api(project(":config"))
-    api(project(":common"))
-    api(project(":json"))
-    api(project(":event"))
-    api(project(":payload"))
-    api(project(":response"))
-    api(project(":translation"))
-    api(project(":status"))
-    api(project(":rcon"))
+    api(project(":api"))
+    api(project(":command"))
     api(project(":command-model"))
+    api(project(":common"))
+    api(project(":config"))
+    api(project(":dynamic"))
+    api(project(":event"))
+    api(project(":extension"))
+    api(project(":json"))
+    api(project(":payload"))
     api(project(":platform"))
     api(project(":protocol"))
-    api(project(":extension"))
-    api(project(":dynamic"))
-    implementation("commons-io:commons-io:${property("commonsIoVersion")}")
+    api(project(":rcon"))
+    api(project(":response"))
+    api(project(":status"))
+    api(project(":translation"))
+    api(project(":ws"))
+    api("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
+
+    // 保留既有 Runtime 依赖，不向编译类路径暴露。
+    runtimeOnly("commons-io:commons-io:${property("commonsIoVersion")}")
+
     // Runtime 关停测试通过包内连接工厂注入 RCON 故障。
     testImplementation("org.glavo:rcon-java:${property("glavoRconVersion")}")
     testImplementation("org.yaml:snakeyaml:${property("snakeyamlVersion")}")
-    implementation("org.java-websocket:Java-WebSocket:${property("javaWebSocketVersion")}")
-    implementation("org.slf4j:slf4j-api:${property("slf4jApiVersion")}")
 
     // 1.0.80 为 Draft 2020-12 注册了 items。沿用 Core 与测试日志实现配套的 SLF4J 1.7。
     testImplementation("com.networknt:json-schema-validator:${property("jsonSchemaValidatorVersion")}") {
